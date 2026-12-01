@@ -52,6 +52,7 @@ import { Input } from '@project/components/ui/input';
 import { Label } from '@project/components/ui/label';
 import { syncDailyLogsWithSubjects } from './lib/dailyLogSync';
 import { completionsOn, getLastActivity } from './lib/topicActivity';
+import { sanitizeSessions, sanitizeLogs, sanitizeTimeEntries, sanitizeRevisions } from './lib/sanitize';
 
 // Lazy load ALL heavy pages
 // memo: skip re-rendering this whole page when App re-renders for unrelated reasons (sheets opening, sync status, etc.)
@@ -117,7 +118,7 @@ function sanitizeSubjects(subjects: Subject[]): Subject[] {
               id: String(u.id || ''),
               name: String(u.name || ''),
               timeSpent: typeof u.timeSpent === 'number' ? u.timeSpent : 0,
-              timeEntries: Array.isArray(u.timeEntries) ? u.timeEntries : [],
+              timeEntries: sanitizeTimeEntries(u.timeEntries),
               subTopics: Array.isArray(u.subTopics) ? u.subTopics.filter(t => t && typeof t === 'object' && t.id).map(t => {
                 try {
                   return {
@@ -143,7 +144,8 @@ function sanitizeSubjects(subjects: Subject[]): Subject[] {
                     mcqs: Array.isArray(t.mcqs) ? t.mcqs : [],
                     resourceLinks: Array.isArray(t.resourceLinks) ? t.resourceLinks : [],
                     attachments: Array.isArray(t.attachments) ? t.attachments : [],
-                    timeEntries: Array.isArray(t.timeEntries) ? t.timeEntries : [],
+                    timeEntries: sanitizeTimeEntries(t.timeEntries),
+                    revisions: sanitizeRevisions(t.revisions),
                   };
                 } catch { return null; }
               }).filter(Boolean) as any[] : [],
@@ -374,7 +376,7 @@ function AppInner() {
     const sorted = sanitized.some(s => s.order != null)
       ? [...sanitized].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name))
       : sanitized;
-    return { ...appStateRaw, subjects: sorted };
+    return { ...appStateRaw, subjects: sorted, dailyLogs: sanitizeLogs(appStateRaw.dailyLogs) };
   }, [appStateRaw]);
   const setAppState = setAppStateRaw;
   const [history, setHistory] = useLocalStorage<HistoryEntry[]>('nursing-history-v1', []);
@@ -599,7 +601,9 @@ function AppInner() {
   const [localCoverGradient, setLocalCoverGradient] = useState<string | undefined>(() => {
     try { const v = localStorage.getItem('nursetrack-cover-gradient'); return v || undefined; } catch { return undefined; }
   });
-  const [dbSessions, setDbSessions] = useLocalStorage<DbStudySession[]>('nursing-dbsessions-v1', []);
+  const [dbSessionsRaw, setDbSessions] = useLocalStorage<DbStudySession[]>('nursing-dbsessions-v1', []);
+  // one bad record (null entry, missing date, minutes saved as text) must never crash a screen
+  const dbSessions = useMemo(() => sanitizeSessions(dbSessionsRaw), [dbSessionsRaw]);
   const dbSessionsRef = useRef(dbSessions);
   dbSessionsRef.current = dbSessions;
 

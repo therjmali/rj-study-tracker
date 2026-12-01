@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
-import { Send, Bot, User, Trash2, Sparkles, Brain, Zap, Lock, LogIn, KeyRound, WifiOff, X, ShieldCheck, Square, Search } from 'lucide-react';
+import { Send, Bot, User, Trash2, Sparkles, Brain, Zap, KeyRound, WifiOff, X, ShieldCheck, Square, Search } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Markdown } from '@project/components/markdown';
 import { toast } from 'sonner';
@@ -11,8 +11,7 @@ import BottomSheet from './shared/BottomSheet';
 import AiKeyManager from './platform/AiKeyManager';
 import { collectTutorTelemetry } from '../lib/tutorTelemetry';
 import { NA } from '../lib/tutorTelemetryLogic.mjs';
-import { useAuth } from '@/platform/auth';
-import { motion } from 'framer-motion';
+
 import type { Subject, DailyLog, UserSettings, ExamConfig, DbStudySession } from '../types';
 import { buildChatContext } from '../lib/chatContext';
 import { getLocalDateStr } from '../lib/utils';
@@ -46,83 +45,7 @@ const SUGGESTED_QUESTIONS = [
   "What are the side effects of lithium therapy?",
 ];
 
-function GuestLockScreen() {
-  const { loginWithRedirect } = useAuth();
-
-  return (
-    <div className="flex flex-col items-center justify-center h-[calc(100vh-14rem)] text-center px-6">
-      {/* Animated glow background */}
-      <div className="relative mb-6">
-        <div className="absolute inset-0 w-24 h-24 rounded-3xl bg-primary/20 blur-2xl animate-pulse" />
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', damping: 15 }}
-          className="relative w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 border border-primary/20 flex items-center justify-center backdrop-blur-sm"
-        >
-          <Lock className="w-8 h-8 text-primary" />
-        </motion.div>
-      </div>
-
-      <motion.div
-        initial={{ y: 12, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.1 }}
-      >
-        <h2 className="text-xl font-bold text-foreground mb-2">
-          Unlock NurseBot AI
-        </h2>
-        <p className="text-sm text-muted-foreground leading-relaxed max-w-sm mb-2">
-          Get instant answers to nursing questions, AI-generated MCQs, personalized study advice, and exam tips — all powered by Claude AI.
-        </p>
-      </motion.div>
-
-      {/* Feature pills */}
-      <motion.div
-        initial={{ y: 12, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.2 }}
-        className="flex flex-wrap justify-center gap-2 mb-6"
-      >
-        {['🩺 Clinical Concepts', '💊 Drug Info', '🧠 Mnemonics', '📝 Exam Tips', '🤖 AI Tutor'].map(f => (
-          <span key={f} className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-card border border-border/30 text-muted-foreground">
-            {f}
-          </span>
-        ))}
-      </motion.div>
-
-      <motion.div
-        initial={{ y: 12, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.3 }}
-        className="space-y-3 w-full max-w-xs"
-      >
-        <Button
-          onClick={() => loginWithRedirect()}
-          className="w-full h-12 text-sm font-bold rounded-xl gap-2 shadow-md"
-        >
-          <LogIn className="w-4 h-4" /> Create Free Account
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => loginWithRedirect()}
-          className="w-full h-10 text-xs font-semibold rounded-xl"
-        >
-          Already have an account? Sign In
-        </Button>
-      </motion.div>
-
-      <p className="text-[10px] text-muted-foreground/50 mt-6">
-        Free • No credit card • Instant access
-      </p>
-    </div>
-  );
-}
-
 export default function AIChat({ subjects = [], dailyLogs = [], settings, exams, userName, dbSessions, onClose }: Props) {
-  const { user: authUser } = useAuth();
-  const isGuest = !authUser;
-
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
@@ -253,23 +176,6 @@ export default function AIChat({ subjects = [], dailyLogs = [], settings, exams,
   };
 
   // Guest mode — show lock screen
-  if (isGuest) {
-    return (
-      <div className="flex flex-col h-[calc(100vh-10rem)] lg:h-[calc(100vh-6rem)]">
-        <div className="flex items-center gap-2 mb-3">
-          <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Bot className="w-5 h-5 text-primary" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold">NurseBot AI</h2>
-            <p className="text-[10px] text-muted-foreground">Sign in required</p>
-          </div>
-        </div>
-        <GuestLockScreen />
-      </div>
-    );
-  }
-
   return (
     <div className={`flex flex-col ${onClose ? 'h-[calc(100dvh-6.5rem)] lg:h-[calc(100dvh-6rem)]' : 'h-[calc(100vh-10rem)] lg:h-[calc(100vh-6rem)]'}`}>
       {/* Header */}

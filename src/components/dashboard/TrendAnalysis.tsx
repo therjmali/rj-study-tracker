@@ -9,7 +9,7 @@ import {
 import { BookOpen, Clock, Trophy, TrendingUp, ChevronDown, ChevronRight, CheckCircle2, BarChart3 } from 'lucide-react';
 import type { Subject, DailyLog, DbStudySession, SubTopic } from '../../types';
 import { formatStudyHours, formatStudyTime, getEffectiveDayMinutes, getEffectiveStudyMinutes, getUnifiedTotalMinutes, getLocalDateStr, formatDate, readableInk } from '../../lib/utils';
-import { completionsOn, completionsInRange, revisionCompletionsOn, topicTouchedOn } from '../../lib/topicActivity';
+import { completionsOn, completionsInRange, revisionCompletionsOn, topicTouchedOn, forEachRevisionCompletion } from '../../lib/topicActivity';
 import { indexStudyDays, undatedStudyMinutes } from '../../lib/studySlices';
 
 type TimeFilter = 'all' | 'today' | 'weekly' | 'monthly' | 'custom';
@@ -172,6 +172,7 @@ export default function TrendAnalysis({ subjects, dailyLogs, dbSessions, range, 
       if (t.completed && t.completedDate && t.completedDate >= from && t.completedDate <= to) {
         byDay[t.completedDate] = (byDay[t.completedDate] || 0) + 1;
       }
+      forEachRevisionCompletion(t, d => { if (d >= from && d <= to) byDay[d] = (byDay[d] || 0) + 1; });
     })));
     let bestDate = '';
     let bestCount = 0;

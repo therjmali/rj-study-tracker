@@ -20,7 +20,7 @@ import SubjectLink from './shared/SubjectLink';
 import TrendAnalysis from './dashboard/TrendAnalysis';
 import GrowthComparison from './shared/GrowthComparison';
 import GrowthToggle from './shared/GrowthToggle';
-import { formatDate, getLocalDateStr, formatStudyHours, getEffectiveStudyMinutes, getUnifiedTotalMinutes, getEffectiveDayMinutes, getMergedAllSessionMinutesBySubject, getMergedOverlappingSessionMinutesBySubject } from '../lib/utils';
+import { formatDate, getLocalDateStr, formatStudyHours, getEffectiveStudyMinutes, getUnifiedTotalMinutes } from '../lib/utils';
 import { lazy, Suspense } from 'react';
 import SubjectReport from './charts/SubjectReport';
 import DailyStudyHub from './charts/DailyStudyHub';
@@ -28,6 +28,8 @@ import TimeFilterPills from './shared/TimeFilterPills';
 import { Input } from '@project/components/ui/input';
 import { completionsInRange } from '../lib/topicActivity';
 import { useStreak } from '../hooks/useStreak';
+import { indexStudyDays, undatedStudyMinutes } from '../lib/studySlices';
+import { forEachRevisionCompletion, revisionMinutesOn } from '../lib/topicActivity';
 
 const DailyTracker = lazy(() => import('./DailyTracker'));
 
@@ -143,22 +145,23 @@ export default function ChartsView({
 
   const summary = useMemo(() => {
     const allTopics = filteredSubjects.flatMap(s => s.units.flatMap(u => u.subTopics));
-    const filtered = range
-      ? allTopics.filter(t => t.completed && inRange(t.completedDate, range))
-      : allTopics.filter(t => t.completed);
-    const doneTops = filtered.length;
+    // A period counts every topic DONE in it — a finished revision round included (same rule as Trend, Hub, goals);
+    // the all-time view is plain syllabus completion.
+    const doneTops = range
+      ? allTopics.reduce((a, t) => a + completionsInRange(t, range.from, range.to), 0)
+      : allTopics.filter(t => t.completed).length;
     // For "All Time" (no range), use getUnifiedTotalMinutes to include logged sessions
     const totalHours = range
       ? getEffectiveStudyMinutes(filteredSubjects, dailyLogs, range.from, range.to, dbSessions) / 60
       : getUnifiedTotalMinutes(filteredSubjects, dbSessions, dailyLogs) / 60;
     const activeSubjects = filteredSubjects.filter(s =>
-      s.units.some(u => u.subTopics.some(t => t.completed && inRange(t.completedDate, range)))
+      s.units.some(u => u.subTopics.some(t => (range ? completionsInRange(t, range.from, range.to) > 0 : t.completed && inRange(t.completedDate, range))))
     ).length;
     const allTotal = allTopics.length;
     const allDone = allTopics.filter(t => t.completed).length;
     const pct = allTotal > 0 ? Math.round((allDone / allTotal) * 100) : 0;
     return { doneTops, totalTopics: range ? doneTops : allTotal, totalHours, activeSubjects, pct, allTotal };
-  }, [filteredSubjects, dailyLogs, range]);
+  }, [filteredSubjects, dailyLogs, dbSessions, range]);
 
   const topicsData = useMemo(() => {
     return filteredSubjects.map(s => {
@@ -185,48 +188,22 @@ export default function ChartsView({
     });
   }, [filteredSubjects, range]);
 
-  // Per-subject session maps for unified time calculation
-  const allSessionMins = useMemo(() =>
-    dbSessions ? getMergedAllSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>(),
-    [dbSessions, dailyLogs]
-  );
-  const overlappingSessionMins = useMemo(() =>
-    dbSessions ? getMergedOverlappingSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>(),
-    [dbSessions, dailyLogs]
-  );
-
+  // Per-subject hours come from the shared study-time engine (topic + revision + unit + non-duplicate sessions),
+  // so every card on this screen — Subject Progress, Time Distribution, Subject Breakdown — shows the same minutes.
   const hoursData = useMemo(() => {
-    // Unified per-subject time: allSessions + max(0, topicUnitTime - overlapping)
-    // Same formula used by StatCardsGrid for consistency
+    const mins = new Map<string, number>();
+    indexStudyDays(filteredSubjects as any, dailyLogs as any, dbSessions as any, { from: range?.from, to: range?.to, slices: true })
+      .forEach(day => day.slices.forEach(sl => { if (sl.subjectId) mins.set(sl.subjectId, (mins.get(sl.subjectId) || 0) + sl.minutes); }));
     return filteredSubjects.map(s => {
-      let topicUnitTime = 0;
-      s.units.forEach(u => {
-        topicUnitTime += u.timeSpent || 0;
-        u.subTopics.forEach(t => {
-          if (range) {
-            // When range is set, only count time from completed topics in range
-            if (t.completed && inRange(t.completedDate, range) && (t.timeSpent || 0) > 0) {
-              topicUnitTime += t.timeSpent;
-            }
-          } else {
-            topicUnitTime += t.timeSpent || 0;
-          }
-        });
-      });
-      // Add logged session time using unified dedup formula
-      const sessAll = allSessionMins.get(s.id) || 0;
-      const sessOverlap = overlappingSessionMins.get(s.id) || 0;
-      const totalMins = sessAll > 0
-        ? sessAll + Math.max(0, topicUnitTime - sessOverlap)
-        : topicUnitTime;
+      const totalMins = (mins.get(s.id) || 0) + (range ? 0 : undatedStudyMinutes([s] as any));
       return {
         name: s.shortName,
         id: s.id,
-        Hours: Math.round((totalMins / 60) * 10) / 10,
+        Hours: Math.round((totalMins / 60) * 100) / 100,
         color: s.color,
       };
     });
-  }, [filteredSubjects, range, allSessionMins, overlappingSessionMins]);
+  }, [filteredSubjects, dailyLogs, dbSessions, range]);
 
   // Time distribution pie chart data
   const timeDistData = useMemo(() => {
@@ -646,39 +623,38 @@ function MyReportSection({ subjects, dailyLogs, range, mounted, allSubjects, onN
 
   const report = useMemo(() => {
     const allTopics = filteredSubjects.flatMap(s => s.units.flatMap(u => u.subTopics));
-    const completedInRange = range
-      ? allTopics.filter(t => t.completed && inRange(t.completedDate, range))
-      : allTopics.filter(t => t.completed);
-
-    // Per-subject session maps for unified time
-    const sessAllMap = dbSessions ? getMergedAllSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>();
-    const sessOverlapMap = dbSessions ? getMergedOverlappingSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>();
+    // Per-subject time comes from the shared study-time engine (topic + revision + unit + non-duplicate sessions),
+    // so these rows add up to the same totals as every other screen.
+    const minsBySubject = new Map<string, number>();
+    indexStudyDays(filteredSubjects as any, dailyLogs as any, dbSessions as any, { from: range?.from, to: range?.to, slices: true })
+      .forEach(day => day.slices.forEach(sl => { if (sl.subjectId) minsBySubject.set(sl.subjectId, (minsBySubject.get(sl.subjectId) || 0) + sl.minutes); }));
 
     const perSubject = filteredSubjects.map(s => {
       const subTopics = s.units.flatMap(u => u.subTopics);
-      const done = range ? subTopics.filter(t => t.completed && inRange(t.completedDate, range)).length : subTopics.filter(t => t.completed).length;
-      // Unified per-subject time: allSessions + max(0, topicUnitTime - overlapping)
-      let topicUnitTime = 0;
-      s.units.forEach(u => {
-        topicUnitTime += u.timeSpent || 0;
-        u.subTopics.forEach(t => { topicUnitTime += t.timeSpent || 0; });
-      });
-      const sessAll = sessAllMap.get(s.id) || 0;
-      const sessOverlap = sessOverlapMap.get(s.id) || 0;
-      const timeMin = sessAll > 0 ? sessAll + Math.max(0, topicUnitTime - sessOverlap) : topicUnitTime;
+      // a period counts finished revision rounds as topics done; the all-time view is syllabus completion
+      const done = range ? subTopics.reduce((a, t) => a + completionsInRange(t, range.from, range.to), 0) : subTopics.filter(t => t.completed).length;
+      const timeMin = (minsBySubject.get(s.id) || 0) + (range ? 0 : undatedStudyMinutes([s] as any));
       return { name: s.shortName, color: s.color, Topics: done, total: subTopics.length, Hours: Math.round(timeMin / 6) / 10 };
     }).sort((a, b) => b.Topics - a.Topics);
 
     let easy = 0, med = 0, hard = 0;
-    completedInRange.forEach(t => { if (t.difficulty === 'Easy') easy++; else if (t.difficulty === 'Medium') med++; else hard++; });
+    let totalDone = 0;
+    allTopics.forEach(t => {
+      const n = range ? completionsInRange(t, range.from, range.to) : (t.completed ? 1 : 0);
+      if (!n) return;
+      totalDone += n;
+      if (t.difficulty === 'Easy') easy += n; else if (t.difficulty === 'Medium') med += n; else hard += n;
+    });
 
     const byDay: Record<string, { topics: number; minutes: number }> = {};
-    completedInRange.forEach(t => {
-      if (t.completedDate) {
-        if (!byDay[t.completedDate]) byDay[t.completedDate] = { topics: 0, minutes: 0 };
-        byDay[t.completedDate].topics++;
-        byDay[t.completedDate].minutes += t.timeSpent || 0;
-      }
+    const bump = (d: string, mins: number) => {
+      if (range && !inRange(d, range)) return;
+      if (!byDay[d]) byDay[d] = { topics: 0, minutes: 0 };
+      byDay[d].topics++; byDay[d].minutes += mins;
+    };
+    allTopics.forEach(t => {
+      if (t.completed && t.completedDate) bump(t.completedDate, t.timeSpent || 0);
+      forEachRevisionCompletion(t, d => bump(d, revisionMinutesOn(t, d)));
     });
     const bestDayEntry = Object.entries(byDay).sort((a, b) => b[1].topics - a[1].topics)[0];
     const bestDay = bestDayEntry ? { date: bestDayEntry[0], count: bestDayEntry[1].topics } : null;
@@ -686,14 +662,14 @@ function MyReportSection({ subjects, dailyLogs, range, mounted, allSubjects, onN
     const daysInRange = range
       ? Math.max(1, Math.ceil((new Date(range.to).getTime() - new Date(range.from).getTime()) / 86400000) + 1)
       : 14;
-    const avgPerDay = daysInRange > 0 ? (completedInRange.length / daysInRange) : 0;
+    const avgPerDay = daysInRange > 0 ? (totalDone / daysInRange) : 0;
     const totalHours = range
       ? getEffectiveStudyMinutes(filteredSubjects, dailyLogs, range.from, range.to, dbSessions) / 60
       : getUnifiedTotalMinutes(filteredSubjects, dbSessions, dailyLogs) / 60;
     const mostProductive = perSubject.length > 0 ? perSubject[0] : null;
 
-    return { totalDone: completedInRange.length, perSubject, easy, med, hard, bestDay, avgPerDay, totalHours, mostProductive };
-  }, [filteredSubjects, dailyLogs, range]);
+    return { totalDone, perSubject, easy, med, hard, bestDay, avgPerDay, totalHours, mostProductive };
+  }, [filteredSubjects, dailyLogs, dbSessions, range]);
 
   return (
     <GlowCard className="p-4" paper>

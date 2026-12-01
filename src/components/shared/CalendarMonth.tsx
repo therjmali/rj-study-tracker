@@ -4,7 +4,8 @@ import { Button } from '@project/components/ui/button';
 import type { DailyLog, Subject, StudyGoals, DbStudySession } from '../../types';
 import type { TodoItem } from '../../hooks/useTodos';
 import { getLocalDateStr, formatStudyTime, formatStudyHours, getEffectiveDayMinutes } from '../../lib/utils';
-import { useStreak } from '../../hooks/useStreak';
+import { useStreak, getActiveDates } from '../../hooks/useStreak';
+import { forEachRevisionCompletion } from '../../lib/topicActivity';
 import AnimatedStreakNumber from './AnimatedStreakNumber';
 import CalendarDateDetail from './CalendarDateDetail';
 
@@ -41,19 +42,17 @@ export default function CalendarMonth({ dailyLogs, subjects, studyGoals, onDateC
 
   const topicsPerDay = useMemo(() => {
     const map = new Map<string, number>();
+    const inc = (d: string) => map.set(d, (map.get(d) || 0) + 1);
     calSubjects.forEach(s => s.units.forEach(u => u.subTopics.forEach(t => {
-      if (t.completed && t.completedDate) {
-        map.set(t.completedDate, (map.get(t.completedDate) || 0) + 1);
-      }
+      if (t.completed && t.completedDate) inc(t.completedDate);
+      forEachRevisionCompletion(t, inc); // a finished revision round is a topic done too
     })));
     return map;
   }, [calSubjects]);
 
   const streakDays = useMemo(() => {
-    const activeDates = new Set<string>();
-    topicsPerDay.forEach((count, date) => { if (count > 0) activeDates.add(date); });
-    dailyLogs.forEach(l => { if (l.hoursStudied > 0) activeDates.add(l.date); });
-    dbSessions?.forEach(s => { if (s.minutes > 0) activeDates.add(s.date); });
+    // the same "active day" rule as the streak counter everywhere else (topics, revisions, timed entries, sessions)
+    const activeDates = getActiveDates(calSubjects as any, dailyLogs as any, today, dbSessions as any);
     const sortedDates = Array.from(activeDates).sort();
     const streakSet = new Set<string>();
     let run: string[] = [];
@@ -71,7 +70,7 @@ export default function CalendarMonth({ dailyLogs, subjects, studyGoals, onDateC
     }
     if (run.length >= 2) run.forEach(dt => streakSet.add(dt));
     return streakSet;
-  }, [topicsPerDay, dailyLogs, dbSessions]);
+  }, [calSubjects, dailyLogs, dbSessions, today]);
 
   const { year, month, days } = useMemo(() => {
     const y = viewDate.getFullYear();

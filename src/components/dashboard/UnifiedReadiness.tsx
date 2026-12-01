@@ -4,7 +4,7 @@ import type { Subject, StudyGoals, DbStudySession, DailyLog } from '../../types'
 import type { DifficultyFilter } from '../../lib/studySuggestion';
 import { getTier, SubjectProgressRows, FocusSuggestion, ReadinessHero, TopicDistributionBar } from '../shared/SubjectProgressRows';
 import type { SubjectRowData, MiscSessionRow } from '../shared/SubjectProgressRows';
-import { getMergedAllSessionMinutesBySubject, getMergedOverlappingSessionMinutesBySubject } from '../../lib/utils';
+import { getSubjectMinutesMap } from '../../lib/utils';
 
 interface Props {
   subjects: Subject[];
@@ -27,8 +27,7 @@ function UnifiedReadinessInner({ subjects, studyGoals, difficultyFilter, onNavig
 
   const tier = getTier(overall.pct);
 
-  const allSessMins = useMemo(() => dbSessions ? getMergedAllSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>(), [dbSessions, dailyLogs]);
-  const overlapSessMins = useMemo(() => dbSessions ? getMergedOverlappingSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>(), [dbSessions, dailyLogs]);
+  const subjectMinutes = useMemo(() => getSubjectMinutesMap(subjects, dailyLogs, dbSessions), [subjects, dailyLogs, dbSessions]);
 
   const subjectStats: SubjectRowData[] = useMemo(() => subjects.map(s => {
     let total = 0, done = 0, imp = 0, impDone = 0;
@@ -47,12 +46,10 @@ function UnifiedReadinessInner({ subjects, studyGoals, difficultyFilter, onNavig
       unitStats.push({ id: u.id, name: u.name, total: uTotal, done: uDone, serial: i + 1 });
     });
     const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-    // Unified time: sessions + max(0, topicUnit - overlap)
-    const sessAll = allSessMins.get(s.id) || 0;
-    const sessOverlap = overlapSessMins.get(s.id) || 0;
-    const studyTimeMins = sessAll + Math.max(0, topicUnitMins - sessOverlap);
+    // Time from the shared study-time engine (topic + revision + unit + sessions, no double counting)
+    const studyTimeMins = subjectMinutes.get(s.id)?.total || 0;
     return { id: s.id, shortName: s.shortName, color: s.color, total, done, pct, imp, impDone, tier: getTier(pct), unitStats, studyTimeMins };
-  }), [subjects, difficultyFilter, allSessMins, overlapSessMins]);
+  }), [subjects, difficultyFilter, subjectMinutes]);
 
   // Miscellaneous: sessions not mapped to any known subject
   const miscRows: MiscSessionRow[] = useMemo(() => {

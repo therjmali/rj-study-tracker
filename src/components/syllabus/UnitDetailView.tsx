@@ -184,7 +184,7 @@ export default function UnitDetailView({
     const med = all.filter(t => t.difficulty === 'Medium').length;
     const hard = all.filter(t => t.difficulty === 'Hard').length;
     return { completed, pending, starred, total, pct, remaining: incomplete, inProcess: pending, totalTime, easy, med, hard };
-  }, [unit.subTopics]);
+  }, [unit.subTopics, unit.timeSpent]);
 
   const hasMostImportant = stats.starred >= 3;
 
@@ -230,7 +230,7 @@ export default function UnitDetailView({
       }
     }
     return topics;
-  }, [unit.subTopics, search, filter, diffFilter, starFilter, catFilter]);
+  }, [unit.subTopics, unit.name, search, filter, diffFilter, starFilter, catFilter]);
 
   // Build interleaved module groups that preserve the original topic order.
   // Ungrouped topics between module groups become separate segments so that

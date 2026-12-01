@@ -14,6 +14,7 @@ import { useClock } from '../../hooks/useClock';
 import { useStreak } from '../../hooks/useStreak';
 import type { Subject, DailyLog, DbStudySession, SubTopic } from '../../types';
 import { completionsInRange } from '../../lib/topicActivity';
+import { forEachRevisionCompletion } from '../../lib/topicActivity';
 
 type TimeFilter = 'all' | 'today' | 'weekly' | 'monthly' | 'custom';
 
@@ -152,6 +153,7 @@ export default function StudyReport({ subjects, dailyLogs, dbSessions, timeFilte
       if (t.completed && t.completedDate && t.completedDate >= startStr && t.completedDate <= endStr) {
         byDay[t.completedDate] = (byDay[t.completedDate] || 0) + 1;
       }
+      forEachRevisionCompletion(t, d => { if (d >= startStr && d <= endStr) byDay[d] = (byDay[d] || 0) + 1; });
     })));
     let bestDate = '', bestCount = 0;
     Object.entries(byDay).forEach(([d, c]) => { if (c > bestCount) { bestDate = d; bestCount = c; } });

@@ -226,9 +226,11 @@ export default function StudyTimeSection({ selectedDate, subjects, dailyLogs, db
   };
   const toggleSession = (id: string) => setExpandedId(cur => cur === id ? null : id);
 
+  // choosing an action closes the row's action bar (the editor / confirmation takes over)
+  const afterAction = (fn: (s: DaySession) => void) => (x: DaySession) => { setExpandedId(null); fn(x); };
   const renderSessions = (list: DaySession[], fallbackColor?: string) => list.map(x => (
     <SessionRow key={x.id} s={x} color={fallbackColor || x._color || 'hsl(var(--foreground))'} expanded={expandedId === x.id}
-      onToggle={toggleSession} onEdit={onEditSession} onDuplicate={onDuplicateSession} onDelete={onDeleteSession} />
+      onToggle={toggleSession} onEdit={afterAction(onEditSession)} onDuplicate={afterAction(onDuplicateSession)} onDelete={afterAction(onDeleteSession)} />
   ));
 
   return (

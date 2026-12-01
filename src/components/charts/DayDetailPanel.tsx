@@ -165,7 +165,7 @@ export default function DayDetailPanel({
     setMoodNotesText(logMap[selectedDate]?.notes || '');
     setCalNoteText(calendarNotes[selectedDate] || '');
     setMoodDirty(false);
-    setShowAddForm(false);
+    // Add Study Time stays open (the student's own collapse is respected) when they switch days
     setEditingSess(null);
   }, [selectedDate]);
 

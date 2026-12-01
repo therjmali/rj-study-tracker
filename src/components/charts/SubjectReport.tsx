@@ -4,7 +4,7 @@ import { BarChart3, ChevronDown } from 'lucide-react';
 import type { Subject, DbStudySession } from '../../types';
 import { getTier, SubjectProgressRows, FocusSuggestion, ReadinessHero, TopicDistributionBar } from '../shared/SubjectProgressRows';
 import type { SubjectRowData, MiscSessionRow } from '../shared/SubjectProgressRows';
-import { getMergedAllSessionMinutesBySubject, getMergedOverlappingSessionMinutesBySubject } from '../../lib/utils';
+import { getSubjectMinutesMap } from '../../lib/utils';
 import type { DailyLog } from '../../types';
 
 interface Props {
@@ -31,8 +31,7 @@ export default function SubjectReport({ subjects, onNavigate, dbSessions, dailyL
 
   const tier = getTier(overall.pct);
 
-  const allSessMins = useMemo(() => dbSessions ? getMergedAllSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>(), [dbSessions, dailyLogs]);
-  const overlapSessMins = useMemo(() => dbSessions ? getMergedOverlappingSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>(), [dbSessions, dailyLogs]);
+  const subjectMinutes = useMemo(() => getSubjectMinutesMap(subjects, dailyLogs, dbSessions), [subjects, dailyLogs, dbSessions]);
 
   const subjectRows: SubjectRowData[] = useMemo(() => {
     return subjects.map(s => {
@@ -46,15 +45,11 @@ export default function SubjectReport({ subjects, onNavigate, dbSessions, dailyL
       const pct = all.length > 0 ? Math.round((done / all.length) * 100) : 0;
       const imp = all.filter(t => t.important).length;
       const impDone = all.filter(t => t.important && t.completed).length;
-      // Unified time
-      let topicUnitMins = 0;
-      s.units.forEach(u => { topicUnitMins += u.timeSpent || 0; u.subTopics.forEach(t => { topicUnitMins += t.timeSpent || 0; }); });
-      const sessAll = allSessMins.get(s.id) || 0;
-      const sessOverlap = overlapSessMins.get(s.id) || 0;
-      const studyTimeMins = sessAll + Math.max(0, topicUnitMins - sessOverlap);
+      // Time from the shared study-time engine
+      const studyTimeMins = subjectMinutes.get(s.id)?.total || 0;
       return { id: s.id, shortName: s.shortName, color: s.color, total: all.length, done, pct, imp, impDone, tier: getTier(pct), unitStats, studyTimeMins };
     });
-  }, [subjects, allSessMins, overlapSessMins]);
+  }, [subjects, subjectMinutes]);
 
   const miscRows: MiscSessionRow[] = useMemo(() => {
     if (!dbSessions) return [];

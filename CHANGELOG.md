@@ -1,5 +1,26 @@
 # Changelog
 
+## 22.1.0 — Stability & consistency audit
+
+Found with a new real-app test suite (the whole app boots in a simulated browser with realistic data and every main flow is clicked through), then fixed:
+
+**📊 One number everywhere**
+- **Charts tab:** one subject showed 1h 45m, 1h 25m, 1h 24m and 1h 48m in different cards — Subject Progress, Time Distribution, Subject Breakdown, My Report and the Home stat cards now all read the shared study-time engine (topic + revision + unit + non-duplicate sessions).
+- **Topics done** now counts finished revision rounds in the month calendar cells (a day with a topic and its R1 showed "1 ✓" instead of "2 ✓"), Weekly Recap, My Report, best-day, reports, daily-log sync and the AI Tutor's context. Active days / consistency use the same rule as the streak.
+- **Session Manager** labels the timer's copy of topic time ("in topic time") and no longer adds it to its totals (it showed 1h 10m where the day was 30m of sessions).
+- Fixed charts that did not refresh when a session was added (missing data dependencies in Charts, Dashboard, Compare, Unit view).
+
+**🐞 Bugs fixed**
+- **Add Study Time collapsed itself on every day change** (v21.5 promised "open by default"). It now stays open.
+- **AI Tutor showed a stale "Sign in required" gate to guests even with their own key — and with the bottom bar hidden there was no way out.** The tutor runs on your own key, so guests can use it; the gate is gone.
+- Choosing Edit / Duplicate / Delete on a session closes its action bar.
+
+**🛡 Crash & data safety**
+- Old or damaged saved data (null entries, missing dates, minutes saved as text, malformed revision rounds, corrupted JSON) can no longer crash a screen — records are cleaned as they are read, without losing real data.
+- **A full or failing device storage no longer loses changes silently:** a warning appears once, with a "export a backup now" hint.
+
+**✅ Tests:** 14 new smoke tests (boot, every tab, cross-screen consistency, topic & revision timers saving, session edit/delete with confirmation, Widgets, Rearrange, AI two-pass pipeline, legacy and corrupted data) — run with `npm run test:smoke`.
+
 ## 22.0.0 — Widgets that follow YOUR subjects, Rearrange everywhere, an AI Tutor that thinks twice
 
 **🧩 Home-screen widgets**

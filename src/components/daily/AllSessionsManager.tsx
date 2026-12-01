@@ -15,6 +15,7 @@ import {
 } from '@project/components/ui/alert-dialog';
 import type { Subject, DbStudySession, DailyLog, StudySession } from '../../types';
 import { formatStudyTime, getLocalDateStr } from '../../lib/utils';
+import { getDayIndex } from '../../lib/studySlices';
 import BottomSheet from '../shared/BottomSheet';
 
 /* ─── helpers ─── */
@@ -57,6 +58,8 @@ interface MergedSession {
   _activity: string | null;
   _status: 'Complete' | 'Pending';
   loggedAt?: string;
+  /** The timer's own copy of time already recorded on a topic — listed here, but never counted twice. */
+  _mirror?: boolean;
 }
 
 type FilterMode = 'all' | 'subject' | 'activity' | 'completed' | 'pending';
@@ -100,6 +103,9 @@ export default function AllSessionsManager({
 
   /* ── merge ALL sessions across all dates ── */
   const allSessions = useMemo<MergedSession[]>(() => {
+    // Which session records the study-time engine counts. A timer session that duplicates a topic entry is a "mirror".
+    const countedIds = new Set<string>();
+    getDayIndex(subjects as any, dailyLogs as any, dbSessions as any, true).forEach(day => day.slices.forEach(sl => { if (sl.kind === 'session' && sl.sessionId) countedIds.add(sl.sessionId); }));
     const dbAll = (dbSessions || []).map(s => ({
       id: s.id, date: s.date, subjectId: s.subjectId || '', subjectName: s.subjectName || s.description || 'Study',
       durationMinutes: s.minutes || 0, note: s.note || '', startTime: s.startTime || '', endTime: s.endTime || '',
@@ -108,6 +114,7 @@ export default function AllSessionsManager({
       _activity: extractAct(s.description),
       _status: (s.endTime || (s.minutes && s.minutes > 0)) ? 'Complete' as const : 'Pending' as const,
       loggedAt: s.loggedAt,
+      _mirror: !countedIds.has(s.id),
     }));
     const dbIds = new Set(dbAll.map(s => s.id));
     const legacy: MergedSession[] = [];
@@ -130,7 +137,9 @@ export default function AllSessionsManager({
   }, [dbSessions, dailyLogs, subjects]);
 
   /* ── derived ── */
-  const totalMins = allSessions.reduce((a, s) => a + s.durationMinutes, 0);
+  // totals count only what the day totals count (timer copies of topic time are not added twice)
+  const totalMins = allSessions.reduce((a, s) => a + (s._mirror ? 0 : s.durationMinutes), 0);
+  const mirrorCount = allSessions.filter(s => s._mirror).length;
   const completedCount = allSessions.filter(s => s._status === 'Complete').length;
   const pendingCount = allSessions.filter(s => s._status === 'Pending').length;
 
@@ -178,7 +187,7 @@ export default function AllSessionsManager({
     return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
   }, [filtered]);
 
-  const filteredMins = filtered.reduce((a, s) => a + s.durationMinutes, 0);
+  const filteredMins = filtered.reduce((a, s) => a + (s._mirror ? 0 : s.durationMinutes), 0);
 
   /* ── CRUD actions ── */
   const handleDelete = useCallback((session: MergedSession) => {
@@ -367,7 +376,7 @@ export default function AllSessionsManager({
                     <CalendarDays className="w-3 h-3 text-muted-foreground/40" />
                     <span className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-widest flex-1">{dateLbl(date)}</span>
                     <span className="text-[8px] font-mono font-bold text-muted-foreground/40">
-                      {sessions.length} · {formatStudyTime(sessions.reduce((a, s) => a + s.durationMinutes, 0))}
+                      {sessions.length} · {formatStudyTime(sessions.reduce((a, s) => a + (s._mirror ? 0 : s.durationMinutes), 0))}
                     </span>
                   </div>
                   <div className="space-y-1.5">
@@ -407,6 +416,11 @@ export default function AllSessionsManager({
             </span>
             <span className="text-[11px] font-black font-mono text-secondary">{formatStudyTime(filteredMins)}</span>
           </div>
+        )}
+        {mirrorCount > 0 && filtered.length > 0 && (
+          <p className="mx-3 mb-2.5 -mt-1.5 text-[9px] leading-snug text-muted-foreground/70">
+            ⏱ {mirrorCount} timer {mirrorCount === 1 ? 'copy' : 'copies'} of topic time {mirrorCount === 1 ? 'is' : 'are'} listed here but already counted in that topic's time — not added twice.
+          </p>
         )}
       </div>
           </motion.div>
@@ -531,11 +545,12 @@ function SRow({ session, index, expanded, onToggle, onEdit, onDelete, onDuplicat
             <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: session._color || 'hsl(var(--primary))' }} />
             <span className="text-[11px] font-bold text-foreground truncate group-hover:text-primary transition-colors">{session.subjectName}</span>
             {activity && <span className="text-[7px] font-bold px-1.5 py-0.5 rounded-md bg-accent/10 border border-accent/15 text-accent shrink-0">{activity}</span>}
+            {session._mirror && <span title="The timer's copy of time already recorded on a topic — not counted twice" className="text-[7px] font-bold px-1.5 py-0.5 rounded-md bg-muted/40 border border-border/20 text-muted-foreground shrink-0">in topic time</span>}
           </div>
           {session.note && !expanded && <p className="text-[9px] text-muted-foreground/50 truncate mt-0.5 ml-3.5">{session.note}</p>}
         </div>
         {session.startTime && <span className="text-[9px] font-mono text-muted-foreground/40 shrink-0">{fmt12h(session.startTime.slice(0, 5))}</span>}
-        <span className="text-[10px] font-black font-mono text-secondary bg-secondary/10 border border-secondary/12 px-2 py-0.5 rounded-lg shrink-0">
+        <span className={`text-[10px] font-black font-mono border px-2 py-0.5 rounded-lg shrink-0 ${session._mirror ? 'text-muted-foreground/60 bg-muted/20 border-border/15' : 'text-secondary bg-secondary/10 border-secondary/12'}`}>
           {formatStudyTime(session.durationMinutes)}
         </span>
         {session._status === 'Complete'

@@ -4,6 +4,8 @@ import { TrendingUp, TrendingDown, Minus, Calendar, Clock, Target, Flame, BookOp
 import GlowCard from '../shared/GlowCard';
 import type { Subject, DailyLog, DbStudySession } from '../../types';
 import { getLocalDateStr, getEffectiveStudyMinutes, formatStudyTime } from '../../lib/utils';
+import { completionsInRange } from '../../lib/topicActivity';
+import { getActiveDates } from '../../hooks/useStreak';
 
 interface Props {
   subjects: Subject[];
@@ -38,25 +40,22 @@ export default function WeeklyRecap({ subjects, dailyLogs, dbSessions }: Props) 
 
     let thisTopics = 0, lastTopics = 0, thisImportant = 0, lastImportant = 0;
     subjects.forEach(s => s.units.forEach(u => u.subTopics.forEach(t => {
-      if (!t.completed || !t.completedDate) return;
-      if (t.completedDate >= ws) { thisTopics++; if (t.important) thisImportant++; }
-      else if (t.completedDate >= lws && t.completedDate <= lwe) { lastTopics++; if (t.important) lastImportant++; }
+      // finished revision rounds count as topics done, like everywhere else
+      const thisN = completionsInRange(t, ws, '9999-12-31'), lastN = completionsInRange(t, lws, lwe);
+      thisTopics += thisN; lastTopics += lastN;
+      if (t.important) { thisImportant += thisN; lastImportant += lastN; }
     })));
 
     // Active days: include topic completions + dbSessions, not just dailyLogs
+    // the same "active day" rule as the streak (topics, revisions, timed entries, sessions, logs)
+    const allActive = getActiveDates(subjects as any, dailyLogs as any, getLocalDateStr(), dbSessions as any);
     const thisActiveDates = new Set<string>();
     thisWeekLogs.forEach(l => { if (l.hoursStudied > 0 || l.topicsCompleted > 0) thisActiveDates.add(l.date); });
-    subjects.forEach(s => s.units.forEach(u => u.subTopics.forEach(t => {
-      if (t.completed && t.completedDate && t.completedDate >= ws) thisActiveDates.add(t.completedDate);
-    })));
-    dbSessions?.forEach(s => { if (s.date >= ws && s.minutes > 0) thisActiveDates.add(s.date); });
+    allActive.forEach(d => { if (d >= ws) thisActiveDates.add(d); });
 
     const lastActiveDates = new Set<string>();
     lastWeekLogs.forEach(l => { if (l.hoursStudied > 0 || l.topicsCompleted > 0) lastActiveDates.add(l.date); });
-    subjects.forEach(s => s.units.forEach(u => u.subTopics.forEach(t => {
-      if (t.completed && t.completedDate && t.completedDate >= lws && t.completedDate <= lwe) lastActiveDates.add(t.completedDate);
-    })));
-    dbSessions?.forEach(s => { if (s.date >= lws && s.date <= lwe && s.minutes > 0) lastActiveDates.add(s.date); });
+    allActive.forEach(d => { if (d >= lws && d <= lwe) lastActiveDates.add(d); });
 
     const thisActiveDays = thisActiveDates.size;
     const lastActiveDays = lastActiveDates.size;

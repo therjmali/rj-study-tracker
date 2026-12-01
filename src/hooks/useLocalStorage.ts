@@ -1,3 +1,4 @@
+import { reportStorageWriteFailure } from '../lib/storageHealth';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { isSyncWriteGuarded, notifyLocalChange } from '@/platform/cloud/changeBus';
 
@@ -79,7 +80,7 @@ export function useLocalStorage<T>(key: string, defaultValue: T): [T, (v: T | ((
     // A cloud merge is being written right now: never push a stale React value
     // over it — the app reloads with the merged data instead.
     if (isSyncWriteGuarded()) return;
-    try { localStorage.setItem(key, JSON.stringify(latestRef.current)); } catch {}
+    try { localStorage.setItem(key, JSON.stringify(latestRef.current)); } catch (err) { reportStorageWriteFailure(key, err); }
     notifyLocalChange(key);
   }, [key]);
 

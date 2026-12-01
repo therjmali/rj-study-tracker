@@ -1,5 +1,6 @@
 import type { DailyLog, Subject } from '../types';
 import { getLocalDateStr } from './utils';
+import { forEachRevisionCompletion } from './topicActivity';
 
 /**
  * Keeps `dailyLogs[].topicsCompleted` in step with the syllabus.
@@ -19,6 +20,8 @@ export function syncDailyLogsWithSubjects(
         dates.add(t.completedDate);
         if (into) into.set(t.completedDate, (into.get(t.completedDate) || 0) + 1);
       }
+      // a finished revision round is a topic done too
+      forEachRevisionCompletion(t, d => { dates.add(d); if (into) into.set(d, (into.get(d) || 0) + 1); });
     })));
   };
   collect(prevSubjects, null);

@@ -89,9 +89,9 @@ export default function ComparePeriods({ subjects, dailyLogs, dbSessions }: Prop
   const todayS = useMemo(() => computePeriod(subjects, dailyLogs, todayStr, todayStr, dbSessions), [subjects, dailyLogs, dbSessions, todayStr]);
   const yesterdayS = useMemo(() => computePeriod(subjects, dailyLogs, yesterdayStr, yesterdayStr, dbSessions), [subjects, dailyLogs, dbSessions, yesterdayStr]);
   const twStats = useMemo(() => computePeriod(subjects, dailyLogs, localDate(twS), todayStr, dbSessions), [subjects, dailyLogs, dbSessions, todayStr]);
-  const lwStats = useMemo(() => computePeriod(subjects, dailyLogs, localDate(lwS), localDate(lwE), dbSessions), [subjects, dailyLogs, dbSessions]);
+  const lwStats = useMemo(() => computePeriod(subjects, dailyLogs, localDate(lwS), localDate(lwE), dbSessions), [subjects, dailyLogs, dbSessions, todayStr]);
   const tmStats = useMemo(() => computePeriod(subjects, dailyLogs, localDate(tmS), localDate(tmEnd), dbSessions), [subjects, dailyLogs, dbSessions, todayStr]);
-  const lmStats = useMemo(() => computePeriod(subjects, dailyLogs, localDate(lmS), localDate(lmE), dbSessions), [subjects, dailyLogs, dbSessions]);
+  const lmStats = useMemo(() => computePeriod(subjects, dailyLogs, localDate(lmS), localDate(lmE), dbSessions), [subjects, dailyLogs, dbSessions, todayStr]);
 
   // Custom period stats
   const customCurStats = useMemo(() => {

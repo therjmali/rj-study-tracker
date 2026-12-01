@@ -62,3 +62,36 @@ test('last activity = newest completion / study / revision in the subject (widge
   assert.equal(last.kind, 'studied');
   assert.equal(a.getLastActivity({ units: [{ id: 'u', subTopics: [topic({ id: 'x', name: 'None' })] }] }), undefined);
 });
+
+test('read-time sanitizers drop damage but keep real data (nothing is lost on re-save)', async () => {
+  const z = await loadTs('src/lib/sanitize.ts');
+  const ok = { id: 's1', date: D0, minutes: 30, type: 'Other' };
+  const sessions = z.sanitizeSessions([ok, null, { id: 'x' }, { id: 'y', date: 'bad' }, { id: 'm', date: D0, minutes: '45' }, 7]);
+  assert.equal(sessions.length, 2);
+  assert.equal(sessions[1].minutes, 45);                           // minutes saved as text are repaired
+  const entries = z.sanitizeTimeEntries([{ date: D0, minutes: 10, note: 'keep' }, null, { minutes: 5 }, { date: D0, minutes: 'x' }, { date: D0, minutes: 0 }]);
+  assert.deepEqual(entries.map(e => [e.date, e.minutes]), [[D0, 10], [D0, 0], [D0, 0]]);
+  assert.equal(entries[0].note, 'keep');
+  const rev = z.sanitizeRevisions({ R1: null, R2: { status: 'complete', timeEntries: [null, { date: D0, minutes: 5 }] }, R9: {}, R3: 'x' });
+  assert.deepEqual(Object.keys(rev), ['R2']);
+  assert.equal(rev.R2.timeEntries.length, 1);
+  const logs = z.sanitizeLogs([{ date: D0, hoursStudied: '2', sessions: [null, {}] }, null, { date: 'nope' }]);
+  assert.equal(logs.length, 1);
+  assert.equal(logs[0].hoursStudied, 2);
+  assert.equal(logs[0].sessions.length, 1);
+});
+
+test('a failed storage write is surfaced once, with a backup hint (no more silent data loss)', async () => {
+  const h = await loadTs('src/lib/storageHealth.ts');
+  h._resetStorageHealth();
+  const shown = [];
+  const notify = (msg, opts) => shown.push([msg, opts]);
+  const quota = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+  assert.equal(h.isQuotaError(quota), true);
+  assert.equal(h.isQuotaError(new Error('x')), false);
+  assert.equal(h.reportStorageWriteFailure('k', quota, 1_000_000, notify), true);
+  assert.match(shown[0][0], /storage is full/);
+  assert.match(shown[0][1].description, /backup/);
+  assert.equal(h.reportStorageWriteFailure('k', quota, 1_000_500, notify), false);     // rate-limited
+  assert.equal(h.reportStorageWriteFailure('k', quota, 1_070_000, notify), true);      // again after the cooldown
+});

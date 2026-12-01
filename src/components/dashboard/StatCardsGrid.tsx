@@ -7,7 +7,7 @@ import type { DailyLog } from '../../types';
 import type { DifficultyFilter } from '../../lib/studySuggestion';
 import CircularProgress from '../shared/CircularProgress';
 import AnimatedStreakNumber from '../shared/AnimatedStreakNumber';
-import { getLocalDateStr, formatStudyTime, formatStudyHours, getEffectiveDayMinutes, getUnifiedTotalMinutes, getMergedAllSessionMinutesBySubject, getMergedOverlappingSessionMinutesBySubject, normalizeSubjectId, readableInk, isOverlapSession } from '../../lib/utils';
+import { getLocalDateStr, formatStudyTime, formatStudyHours, getEffectiveDayMinutes, getEffectiveStudyMinutes, getSubjectMinutesMap, normalizeSubjectId, readableInk, isOverlapSession } from '../../lib/utils';
 import { useToday } from '../../hooks/useToday';
 import { useStreak, getActiveDates } from '../../hooks/useStreak';
 import { getExamCountdown } from '../../lib/examUtils';
@@ -101,19 +101,12 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
     const studiedDays = getActiveDates(visibleSubjects as any, dailyLogs as any, today, dbSessions as any).size;
     const pct = total > 0 ? Math.round((done / total) * 100) : 0;
     const impPct = impTotal > 0 ? Math.round((impDone / impTotal) * 100) : 0;
-    // Unified total = topic+unit time + manually-logged 'Other' sessions
-    const unifiedTime = getUnifiedTotalMinutes(visibleSubjects, dbSessions, dailyLogs);
+    // All-time study time from the shared engine (the same minutes every day / period view adds up)
+    const unifiedTime = getEffectiveStudyMinutes(visibleSubjects, dailyLogs, undefined, undefined, dbSessions);
     return { total, done, pct, streak: streakData.current, studiedDays, impTotal, impDone, impPct, inProcess, topicTimeSpent: topicTimeSpent + unitTimeSpent, unifiedTime, todayDone };
-  }, [visibleSubjects, dailyLogs, difficultyFilter, today, streakData.current, dbSessions]);
+  }, [visibleSubjects, dailyLogs, difficultyFilter, today, streakData, dbSessions]);
 
-  const allSessionMins = useMemo(() =>
-    dbSessions ? getMergedAllSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>(),
-    [dbSessions, dailyLogs]
-  );
-  const overlappingSessionMins = useMemo(() =>
-    dbSessions ? getMergedOverlappingSessionMinutesBySubject(dbSessions, dailyLogs) : new Map<string, number>(),
-    [dbSessions, dailyLogs]
-  );
+  const subjectMinutes = useMemo(() => getSubjectMinutesMap(visibleSubjects, dailyLogs, dbSessions), [visibleSubjects, dailyLogs, dbSessions]);
 
   const subjectStats: SubjectStat[] = useMemo(() => {
     const result: SubjectStat[] = visibleSubjects.map(s => {
@@ -132,11 +125,10 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
           if (t.important) { impTotal++; if (t.completed) impDone++; }
         });
       });
-      // Unified per-subject time: allSessions + max(0, topicUnitTime - overlapping)
-      const sessAll = allSessionMins.get(s.id) || 0;
-      const sessOverlap = overlappingSessionMins.get(s.id) || 0;
-      const topicTimeMins = sessAll > 0 ? Math.max(0, topicUnitTime - sessOverlap) : topicUnitTime;
-      const sessionTimeMins = sessAll;
+      // One engine: topic (+ revision) time and session time per subject
+      const sm = subjectMinutes.get(s.id);
+      const topicTimeMins = (sm?.topic || 0) + (sm?.revision || 0);
+      const sessionTimeMins = sm?.session || 0;
       const timeSpent = topicTimeMins + sessionTimeMins;
       const uniqueDates = [...new Set(dates)].sort().reverse().slice(0, 7);
       return {
@@ -166,7 +158,7 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
     }
 
     return result;
-  }, [visibleSubjects, difficultyFilter, allSessionMins, overlappingSessionMins, dbSessions]);
+  }, [visibleSubjects, difficultyFilter, subjectMinutes, dbSessions]);
 
   const nextExam = useMemo(() => {
     const now = new Date();

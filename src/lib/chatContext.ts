@@ -6,6 +6,7 @@
 import type { Subject, DailyLog, UserSettings, ExamConfig, DbStudySession } from '../types';
 import { getLocalDateStr, formatStudyTime, getUnifiedTotalMinutes } from './utils';
 import { computeStreak, getLevel, computeXP } from './gamification';
+import { forEachRevisionCompletion } from './topicActivity';
 
 export function buildChatContext(
   subjects: Subject[],
@@ -88,6 +89,7 @@ export function buildChatContext(
     if (t.completed && t.completedDate) {
       topicsByDate.set(t.completedDate, (topicsByDate.get(t.completedDate) || 0) + 1);
     }
+    forEachRevisionCompletion(t, d => topicsByDate.set(d, (topicsByDate.get(d) || 0) + 1));
   })));
   let bestDay: { date: string; count: number } | undefined;
   for (const [date, count] of topicsByDate) {

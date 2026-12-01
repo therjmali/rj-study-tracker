@@ -7,7 +7,7 @@ import { Input } from '@project/components/ui/input';
 import type { Subject, DailyLog, StudyGoals, TrackingMode, SemesterConfig, UserSettings, SubTopic, DbStudySession } from '../types';
 import type { DifficultyFilter } from '../lib/studySuggestion';
 import TodaySessions from './dashboard/TodaySessions';
-import { getLocalDateStr, formatStudyHours, formatStudyTime, getEffectiveStudyMinutes, getUnifiedTotalMinutes, getMergedAllSessionMinutesBySubject, getMergedOverlappingSessionMinutesBySubject, getSubjectStudyMinutes } from '../lib/utils';
+import { getLocalDateStr, formatStudyHours, formatStudyTime, getEffectiveStudyMinutes, getUnifiedTotalMinutes, getSubjectMinutesMap } from '../lib/utils';
 import EmptyState from './shared/EmptyState';
 import DashboardHeader from './dashboard/DashboardHeader';
 import StatCardsGrid from './dashboard/StatCardsGrid';
@@ -80,6 +80,7 @@ function SectionHeader({ icon, title, subtitle }: { icon: React.ReactNode; title
 
 import TimeFilterPills from './shared/TimeFilterPills';
 import { completionsInRange } from '../lib/topicActivity';
+import { getActiveDates } from '../hooks/useStreak';
 
 export default function Dashboard({
   subjects, dailyLogs, studyGoals, trackingMode, onNavigate, onUpdateLogs, semesterConfig,
@@ -189,16 +190,15 @@ export default function Dashboard({
         logActiveDates.add(l.date);
       }
     });
-    filteredSubs.forEach(s => s.units.forEach(u => u.subTopics.forEach(t => {
-      if (t.completed && t.completedDate && t.completedDate >= range.from && t.completedDate <= range.to) {
-        logActiveDates.add(t.completedDate);
-      }
-    })));
+    // + every other kind of activity (revisions, timed entries, sessions) by the shared streak rule
+    getActiveDates(filteredSubs as any, dailyLogs as any, getLocalDateStr(), dbSessions as any).forEach(d => {
+      if (d >= range.from && d <= range.to) logActiveDates.add(d);
+    });
     const activeDays = logActiveDates.size;
     const consistency = Math.round((activeDays / totalDays) * 100);
 
     return { weekTopics: topicCount, weekHours: hours, consistency };
-  }, [subjects, dailyLogs, analyticsRange, subjectFilter]);
+  }, [subjects, dailyLogs, dbSessions, analyticsRange, subjectFilter, timeFilter]);
 
   if (subjects.length === 0) {
     return (
@@ -470,8 +470,7 @@ function InlineFilters({
   dailyLogs?: DailyLog[]; dbSessions?: DbStudySession[];
   dataStartDate?: string;
 }) {
-  const allSess = useMemo(() => dbSessions ? getMergedAllSessionMinutesBySubject(dbSessions, dailyLogs || []) : new Map<string, number>(), [dbSessions, dailyLogs]);
-  const overlapSess = useMemo(() => dbSessions ? getMergedOverlappingSessionMinutesBySubject(dbSessions, dailyLogs || []) : new Map<string, number>(), [dbSessions, dailyLogs]);
+  const subjectMinutes = useMemo(() => getSubjectMinutesMap(subjects, dailyLogs, dbSessions), [subjects, dailyLogs, dbSessions]);
   const selectedIds = useMemo(() => {
     if (subjectFilter === 'all') return new Set(subjects.map(s => s.id));
     return new Set(subjectFilter.split(','));
@@ -545,7 +544,7 @@ function InlineFilters({
             const allTopics = s.units.flatMap(u => u.subTopics);
             const done = allTopics.filter(t => t.completed).length;
             const pct = allTopics.length > 0 ? Math.round((done / allTopics.length) * 100) : 0;
-            const mins = getSubjectStudyMinutes(s, allSess, overlapSess);
+            const mins = subjectMinutes.get(s.id)?.total || 0;
             return (
               <button key={s.id} onClick={() => toggleSubject(s.id)}
                 className={`relative flex min-w-0 items-center gap-2 px-2.5 py-2 rounded-xl border transition-colors text-left ${

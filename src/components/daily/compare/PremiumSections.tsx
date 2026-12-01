@@ -21,6 +21,7 @@ import { getEffectiveDayMinutes } from '../../../lib/utils';
 import type { PersonalRecords, MomentumData, SubjectCompare, StreakData, CumulativeData } from './utils';
 import type { Subject, DailyLog, DbStudySession } from '../../../types';
 import { completionsOn } from '../../../lib/topicActivity';
+import { forEachRevisionCompletion } from '../../../lib/topicActivity';
 
 const TT: React.CSSProperties = {
   background: 'hsl(var(--card)/0.95)',
@@ -483,7 +484,7 @@ export function PeriodLeaderboardSection({ subjects, dailyLogs, dbSessions, open
     const topMonths = Array.from(monthMap.values()).filter(m => m.topics > 0).sort((a, b) => b.topics - a.topics || b.minutes - a.minutes);
 
     return { topDays, topWeeks, topMonths };
-  }, [subjects, dailyLogs]);
+  }, [subjects, dailyLogs, dbSessions]);
 
   const medals = ['🥇', '🥈', '🥉'];
 
@@ -559,6 +560,7 @@ export function StudyPatternsSection({ subjects, dailyLogs, dbSessions, open, on
       if (t.completed && t.completedDate) {
         dayTopicMap.set(t.completedDate, (dayTopicMap.get(t.completedDate) || 0) + 1);
       }
+      forEachRevisionCompletion(t, d => dayTopicMap.set(d, (dayTopicMap.get(d) || 0) + 1));
     })));
     const activeDates = Array.from(dayTopicMap.keys()).sort();
     const activeDayCount = activeDates.length;

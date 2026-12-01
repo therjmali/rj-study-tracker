@@ -543,3 +543,34 @@ export function getDayStudyStats(subjects: any[], dailyLogs: any[], date: string
   subjects.forEach(s => s.units.forEach((u: any) => u.subTopics.forEach((t: any) => { topics += completionsOn(t, date); })));
   return { mins: Math.round(getEffectiveDayMinutes(subjects, dailyLogs, date, dbSessions)), topics };
 }
+
+
+export interface SubjectMinutes { total: number; topic: number; revision: number; session: number }
+
+/**
+ * All-time study minutes per subject, from the SAME engine as every day and period view (topic + unit +
+ * revision + non-duplicate sessions, plus older undated time). Every "time per subject" on every screen
+ * reads this, so one subject can never show two different numbers.
+ */
+export function getSubjectMinutesMap(
+  subjects: { id: string; units: { id?: string; timeSpent?: number; timeEntries?: { date: string; minutes: number }[]; subTopics: any[] }[] }[],
+  dailyLogs: { date: string; hoursStudied?: number; sessions?: any[] }[] | undefined,
+  dbSessions: { date: string; minutes: number; type?: string; topicId?: string; subjectId?: string; description?: string }[] | undefined,
+): Map<string, SubjectMinutes> {
+  const out = new Map<string, SubjectMinutes>();
+  const get = (id: string) => { let v = out.get(id); if (!v) { v = { total: 0, topic: 0, revision: 0, session: 0 }; out.set(id, v); } return v; };
+  getDayIndex(subjects as any, dailyLogs as any, dbSessions as any, true).forEach(day => day.slices.forEach(sl => {
+    const sid = normalizeSubjectId(sl.subjectId);
+    if (!sid) return;
+    const v = get(sid);
+    v.total += sl.minutes;
+    if (sl.kind === 'session') v.session += sl.minutes;
+    else if (sl.kind === 'revision') v.revision += sl.minutes;
+    else v.topic += sl.minutes;
+  }));
+  for (const s of subjects) {
+    const u = undatedStudyMinutes([s] as any);
+    if (u > 0) { const v = get(s.id); v.total += u; v.topic += u; }
+  }
+  return out;
+}
