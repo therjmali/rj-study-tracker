@@ -130,6 +130,19 @@ export function removeSectionValue(def: SyncSectionDef): void {
   try { localStorage.removeItem(def.key); } catch { /* ignore */ }
 }
 
+/** Sections that exist on this device but cannot be parsed. They must never be mistaken for "deleted". */
+export function unreadableLocalSections(): Set<string> {
+  const bad = new Set<string>();
+  for (const def of SYNC_SECTIONS) {
+    if (def.type !== 'json') continue;
+    let raw: string | null = null;
+    try { raw = localStorage.getItem(def.key); } catch { continue; }
+    if (raw === null) continue;
+    try { JSON.parse(raw); } catch { bad.add(def.key); }
+  }
+  return bad;
+}
+
 export function readAllLocalSections(): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const def of SYNC_SECTIONS) {

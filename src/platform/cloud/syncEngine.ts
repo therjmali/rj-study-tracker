@@ -18,17 +18,18 @@
 import { useSyncExternalStore } from 'react';
 import { CloudError } from './http';
 import { pullDoc, pushDoc, listRevisions, restoreRevisionRemote, wipeRemote, type RemoteDoc } from './remote';
-import { createPreMigrationBackup, markMigrationVerified } from './migrate';
+import { createPreMigrationBackup, deleteSafetyCopy, listSafetyCopies, markMigrationVerified, saveSafetyCopy } from './migrate';
 import { getSession } from './session';
 import { getCloudAuthState } from './authStore';
 import { getCloudEndpoint, isCloudConfigured } from './config';
 import { getDeviceIdentity } from './device';
 import { onLocalChange, setSyncWriteGuard } from './changeBus';
-import { deepEqual, mergeThreeWay, MergeConflict } from './merge3';
+import { deepEqual, MergeConflict } from './merge3';
+import { mergeSections } from './mergeSections';
 import {
   SYNC_SECTION_MAP, SYNC_SECTIONS, SyncMeta,
   clearBase, clearMeta, fingerprint, loadBase, loadMeta, readAllLocalSections,
-  removeSectionValue, saveBase, saveMeta, writeSectionValue,
+  removeSectionValue, saveBase, saveMeta, unreadableLocalSections, writeSectionValue,
 } from './sections';
 import { getConnectivity, subscribeConnectivity } from '../connectivity';
 
@@ -454,6 +455,10 @@ async function performSync(reason: string): Promise<SyncResult> {
   if (firstContact && localCount > 0) await createPreMigrationBackup(session.user.id, local);
 
   const decision = meta.firstSyncDecision ?? (remoteCount === 0 ? 'device' : 'merge');
+  // The cloud only wins a disagreement for SETTINGS on a device that is joining an account (its settings are start-up
+  // defaults). Study data — time, sessions, topics, moods — always keeps what this device recorded.
+  const preferRemote = (key: string) => firstContact && decision === 'merge' && SYNC_SECTION_MAP[key]?.group === 'preferences';
+  const unreadable = unreadableLocalSections();
 
   let merged: Record<string, unknown> = {};
   const newConflicts: SyncConflictRecord[] = [];
@@ -463,31 +468,9 @@ async function performSync(reason: string): Promise<SyncResult> {
   } else if (decision === 'device') {
     merged = { ...local };
   } else {
-    const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)]);
-    for (const key of keys) {
-      const b = base[key];
-      const l = local[key];
-      const r = remote[key];
-
-      if (l === undefined && r === undefined) continue;
-      if (l === undefined) {
-        // Missing locally: either a deliberate local deletion or a brand-new
-        // remote section. If the base still had it, respect the deletion.
-        if (b !== undefined) continue;
-        merged[key] = r;
-        continue;
-      }
-      if (r === undefined) {
-        if (b !== undefined) continue; // remote deleted, local untouched → follow
-        merged[key] = l;
-        continue;
-      }
-      if (b !== undefined && deepEqual(b, l)) { merged[key] = r; continue; }
-      if (b !== undefined && deepEqual(b, r)) { merged[key] = l; continue; }
-      const result = mergeThreeWay(b, l, r, key, firstContact && decision === 'merge' ? 'remote' : 'local');
-      merged[key] = result.value;
-      if (result.conflictCount) newConflicts.push(...recordConflicts(key, result.conflicts));
-    }
+    const result = mergeSections({ base, local, remote, preferRemote, unreadable });
+    merged = result.merged;
+    for (const c of result.conflicts) newConflicts.push(...recordConflicts(c.key, c.conflicts));
   }
 
   // Work out what the server is missing.
@@ -501,7 +484,7 @@ async function performSync(reason: string): Promise<SyncResult> {
       sections[def.key] = { value, updatedAt: now };
     }
   }
-  const deletions = Object.keys(remote).filter(key => merged[key] === undefined && SYNC_SECTION_MAP[key]);
+  let deletions = Object.keys(remote).filter(key => merged[key] === undefined && SYNC_SECTION_MAP[key]);
 
   let version = doc.version;
   let appliedToServer: string[] = [];
@@ -531,30 +514,10 @@ async function performSync(reason: string): Promise<SyncResult> {
         changedKeys: Object.keys(details.data ?? {}),
       };
       const retryRemote = { ...(details.data ?? retryDoc.data) };
-      const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(retryRemote)]);
-      const reMerged: Record<string, unknown> = {};
-      for (const key of keys) {
-        const b = base[key];
-        const l = local[key];
-        const r = retryRemote[key];
-        if (l === undefined && r === undefined) continue;
-        if (l === undefined) {
-          if (b !== undefined) continue;
-          reMerged[key] = r;
-          continue;
-        }
-        if (r === undefined) {
-          if (b !== undefined) continue;
-          reMerged[key] = l;
-          continue;
-        }
-        if (b !== undefined && deepEqual(b, l)) { reMerged[key] = r; continue; }
-        if (b !== undefined && deepEqual(b, r)) { reMerged[key] = l; continue; }
-        const result = mergeThreeWay(b, l, r, key, firstContact && decision === 'merge' ? 'remote' : 'local');
-        reMerged[key] = result.value;
-        if (result.conflictCount) newConflicts.push(...recordConflicts(key, result.conflicts));
-      }
-      merged = reMerged;
+      const again = mergeSections({ base, local, remote: retryRemote, preferRemote, unreadable });
+      merged = again.merged;
+      for (const c of again.conflicts) newConflicts.push(...recordConflicts(c.key, c.conflicts));
+      deletions = Object.keys(retryRemote).filter(key => merged[key] === undefined && SYNC_SECTION_MAP[key]);
       version = retryDoc.version;
       for (const def of SYNC_SECTIONS) {
         const value = merged[def.key];
@@ -586,6 +549,16 @@ async function performSync(reason: string): Promise<SyncResult> {
   for (const def of SYNC_SECTIONS) {
     if (sig(freshNow[def.key]) !== sig(local[def.key])) touched.add(def.key);
   }
+
+  // Never overwrite unsynced work without a way back: sections that are about to be rewritten AND hold edits that
+  // were never synced are copied to a safety copy first (Cloud sync → Safety copies).
+  const atRisk = SYNC_SECTIONS.filter(def => {
+    if (touched.has(def.key) || local[def.key] === undefined) return false;
+    const next = merged[def.key];
+    if (next !== undefined && fingerprint(next) === fingerprint(local[def.key])) return false;
+    return base[def.key] === undefined || !deepEqual(base[def.key], local[def.key]);
+  });
+  if (atRisk.length) await saveSafetyCopy(session.user.id, reason, Object.fromEntries(atRisk.map(def => [def.key, local[def.key]])));
 
   const appliedKeys = applySectionsToDevice(merged, touched);
   // Between writing merged data and the reload that re-reads it, no debounced
@@ -729,6 +702,25 @@ export async function restoreRevision(version: number): Promise<SyncResult> {
   if (applied.length) window.dispatchEvent(new CustomEvent('rj:cloud-data-applied', { detail: { keys: applied, reason: 'restore' } }));
   return { ok: true, reason: 'restore', version: data.version, pulled: applied };
 }
+
+/**
+ * Bring back the unsynced work a merge was about to rewrite. The copy is MERGED into what the device holds now
+ * (nothing present now is dropped; where both disagree the copy's value wins), then synced like any edit.
+ */
+export async function restoreSafetyCopy(id: string): Promise<SyncResult> {
+  const copy = (await listSafetyCopies()).find(c => c.id === id);
+  if (!copy) return { ok: false, reason: 'restore-copy', error: 'That safety copy no longer exists.' };
+  const current = readAllLocalSections();
+  const now = Object.fromEntries(Object.keys(copy.sections).filter(k => current[k] !== undefined).map(k => [k, current[k]]));
+  const { merged } = mergeSections({ base: {}, local: copy.sections, remote: now });
+  const applied = applySectionsToDevice(merged);
+  await deleteSafetyCopy(id);
+  if (applied.length) window.dispatchEvent(new CustomEvent('rj:cloud-data-applied', { detail: { keys: applied, reason: 'restore' } }));
+  return { ok: true, reason: 'restore-copy', pulled: applied };
+}
+
+export { listSafetyCopies, deleteSafetyCopy };
+export type { SafetyCopy } from './migrate';
 
 export async function wipeCloudCopy(): Promise<void> {
   await wipeRemote();

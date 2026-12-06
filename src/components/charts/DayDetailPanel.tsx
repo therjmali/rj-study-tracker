@@ -57,7 +57,11 @@ export interface CalendarTopicInfo {
   done?: boolean;
   /** Set for a revision-round row (R1–R4). */
   revision?: RevisionKey;
+  /** A unit-level time row (topicId is `unit-<id>`): tapping it opens the unit's time window. */
+  isUnit?: boolean;
 }
+
+import { openUnitTime } from '../../lib/unitTime';
 
 const NOTES_KEY = 'nursetrack-calendar-notes';
 function loadNotes(): Record<string, string> {
@@ -182,6 +186,7 @@ export default function DayDetailPanel({
   };
 
   const handleEditTopic = useCallback((t: CalendarTopicInfo) => {
+    if (t.isUnit || t.topicId.startsWith('unit-')) { openUnitTime(t.subjectId, t.unitId); return; }
     if (!onOpenTopicDetail) return;
     const s = subjects.find(x => x.id === t.subjectId);
     const u = s?.units.find(x => x.id === t.unitId);

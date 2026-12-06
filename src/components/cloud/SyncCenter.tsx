@@ -34,7 +34,7 @@ import { getDeviceIdentity, renameDevice } from '../../platform/cloud/device';
 import {
   clearConflicts, fetchRevisions, pullCloudOverDevice, pushDeviceOverCloud,
   requestFullPull, resolveFirstSync, restoreRevision, Revision, setAutoSync,
-  syncNow, useSyncState, wipeCloudCopy,
+  syncNow, useSyncState, wipeCloudCopy, listSafetyCopies, restoreSafetyCopy, deleteSafetyCopy, SafetyCopy,
 } from '../../platform/cloud/syncEngine';
 import { DEVICE_ONLY_KEYS, totalLocalBytes } from '../../platform/cloud/sections';
 import { useAuth } from '../../platform/auth';
@@ -101,6 +101,8 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [revisionsLoading, setRevisionsLoading] = useState(false);
+  const [safetyCopies, setSafetyCopies] = useState<SafetyCopy[]>([]);
+  useEffect(() => { void listSafetyCopies().then(setSafetyCopies); }, [tab, sync.lastSyncAt]);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<
     | { kind: 'pull-cloud' }
@@ -632,6 +634,34 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                   looks wrong, roll the cloud copy back — this device follows.
                 </p>
               </div>
+
+              {safetyCopies.length > 0 && (
+                <div className="rounded-2xl border border-primary/20 bg-primary/5 overflow-hidden" data-testid="safety-copies">
+                  <div className="flex items-center gap-2 px-3.5 py-3 border-b border-primary/15">
+                    <ShieldCheck className="w-4 h-4 text-primary" />
+                    <p className="flex-1 text-[11.5px] font-bold text-foreground">Safety copies of unsynced work</p>
+                  </div>
+                  <p className="px-3.5 pt-2.5 text-[10px] text-muted-foreground leading-relaxed">
+                    Before a sync rewrote data that had never been uploaded, this device kept a copy. Restoring merges it back — nothing you have now is removed.
+                  </p>
+                  <div className="divide-y divide-border/10">
+                    {safetyCopies.map(c => (
+                      <div key={c.id} className="flex items-center gap-2 px-3.5 py-2.5">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[11px] font-bold text-foreground truncate">{c.at.slice(0, 16).replace('T', ' ')} · {Object.keys(c.sections).length} section{Object.keys(c.sections).length === 1 ? '' : 's'}</p>
+                          <p className="text-[9px] text-muted-foreground/70">{relativeTime(c.at)}</p>
+                        </div>
+                        <button
+                          onClick={() => run('safety', async () => { const r = await restoreSafetyCopy(c.id); if (!r.ok) throw new Error(r.error || 'Restore failed'); setSafetyCopies(await listSafetyCopies()); }, 'Safety copy merged back')}
+                          className="text-[10.5px] font-bold text-primary px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/15">Restore</button>
+                        <button
+                          onClick={async () => { await deleteSafetyCopy(c.id); setSafetyCopies(await listSafetyCopies()); }}
+                          className="text-[10px] font-bold text-muted-foreground hover:text-foreground">Delete</button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {sync.conflictCount > 0 && (
                 <div className="rounded-2xl border border-chart-4/25 bg-chart-4/6 overflow-hidden">

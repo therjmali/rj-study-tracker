@@ -131,7 +131,7 @@ export async function syncData(): Promise<SyncDataResult> {
       date,
       hoursStudied: hasSessionData ? computedHours : (logRec?.hoursStudied || 0),
       topicsCompleted: topicsDone || (logRec?.topicsCompleted || 0),
-      mood: logRec?.mood || 'Okay',
+      mood: logRec?.mood || undefined,   // never invent a mood for a day the student did not rate
       notes: logRec?.notes || '',
       subjectFocus: logRec?.subjectFocus || '',
       sessions: [],

@@ -134,7 +134,7 @@ const STUDY_LINES = [
 function dueTopicCount(): number {
   try {
     const st = JSON.parse(localStorage.getItem('nursing-tracker-v6') ?? '{}');
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date().toLocaleDateString('en-CA');   // local day (the UTC date is the previous day until 5:30 AM in India)
     let n = 0;
     for (const s of st.subjects ?? []) for (const u of s.units ?? []) for (const t of u.subTopics ?? []) {
       if (t.completed && t.srsDueDate && String(t.srsDueDate).slice(0, 10) <= today) n++;
@@ -340,7 +340,7 @@ function startWebReminderLoop() {
   setInterval(() => {
     const now = new Date();
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const day = now.toISOString().slice(0, 10);
+    const day = now.toLocaleDateString('en-CA');
     for (const r of getNotifySettings().reminders) {
       const k = `${day}|${r.id}|${r.time}`;
       if (r.enabled && r.time === hhmm && !fired.has(k)) {

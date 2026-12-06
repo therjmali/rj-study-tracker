@@ -7,6 +7,10 @@ import { Button } from '@project/components/ui/button';
 import { useAuth, saveProfile, type AuthMode } from '@/platform/auth';
 import { updateAccountProfile } from '@/platform/cloud/authStore';
 import { startSyncEngine, stopSyncEngine, syncNow, useSyncState } from '@/platform/cloud/syncEngine';
+import UnitTimeSheet from './components/syllabus/UnitTimeSheet';
+import { useUnitTimeActions } from './hooks/useUnitTimeActions';
+import { mergeDbSessions, mergeDailyLogs } from './lib/deviceDbMerge';
+import { addUnitEntry, onOpenUnitTime } from './lib/unitTime';
 import { syncData, saveTopic, saveDailyLog, saveSettings, deleteRecords, saveSubjects, createSession, updateSession, deleteSession as deleteSessionEndpoint, migrateSessions } from '@/platform/api';
 import { useDebouncedCallback } from 'use-debounce';
 import { useLocalStorage } from './hooks/useLocalStorage';
@@ -691,14 +695,8 @@ function AppInner() {
 
         // Store DB sessions — MERGE cloud with local to avoid losing in-flight sessions
         if (data.studySessions) {
-          setDbSessions(prev => {
-            const cloudSessions = data.studySessions as DbStudySession[];
-            const cloudIds = new Set(cloudSessions.map(s => s.id));
-            // Keep ALL local sessions that aren't in cloud yet (temp- AND recently
-            // created sessions whose real ID hasn't synced back to the DB query yet)
-            const localOnly = prev.filter(s => !cloudIds.has(s.id));
-            return [...cloudSessions, ...localOnly];
-          });
+          // This device's own sessions are the authority; the on-device mirror only fills in a lost list.
+          setDbSessions(prev => mergeDbSessions(prev, data.studySessions as DbStudySession[]));
         }
 
         // Build backward-compat sessions on dailyLogs from dbSessions
@@ -746,27 +744,9 @@ function AppInner() {
           // to avoid losing locally-added session time that hasn't synced yet
           if (enrichedLogs.length > 0) {
             setAppState(prev => {
-              const localMap = new Map(prev.dailyLogs.map(l => [l.date, l]));
-              const mergedLogs = enrichedLogs.map((cl: any) => {
-                const local = localMap.get(cl.date);
-                if (!local) return cl;
-                // Keep the higher hoursStudied (local may have unsync'd sessions)
-                // and merge sessions arrays by ID
-                const localSessions = (local.sessions || []) as any[];
-                const cloudSessions = (cl.sessions || []) as any[];
-                const sessionIds = new Set(cloudSessions.map((s: any) => s.id));
-                const mergedSessions = [...cloudSessions, ...localSessions.filter((s: any) => !sessionIds.has(s.id))];
-                const mergedHours = Math.max(local.hoursStudied || 0, cl.hoursStudied || 0);
-                return { ...cl, sessions: mergedSessions, hoursStudied: mergedHours, mood: cl.mood || local.mood, notes: cl.notes || local.notes };
-              });
-              // Add local-only dates not in cloud
-              const cloudDates = new Set(enrichedLogs.map((l: any) => l.date));
-              const localOnlyLogs = prev.dailyLogs.filter(l => !cloudDates.has(l.date));
-              return {
-                ...prev,
-                dailyLogs: [...mergedLogs, ...localOnlyLogs],
-                lastUpdated: new Date().toISOString(),
-              };
+              const dailyLogs = mergeDailyLogs(prev.dailyLogs, enrichedLogs as any[]);
+              return dailyLogs.length === prev.dailyLogs.length && dailyLogs.every((l, i) => l === prev.dailyLogs[i])
+                ? prev : { ...prev, dailyLogs, lastUpdated: new Date().toISOString() };
             });
           }
           toast.success('📱 Using local data');
@@ -789,12 +769,7 @@ function AppInner() {
               // Re-sync to get the migrated data
               const freshData = await syncData({});
               if (freshData.studySessions) {
-                setDbSessions(prev => {
-                  const cloudSessions = freshData.studySessions as DbStudySession[];
-                  const cloudIds = new Set(cloudSessions.map(s => s.id));
-                  const localOnly = prev.filter(s => !cloudIds.has(s.id));
-                  return [...cloudSessions, ...localOnly];
-                });
+                setDbSessions(prev => mergeDbSessions(prev, freshData.studySessions as DbStudySession[]));
               }
             }
           } catch {
@@ -865,7 +840,7 @@ function AppInner() {
       await saveDailyLog({
         logId: log._dbId,
         date: log.date,
-        mood: log.mood || 'Okay',
+        mood: log.mood ?? '',   // '' clears it — a day without a chosen mood must stay without one
         notes: log.notes,
         subjectFocus: log.subjectFocus,
       });
@@ -876,8 +851,7 @@ function AppInner() {
   }, 1000);
 
   // Create a study session in the DB and update local state
-  // This is the SINGLE SOURCE OF TRUTH for all study time logging.
-  // It updates: dbSessions, dailyLogs (backward compat), AND syllabus unit timeSpent/timeEntries.
+  // Free study sessions: dbSessions + dailyLogs (backward compat). Topic and unit time live on the topic / unit entries.
   const createStudySession = useCallback(async (session: {
     date: string; minutes: number; description: string;
     type: 'Topic' | 'Unit' | 'Other';
@@ -939,30 +913,9 @@ function AppInner() {
         }];
       }
 
-      // ── 2. Update syllabus unit timeSpent/timeEntries ──
-      // Only update unit-level time when there's no topicId (topic time is tracked separately on the topic itself).
-      // When subjectId is provided without topicId, distribute to the specified unit or the first unit.
-      let newSubjects = prev.subjects;
-      if (session.subjectId && !session.topicId) {
-        const sub = prev.subjects.find(s => s.id === session.subjectId);
-        if (sub) {
-          // ONLY update unit time when unitId is explicitly provided — no fallback
-          const targetUnitId = session.unitId;
-          if (targetUnitId) {
-            const timeEntry = { date: session.date, minutes: session.minutes, note: session.note || session.description };
-            newSubjects = prev.subjects.map(s => s.id !== session.subjectId ? s : {
-              ...s,
-              units: s.units.map(u => u.id !== targetUnitId ? u : {
-                ...u,
-                timeSpent: (u.timeSpent || 0) + session.minutes,
-                timeEntries: [...(u.timeEntries || []), timeEntry],
-              }),
-            });
-            // Also sync unit time to cloud
-            saveSubjectsToCloud(newSubjects);
-          }
-        }
-      }
+      // Unit time is NOT written from here: a unit's own entries are its only record (lib/unitTime.ts).
+      // Writing it here as well saved every unit hour twice.
+      const newSubjects = prev.subjects;
 
       return {
         ...prev,
@@ -1162,6 +1115,27 @@ function AppInner() {
     saveSubjectsToCloud(subjects);
   }, [setAppState, activeDate, saveSubjectsToCloud]);
 
+  // ── Unit time: same model as topic time (entries only). Removes the leftover "Unit study session" copies. ──
+  const purgeSessions = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    const gone = new Set(ids);
+    setDbSessions(prev => prev.filter(x => !gone.has(x.id)));
+    setAppState(prev => ({
+      ...prev,
+      dailyLogs: prev.dailyLogs.map(l => {
+        const hit = (l.sessions || []).filter((x: any) => gone.has(x.id));
+        if (!hit.length) return l;
+        const mins = hit.reduce((a: number, x: any) => a + (x.durationMinutes || 0), 0);
+        return { ...l, sessions: (l.sessions || []).filter((x: any) => !gone.has(x.id)), hoursStudied: Math.max(0, Math.round((l.hoursStudied - mins / 60) * 100) / 100) };
+      }),
+    }));
+    if (authUser) ids.forEach(id => { void deleteSessionEndpoint({ sessionId: id }).catch(() => undefined); });
+  }, [setDbSessions, setAppState, authUser]);
+  const unitTimeActions = useUnitTimeActions({ latestSubjectsRef, updateSubjects, dbSessionsRef, purgeSessions });
+  const [unitTimeTarget, setUnitTimeTarget] = useState<{ subjectId: string; unitId: string } | null>(null);
+  useEffect(() => onOpenUnitTime(setUnitTimeTarget), []);
+  useBackGuard(!!unitTimeTarget, () => setUnitTimeTarget(null));
+
   // Move subject up/down in global rank order
   const handleMoveSubject = useCallback((subjectId: string, direction: 'up' | 'down') => {
     const reordered = moveSubject(appState.subjects, subjectId, direction);
@@ -1302,6 +1276,20 @@ function AppInner() {
 
     // Create a first-class DB session
     const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    // A timer linked to a UNIT (no topic): the minutes become an entry on the unit — exactly like a topic's timer.
+    // No separate session is saved, so the time is counted once.
+    if (!topicId && subjectId && unitId && unit) {
+      setAppState(prev => {
+        const subjects = addUnitEntry(prev.subjects, subjectId, unitId, {
+          date: today, minutes, time: hhmm(sessionStart),
+          note: [`[${modeTag}] ${minutes}min`, data.note].filter(Boolean).join(' — '),
+        });
+        if (subjects !== prev.subjects) saveSubjectsToCloud(subjects);
+        return subjects === prev.subjects ? prev : { ...prev, subjects, lastUpdated: new Date().toISOString() };
+      });
+      return;
+    }
+
     createStudySession({
       date: today,
       minutes,
@@ -1382,7 +1370,7 @@ function AppInner() {
         return { ...prev, subjects, lastUpdated: new Date().toISOString() };
       });
     }
-  }, [appState.subjects, setAppState, saveTopicToCloud, createStudySession]);
+  }, [appState.subjects, setAppState, saveTopicToCloud, saveSubjectsToCloud, createStudySession]);
 
   // Global timer state — persists across navigation and sheet close/open
   const [timerState, timerActions] = useGlobalTimer(settings.pomodoroSettings, handlePomodoroComplete_inner);
@@ -2384,6 +2372,16 @@ function AppInner() {
           }}
         />
       </BottomSheet>
+
+      {/* Unit study time — the same card as a topic's (opened from the Syllabus unit page and the Stats day card) */}
+      <UnitTimeSheet
+        open={!!unitTimeTarget}
+        onClose={() => setUnitTimeTarget(null)}
+        subject={unitTimeTarget ? appState.subjects.find(x => x.id === unitTimeTarget.subjectId) : undefined}
+        unit={unitTimeTarget ? appState.subjects.find(x => x.id === unitTimeTarget.subjectId)?.units.find(x => x.id === unitTimeTarget.unitId) : undefined}
+        actions={unitTimeActions}
+        onOpenFull={unitTimeTarget ? () => { const t = unitTimeTarget; setUnitTimeTarget(null); handleOpenPomodoroForSubject(t.subjectId, t.unitId); } : undefined}
+      />
 
       {/* Global Topic Detail Sheet (opened from Dashboard etc.) */}
       <Suspense fallback={null}>

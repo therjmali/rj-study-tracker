@@ -1,5 +1,5 @@
 import { useChartPin, ChartPinPanel } from './shared/chartPin';
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Save, Plus } from 'lucide-react';
@@ -384,9 +384,19 @@ function QuickLogSheet({ open, onClose, dailyLogs, subjects, onUpdate, activeDat
   const log = dailyLogs.find(l => l.date === activeDate);
   const [hours, setHours] = useState(1);
   const [mins, setMins] = useState(0);
-  const [mood, setMood] = useState<DailyLog['mood'] | undefined>(log?.mood);
+  const [mood, setMoodState] = useState<DailyLog['mood'] | undefined>(log?.mood);
+  const [moodTouched, setMoodTouched] = useState(false);
   const [subjectFocus, setSubjectFocus] = useState('');
   const [notes, setNotes] = useState('');
+  const setMood = (m: DailyLog['mood'] | undefined) => { setMoodState(m); setMoodTouched(true); };
+  // Every time the sheet opens (or the day changes) start from THAT day's own mood — the one picked on another
+  // day must never follow along and get written onto today.
+  useEffect(() => {
+    if (!open) return;
+    setMoodState(dailyLogs.find(l => l.date === activeDate)?.mood);
+    setMoodTouched(false); setHours(1); setMins(0); setSubjectFocus(''); setNotes('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, activeDate]);
 
   const save = useCallback(() => {
     const targetDate = activeDate;
@@ -399,12 +409,12 @@ function QuickLogSheet({ open, onClose, dailyLogs, subjects, onUpdate, activeDat
     // Update mood/notes/subjectFocus on the daily log (day-level metadata)
     let updated = dailyLogs.map(l => l.date !== targetDate ? l : {
       ...l,
-      ...(mood ? { mood } : {}),
+      ...(moodTouched ? { mood } : {}),
       subjectFocus: subjectFocus || l.subjectFocus,
       notes: notes || l.notes,
     });
     if (!dailyLogs.find(l => l.date === targetDate)) {
-      updated = [...updated, { date: targetDate, hoursStudied: 0, topicsCompleted: 0, ...(mood ? { mood } : {}), subjectFocus, notes, sessions: [] } as any];
+      updated = [...updated, { date: targetDate, hoursStudied: 0, topicsCompleted: 0, ...(moodTouched && mood ? { mood } : {}), subjectFocus, notes, sessions: [] } as any];
     }
     onUpdate(updated);
 
@@ -424,7 +434,7 @@ function QuickLogSheet({ open, onClose, dailyLogs, subjects, onUpdate, activeDat
 
     toast.success(`Logged ${formatStudyTime(hours * 60 + mins)} for ${targetDate === getLocalDateStr() ? 'today' : targetDate}!`);
     onClose();
-  }, [dailyLogs, hours, mins, mood, subjectFocus, notes, onUpdate, onClose, activeDate, onCreateSession, subjects]);
+  }, [dailyLogs, hours, mins, mood, moodTouched, subjectFocus, notes, onUpdate, onClose, activeDate, onCreateSession, subjects]);
 
   return (
     <BottomSheet open={open} onClose={onClose} title="📝 Quick Log">

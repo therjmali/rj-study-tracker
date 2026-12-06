@@ -31,7 +31,7 @@ import StatusFilterPills, { type StatusFilter } from '../shared/StatusFilterPill
 import { Copy, Sparkles } from 'lucide-react';
 import SmartCopyButton from '../shared/SmartCopyButton';
 import SubjectSwitcher from './SubjectSwitcher';
-import StudyTimeLogger from './StudyTimeLogger';
+import { openUnitTime } from '../../lib/unitTime';
 import BulkUnitEditor from './BulkUnitEditor';
 import HighlightText from '../shared/HighlightText';
 import { topicMatchesSearch } from '../../lib/syllabusFilter';
@@ -67,7 +67,6 @@ interface Props {
   onNavigateToUnit?: (unitIndex: number) => void;
   onOpenReport?: (subjectId: string, unitId: string) => void;
   onOpenPomodoro?: (subjectId: string, unitId?: string, topicId?: string) => void;
-  onLogStudyTime?: (minutes: number, date: string, note: string) => void;
   onDeleteTopic?: (topicId: string) => void;
   onRenumberSubject?: () => void;
   allSubjects?: Subject[];
@@ -83,7 +82,7 @@ export default function UnitDetailView({
   onOpenTopicDetail, onAddTopic, onBulkToggle, onDeleteUnit, onRenameUnit,
   onNavigatePrev, onNavigateNext, hasPrev, hasNext,
   canUndo, canRedo, onUndo, onRedo, onReorderTopics, onNavigateToUnit, onOpenReport, onOpenPomodoro,
-  allSubjects, onSwitchSubject, onLogStudyTime, onDeleteTopic, onUpdateUnit, onRenumberSubject,
+  allSubjects, onSwitchSubject, onDeleteTopic, onUpdateUnit, onRenumberSubject,
 }: Props) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
@@ -103,7 +102,6 @@ export default function UnitDetailView({
   const [editName, setEditName] = useState(unit.name);
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
   const [deepSearch, setDeepSearch] = useState(false);
-  const [studyLoggerOpen, setStudyLoggerOpen] = useState(false);
   const [bulkEditorOpen, setBulkEditorOpen] = useState(false);
   const [deleteTopicConfirmOpen, setDeleteTopicConfirmOpen] = useState(false);
   const [pendingDeleteTopicId, setPendingDeleteTopicId] = useState<string | null>(null);
@@ -960,7 +958,7 @@ export default function UnitDetailView({
                   <div className="shrink-0 flex flex-col items-center gap-1.5">
                     <CompletionRing pct={stats.pct} />
                     <motion.button
-                      onClick={() => { navigator.vibrate?.(25); setStudyLoggerOpen(true); }}
+                      onClick={() => { navigator.vibrate?.(25); openUnitTime(subject.id, unit.id); }}
                       whileTap={{ scale: 0.8, rotate: -10 }}
                       whileHover={{ scale: 1.1, y: -1 }}
                       className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-primary/25 hover:border-primary/40 transition-all"
@@ -1381,20 +1379,6 @@ export default function UnitDetailView({
 
       <AddTopicInline open={addTopicOpen} onClose={() => setAddTopicOpen(false)} unitId={unit.id}
         modules={[...new Set(unit.subTopics.map(t => t.module).filter(Boolean) as string[])]} onAdd={onAddTopic} />
-
-      <StudyTimeLogger
-        open={studyLoggerOpen}
-        onClose={() => setStudyLoggerOpen(false)}
-        subjectName={subject.shortName}
-        unitName={cleanUnitName}
-        totalTimeSpent={stats.totalTime}
-        onLogTime={(minutes, date, note) => {
-          if (onLogStudyTime) {
-            onLogStudyTime(minutes, date, note);
-          }
-        }}
-        onOpenFullTimer={onOpenPomodoro ? () => onOpenPomodoro(subject.id, unit.id) : undefined}
-      />
 
       {onUpdateUnit && (
         <BulkUnitEditor

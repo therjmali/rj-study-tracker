@@ -755,71 +755,6 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
     handleAddTopic(unitDetailData.subjectId, unitDetailData.unitId, topic);
   }, [unitDetailData, handleAddTopic]);
 
-  const handleUnitDetailLogStudyTime = useCallback((minutes: number, date: string, note: string) => {
-    if (!unitDetailData) return;
-    const { subjectId, unitId } = unitDetailData;
-    const sub = subjects.find(s => s.id === subjectId);
-    const unit = sub?.units.find(u => u.id === unitId);
-    if (!sub || !unit) return;
-    const unitNote = note || `Unit study session`;
-    const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-    // Use unified createStudySession — it handles dailyLogs, dbSessions, AND unit timeSpent/timeEntries
-    if (onCreateSession) {
-      onCreateSession({
-        date,
-        minutes,
-        description: `[${unit.name}] ${unitNote}`,
-        type: 'Unit',
-        subjectId: sub.id,
-        subjectName: sub.shortName,
-        unitId,
-        startTime: timeStr,
-        note: unitNote,
-      });
-    } else {
-      // Legacy fallback — update unit time directly + dailyLogs
-      onUpdate(subjects.map(s => s.id !== subjectId ? s : {
-        ...s, units: s.units.map(u => u.id !== unitId ? u : {
-          ...u,
-          timeSpent: (u.timeSpent || 0) + minutes,
-          timeEntries: [...(u.timeEntries || []), { date, minutes, note: unitNote }],
-        })
-      }));
-      if (dailyLogs && onUpdateLogs) {
-        const session: StudySession = {
-          id: `sess-${Date.now()}`,
-          subjectId: sub.id,
-          subjectName: sub.shortName,
-          durationMinutes: minutes,
-          note: `[${unit.name}] ${unitNote}`,
-          startTime: timeStr,
-        };
-        const existingLog = dailyLogs.find(l => l.date === date);
-        if (existingLog) {
-          onUpdateLogs(dailyLogs.map(l => l.date !== date ? l : {
-            ...l,
-            hoursStudied: Math.round((l.hoursStudied + minutes / 60) * 100) / 100,
-            sessions: [...(l.sessions || []), session],
-          }));
-        } else {
-          onUpdateLogs([...dailyLogs, {
-            date, hoursStudied: Math.round((minutes / 60) * 100) / 100, topicsCompleted: 0,
-            notes: unitNote, subjectFocus: sub.shortName, sessions: [session],
-          }]);
-        }
-      }
-    }
-
-    onHistoryLog([{
-      id: `${Date.now()}-time`, type: 'difficulty_change' as const,
-      timestamp: new Date().toISOString(), date, time: timeStr,
-      subjectName: sub.shortName, subjectColor: sub.color,
-      unitName: unit.name, topicName: `${unit.name} (unit log)`, icon: '⏱️',
-    }]);
-  }, [unitDetailData, subjects, onUpdate, onHistoryLog, dailyLogs, onUpdateLogs, onCreateSession]);
-
   const handleUnitDetailDeleteTopic = useCallback((topicId: string) => {
     if (!unitDetailData) return;
     const { subjectId, unitId } = unitDetailData;
@@ -1238,7 +1173,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
               }));
             }}
             onOpenTopicDetail={handleUnitDetailOpenDetail} onAddTopic={handleUnitDetailAddTopic}
-            onBulkToggle={handleUnitDetailBulkToggle} onLogStudyTime={handleUnitDetailLogStudyTime}
+            onBulkToggle={handleUnitDetailBulkToggle}
             onDeleteUnit={handleUnitDetailDelete}
             onRenameUnit={handleUnitDetailRename} onNavigatePrev={() => handleNavigateUnit('prev')}
             onNavigateNext={() => handleNavigateUnit('next')} hasPrev={detailUnitIndex > 0}

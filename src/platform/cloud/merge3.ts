@@ -36,6 +36,11 @@ export interface MergeResult<T = unknown> {
 
 const MAX_DEPTH = 40;
 
+/** Totals that grow on every device: merged additively (base + what this device added + what the other added). */
+const COUNTER_KEYS = new Set(['timeSpent', 'hoursStudied']);
+/** "Last changed" stamps: the newer one is simply right — never a conflict. */
+const STAMP_KEYS = new Set(['lastUpdated', 'updatedAt']);
+
 export function stableStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value ?? null);
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
@@ -63,6 +68,38 @@ function identityOf(item: unknown): string | null {
   }
   return null;
 }
+
+/**
+ * Lists of plain objects that have no stable identity (study-time entries, …) are merged as a MULTISET of values:
+ * what either device added is kept (including two identical entries), what either device removed — and the other
+ * did not touch — is removed. Nothing is ever dropped just because both devices edited the same list.
+ */
+function mergeAsMultiset(base: unknown, local: unknown[], remote: unknown[]): unknown[] {
+  const count = (list: unknown[]) => { const m = new Map<string, number>(); for (const x of list) { const k = stableStringify(x); m.set(k, (m.get(k) || 0) + 1); } return m; };
+  const hasBase = Array.isArray(base);
+  const cb = count(hasBase ? (base as unknown[]) : []), cl = count(local), cr = count(remote);
+  const want = new Map<string, number>();
+  for (const k of new Set([...cl.keys(), ...cr.keys()])) {
+    const l = cl.get(k) || 0, r = cr.get(k) || 0, b = cb.get(k) || 0;
+    want.set(k, hasBase ? Math.max(0, l + r - b) : Math.max(l, r));
+  }
+  const out: unknown[] = [];
+  for (const list of [local, remote]) {
+    for (const x of list) {
+      const k = stableStringify(x);
+      const left = want.get(k) || 0;
+      if (left > 0) { out.push(x); want.set(k, left - 1); }
+    }
+  }
+  return out;
+}
+
+const isObjectList = (a: unknown[]): boolean => a.every(isPlainObject);
+
+const entryMinutes = (list: unknown[]): number => list.reduce<number>((a, e) => a + (isPlainObject(e) && typeof e.minutes === 'number' ? e.minutes : 0), 0);
+/** A topic/unit/revision whose total is simply the sum of its entries (nobody typed an "Override total"). */
+const totalFollowsEntries = (o: unknown): boolean =>
+  isPlainObject(o) && Array.isArray(o.timeEntries) && typeof o.timeSpent === 'number' && o.timeSpent === entryMinutes(o.timeEntries);
 
 function arrayIdentityMap(items: unknown): Map<string, unknown> | null {
   if (!Array.isArray(items)) return null;
@@ -121,7 +158,18 @@ function mergeValue(base: unknown, local: unknown, remote: unknown, path: string
           if (b !== undefined) ctx.conflicts.push({ path: childPath, base: b, local: l, remote: undefined, resolution: 'local' });
           continue;
         }
+        if (STAMP_KEYS.has(key) && typeof l === 'string' && typeof r === 'string') { out[key] = l >= r ? l : r; continue; }
+        if (COUNTER_KEYS.has(key) && typeof l === 'number' && typeof r === 'number') {
+          out[key] = typeof b === 'number' ? Math.max(0, b + (l - b) + (r - b)) : Math.max(l, r);
+          continue;
+        }
         out[key] = mergeValue(b, l, r, childPath, ctx);
+      }
+      // The total follows the MERGED entry list (so two devices deleting the same entry cannot subtract it twice).
+      // A manual "Override total" on any side keeps the additive total above instead.
+      if (Array.isArray(out.timeEntries) && typeof out.timeSpent === 'number'
+        && totalFollowsEntries(local) && totalFollowsEntries(remote) && (base === undefined || totalFollowsEntries(base))) {
+        out.timeSpent = entryMinutes(out.timeEntries);
       }
       return out;
     }
@@ -129,9 +177,15 @@ function mergeValue(base: unknown, local: unknown, remote: unknown, path: string
     // Keyed arrays: merge element by element, keeping the local order and
     // appending anything the other device added.
     if (Array.isArray(local) && Array.isArray(remote)) {
+      // `timeEntries` items carry a date, but several entries may share one — a date is NOT their identity.
+      const entriesList = /(^|\.)timeEntries$/.test(path);
+      if (entriesList && isObjectList(local) && isObjectList(remote)) return mergeAsMultiset(base, local, remote);
       const baseMap = arrayIdentityMap(base) ?? new Map<string, unknown>();
       const localMap = arrayIdentityMap(local);
       const remoteMap = arrayIdentityMap(remote);
+      if (!(localMap && remoteMap) && isObjectList(local) && isObjectList(remote) && (base === undefined || Array.isArray(base))) {
+        return mergeAsMultiset(base, local, remote);
+      }
       if (localMap && remoteMap) {
         const merged: unknown[] = [];
         const seen = new Set<string>();

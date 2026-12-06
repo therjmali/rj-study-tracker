@@ -1,5 +1,31 @@
 # Changelog
 
+## 22.2.0 — Unit time like topic time, no more doubled hours, lossless offline sync
+
+**⏱️ Unit time = topic time**
+- **Every hour logged on a unit was counted twice** (once as the unit's time, once as a "Unit study session"). The shared study-time engine only ignored the duplicate copy for topics. It now ignores it for units too, so **existing doubled hours are corrected automatically** (e.g. 6h 30m → 4h 30m in the reported case). The unit's own entries are now its only record.
+- **The unit ⏱️ window is the topic card**: Manual · Stopwatch · Countdown, the list of added time with edit and delete on every entry, Override total and Reset all — changes apply instantly. The old "Log Study Time" sheet is gone (it also used the UTC date, so "today" could be yesterday before 5:30 AM in India).
+- A unit's timer saves **one unit entry** (no extra session). Deleting or resetting unit time also removes the leftover duplicate sessions.
+- **Tapping a unit row in Stats / the day card now opens the unit's time window** (it did nothing). Unit rows are one per unit per day and tagged "Unit".
+
+**🙂 Mood**
+- The app **invented an "Okay" mood** for every day that had a log, and on start-up that invented value replaced the real mood. Moods are now only ever what you chose, and your value beats the on-device copy.
+- **Quick Log kept the mood across days**, so a mood picked once was written onto later days. It now starts from that day's own mood and writes a mood only if you change it.
+- (Days that already received an automatic "Okay" keep it — it cannot be told apart from a chosen one; clear it from the day card if you like.)
+
+**☁️ Offline → online sync no longer drops work** (verified with a two-device simulator, 4,000 random histories: offline days, second devices, retries, deletions)
+- The merge is now one tested function used by every sync path (it was two copies of the same code).
+- **Study-time entries are merged as lists** (whatever either device added is kept — even entries on the same date), and a topic's total follows the merged entries, so two devices can no longer overwrite each other's minutes.
+- The cloud only wins a disagreement for **settings** on a device that is joining an account; study data always keeps what this device recorded (before, a device that lost its sync bookkeeping let the cloud overwrite offline edits).
+- A section deleted on one side but edited on the other keeps the edit; an unreadable local section never deletes the cloud copy.
+- **Safety copies:** before a sync rewrites anything holding never-synced work, the device keeps a copy (Cloud sync → Recovery → Safety copies → Restore merges it back).
+- **Start-up overlay fixed:** the on-device database copy used to win over newer data every time the app opened — reverting edits that came from the cloud, bringing back deleted sessions and replacing notes. Your current data is now the authority; the copy only refills a list that was lost.
+
+**🐞 More fixes**
+- Local-date bugs (UTC date used as "today"): reminder de-duplication, daily snapshots and the widget manager's exam countdown were a day off between midnight and 5:30 AM IST.
+
+**✅ Tests:** unit-time and merge suites (incl. the 4,000-history simulator) and 3 new real-app tests: unit window, Stats tap-through, unit stopwatch.
+
 ## 22.1.0 — Stability & consistency audit
 
 Found with a new real-app test suite (the whole app boots in a simulated browser with realistic data and every main flow is clicked through), then fixed:

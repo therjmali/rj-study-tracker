@@ -10,7 +10,7 @@
  *   unit      — time logged on a unit
  *   session   — time logged as a session (Add Study Time form, floating timer without a topic, legacy logs)
  *
- * De-duplication (a timer saves BOTH a topic entry and a mirrored session of the same minutes):
+ * De-duplication (a timer saves BOTH a topic/unit entry and a mirrored session of the same minutes):
  *   a session that is linked to a topic which already has time on that day is the timer's mirror and is
  *   dropped — EXCEPT sessions logged through the "Add Study Time" form (tagged "[MCQ] …", "[Lecture] …"),
  *   which are independent study time and are always counted.
@@ -47,6 +47,8 @@ export interface DayAgg {
   mirroredMin: number;
   total: number;
   topicIds: Set<string>;
+  /** Units that have their own time entries on this day (their timer/logger copies are mirrors). */
+  unitIds: Set<string>;
   slices: StudySlice[];
 }
 
@@ -107,7 +109,7 @@ export function indexStudyDays(
   const inRange = (d: string) => (!from || d >= from) && (!to || d <= to);
   const day = (d: string): DayAgg => {
     let a = days.get(d);
-    if (!a) { a = { date: d, topicMin: 0, revisionMin: 0, unitMin: 0, sessionMin: 0, mirroredMin: 0, total: 0, topicIds: new Set(), slices: [] }; days.set(d, a); }
+    if (!a) { a = { date: d, topicMin: 0, revisionMin: 0, unitMin: 0, sessionMin: 0, mirroredMin: 0, total: 0, topicIds: new Set(), unitIds: new Set(), slices: [] }; days.set(d, a); }
     return a;
   };
   const push = (a: DayAgg, s: StudySlice) => { if (keep) a.slices.push(s); };
@@ -117,6 +119,7 @@ export function indexStudyDays(
     if (u.timeEntries) for (const e of u.timeEntries) {
       if (!e || !e.date || !finite(e.minutes) || !inRange(e.date)) continue;
       const a = day(e.date); a.unitMin += e.minutes;
+      if (u.id) a.unitIds.add(u.id);
       push(a, { date: e.date, minutes: e.minutes, kind: 'unit', start: e.time, subjectId: s.id, unitId: u.id });
     }
     for (const t of u.subTopics) {
@@ -160,6 +163,9 @@ export function indexStudyDays(
     dbDates.add(s.date);
     if (!finite(s.minutes) || !inRange(s.date)) continue;
     const a = day(s.date);
+    // A unit's time lives in the unit's own entries. The session the old unit logger / unit timer saved next to an
+    // entry is only its mirror — counting it again doubled every hour logged on a unit.
+    if (!s.topicId && s.unitId && a.unitIds.has(s.unitId) && (s.type === 'Unit' || !isIndependentSession(s))) { a.mirroredMin += s.minutes; continue; }
     if (s.topicId && !isIndependentSession(s) && (a.topicIds.has(s.topicId) || (isTimerSession(s.description) && liveTopicIds.has(s.topicId)))) { a.mirroredMin += s.minutes; continue; }
     a.sessionMin += s.minutes;
     push(a, { date: s.date, minutes: s.minutes, kind: 'session', start: s.startTime || undefined, subjectId: s.subjectId, unitId: s.unitId, topicId: s.topicId, sessionId: s.id, activity: sessionActivity(s.description) ?? undefined });

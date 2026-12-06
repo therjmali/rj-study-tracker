@@ -138,16 +138,22 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
           });
         });
         if (u.timeEntries) {
+          // one row per unit per day (all that day's entries), tap → the unit's time window
+          const perDay = new Map<string, { mins: number; time?: string }>();
           u.timeEntries.forEach(entry => {
-            if (entry.minutes > 0) {
-              const dateStr = entry.date;
-              if (!map[dateStr]) map[dateStr] = { done: 0, subjects: new Set(), topics: [] };
-              map[dateStr].subjects.add(s.shortName);
-              map[dateStr].topics.push({
-                subjectName: s.shortName, subjectColor: s.color, unitName: u.name, topicName: `📁 ${u.name} (Unit)`,
-                difficulty: 'Medium', timeSpent: entry.minutes, subjectId: s.id, unitId: u.id, topicId: `unit-${u.id}`,
-              });
-            }
+            if (!(entry.minutes > 0) || !entry.date) return;
+            const cur = perDay.get(entry.date) || { mins: 0 };
+            cur.mins += entry.minutes;
+            if (entry.time && (!cur.time || entry.time < cur.time)) cur.time = entry.time;
+            perDay.set(entry.date, cur);
+          });
+          perDay.forEach((v, dateStr) => {
+            if (!map[dateStr]) map[dateStr] = { done: 0, subjects: new Set(), topics: [] };
+            map[dateStr].subjects.add(s.shortName);
+            map[dateStr].topics.push({
+              subjectName: s.shortName, subjectColor: s.color, unitName: u.name, topicName: `📁 ${u.name} (Unit)`,
+              difficulty: 'Medium', timeSpent: v.mins, time: v.time, subjectId: s.id, unitId: u.id, topicId: `unit-${u.id}`, isUnit: true,
+            });
           });
         }
       });

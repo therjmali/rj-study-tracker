@@ -53,7 +53,7 @@ export default function WidgetManagerModal({
   if (!open) return null;
 
   // Calculate upcoming exam
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA');
   const now = new Date(today).getTime();
   const upcomingExam = exams
     .map(x => ({ ...x, time: new Date(x.date).getTime() }))

@@ -44,7 +44,7 @@ export async function createSnapshot(force = false): Promise<SnapshotMeta | null
   const data = currentData();
   const { subjects, topics } = summarise(data);
   if (!force && subjects === 0) return null; // nothing worth protecting yet
-  const date = new Date().toISOString().slice(0, 10);
+  const date = new Date().toLocaleDateString('en-CA');
   const id = force ? `${date}-${Date.now().toString(36)}` : date;
   const json = JSON.stringify(data);
 

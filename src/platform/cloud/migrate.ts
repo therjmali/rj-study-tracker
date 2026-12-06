@@ -40,3 +40,27 @@ export async function markMigrationVerified(userId: string): Promise<void> {
     if (existing && !existing.verifiedAt) await idbPut(STORE.kv, { ...existing, verifiedAt: new Date().toISOString() }, key(userId));
   } catch { /* ignore */ }
 }
+
+/* ── safety copies: unsynced work that a merge was about to rewrite ── */
+const SAFETY_KEY = 'pre-merge-safety-v1';
+const SAFETY_KEEP = 3;
+
+export interface SafetyCopy { id: string; at: string; reason: string; userId: string; sections: Record<string, unknown> }
+
+export async function listSafetyCopies(): Promise<SafetyCopy[]> {
+  try { return (await idbGet<SafetyCopy[]>(STORE.kv, SAFETY_KEY)) ?? []; } catch { return []; }
+}
+
+/** Keeps the last few copies (newest first). Never throws: a failed copy must not block the sync. */
+export async function saveSafetyCopy(userId: string, reason: string, sections: Record<string, unknown>): Promise<void> {
+  try {
+    const now = new Date().toISOString();
+    const copy: SafetyCopy = { id: `${Date.now().toString(36)}`, at: now, reason, userId, sections };
+    const prev = await listSafetyCopies();
+    await idbPut(STORE.kv, [copy, ...prev].slice(0, SAFETY_KEEP), SAFETY_KEY);
+  } catch { /* IndexedDB unavailable: the merge itself still never drops local-only records */ }
+}
+
+export async function deleteSafetyCopy(id: string): Promise<void> {
+  try { await idbPut(STORE.kv, (await listSafetyCopies()).filter(c => c.id !== id), SAFETY_KEY); } catch { /* ignore */ }
+}

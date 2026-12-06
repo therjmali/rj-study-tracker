@@ -58,6 +58,8 @@ const TopicRow = memo(function TopicRow({ t, color, onOpen }: { t: CalendarTopic
         <span className="text-[8px] px-1.5 py-0.5 rounded-md bg-amber-500/18 text-amber-600 dark:text-amber-400 font-black shrink-0 flex items-center gap-0.5 border border-amber-500/25">
           <Repeat className="w-2 h-2" />{t.revision}
         </span>
+      ) : t.isUnit ? (
+        <span className="text-[7px] px-1 py-0.5 rounded bg-secondary/12 text-secondary font-bold shrink-0">Unit</span>
       ) : (
         <span className="text-[7px] px-1 py-0.5 rounded bg-primary/8 text-primary font-bold shrink-0">Topic</span>
       )}

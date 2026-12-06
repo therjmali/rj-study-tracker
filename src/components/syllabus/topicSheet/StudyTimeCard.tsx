@@ -12,8 +12,10 @@ import StudyTimerPanel, { StudyTimeTabBar, useStudyTimeTab, useTargetTimer } fro
 /* ── One ⏱️ card — SAME layout as Add Study Time: Duration picker (manual) → Stopwatch · Countdown timer.
       Available in EVERY topic status. ── */
 
-export default function StudyTimeCard({ draft, addTime, deleteTimeEntry, editTimeEntry, setField, subjectId, unitId, subjectName, onOpenFull, revisionKey, onBeforeSave }: {
+export default function StudyTimeCard({ draft, addTime, deleteTimeEntry, editTimeEntry, setField, subjectId, unitId, subjectName, onOpenFull, revisionKey, onBeforeSave, unitLevel }: {
   subjectId?: string; unitId?: string; subjectName?: string; onOpenFull?: () => void;
+  /** The card logs time for a whole UNIT (no topic): the timer is linked to the unit, labels say "Unit time". */
+  unitLevel?: boolean;
   /** Set when this card logs a REVISION round (R1–R4) instead of the main topic — same timer, same controls. */
   revisionKey?: RevisionKey;
   /** Called right before a running timer is saved (the host flushes its unsaved draft first). */
@@ -40,7 +42,7 @@ export default function StudyTimeCard({ draft, addTime, deleteTimeEntry, editTim
   const [addTimeStr, setAddTimeStr] = useState('');
 
   const canTime = !!(subjectId && unitId);
-  const target = { subjectId: subjectId || '', unitId: unitId || '', topicId: draft.id, topicName: draft.name, subjectName: subjectName || '', revisionKey: revisionKey || '' } as const;
+  const target = { subjectId: subjectId || '', unitId: unitId || '', topicId: unitLevel ? '' : draft.id, topicName: draft.name, subjectName: subjectName || '', revisionKey: revisionKey || '' } as const;
   const { isThis, statusLabel, statusTone, timer } = useTargetTimer(target);
   const { tab, select } = useStudyTimeTab(target, canTime);
 
@@ -69,7 +71,7 @@ export default function StudyTimeCard({ draft, addTime, deleteTimeEntry, editTim
     <SheetCard className="!p-0 overflow-hidden">
       <div className="flex items-center gap-2 px-3.5 pt-3 pb-2">
         <span className="text-[15px] leading-none shrink-0" aria-hidden>⏱️</span>
-        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">{revisionKey ? 'Revision time' : 'Study time'}</span>
+        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">{revisionKey ? 'Revision time' : unitLevel ? 'Unit time' : 'Study time'}</span>
         {revisionKey && <span className="text-[9px] font-black text-primary bg-primary/10 px-1.5 py-0.5 rounded-md">{revisionKey}</span>}
         {canTime && (
           <span className={`inline-flex items-center gap-1 h-5 px-2 rounded-full border text-[9px] font-black uppercase tracking-wider ${statusTone}`}>
