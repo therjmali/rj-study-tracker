@@ -13,10 +13,19 @@ type Props = { settings: UserSettings; onUpdate: (s: UserSettings) => void };
 
 /* ═════════════ Appearance ═════════════ */
 
-const MODE_DESC: Record<string, string> = { light: 'Warm parchment', amoled: 'Deep ink', ancient: 'Dark sepia', glass: 'Frosted & fluid' };
+const MODE_DESC: Record<string, string> = {
+  bitchord: 'Pure white Glass',
+  bitchorddark: 'OLED Black Glass',
+  vyxel: 'Violet Material',
+  vyxeldark: 'Dark Graphite',
+  light: 'Warm parchment',
+  amoled: 'Deep ink',
+  ancient: 'Dark sepia',
+  glass: 'Frosted & fluid',
+};
 
 export function DisplayModeSettings({ settings, onUpdate }: Props) {
-  const current = settings.themeMode ?? 'light';
+  const current = settings.themeMode ?? 'bitchord';
   return (
     <div className="space-y-3">
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -64,7 +73,7 @@ export function DisplayModeSettings({ settings, onUpdate }: Props) {
 
 export function AccentColorSettings({ settings, onUpdate }: Props) {
   return (
-    <div className="grid grid-cols-4 sm:grid-cols-7 gap-2.5">
+    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
       {THEMES.map(theme => {
         const active = settings.theme === theme.id;
         return (

@@ -24,6 +24,38 @@ interface ModePreset {
 
 export const MODES: ModePreset[] = [
   {
+    // BitChord — Pure white Liquid Glass (matches BitChord & UPI QR v6.2 light tokens).
+    id: 'bitchord', name: 'BitChord', emoji: '❄️',
+    vars: {
+      '--background': '0 0% 100%',
+      '--foreground': '0 0% 0%',
+      '--card': '240 14% 97%',
+      '--card-foreground': '0 0% 0%',
+      '--popover': '240 14% 97%',
+      '--popover-foreground': '0 0% 0%',
+      '--muted': '240 24% 96%',
+      '--muted-foreground': '240 2% 44%',
+      '--border': '240 12% 90%',
+      '--input': '240 24% 96%',
+    },
+  },
+  {
+    // BitChord Dark — Pure #000000 OLED canvas with #0D0D0F / #1C1C1E elevated cells.
+    id: 'bitchorddark', name: 'BitChord OLED', emoji: '🖤',
+    vars: {
+      '--background': '0 0% 0%',
+      '--foreground': '0 0% 100%',
+      '--card': '240 11% 5%',
+      '--card-foreground': '0 0% 100%',
+      '--popover': '240 11% 5%',
+      '--popover-foreground': '0 0% 100%',
+      '--muted': '240 3% 11%',
+      '--muted-foreground': '240 4% 58%',
+      '--border': '240 4% 17%',
+      '--input': '240 3% 11%',
+    },
+  },
+  {
     id: 'light', name: 'Parchment', emoji: '☀️',
     vars: {
       '--background': '38 35% 95%',
@@ -133,7 +165,7 @@ const GLASS_DARK_VARS: ModeVars = {
 
 /** Does this mode (and glass tone) give a dark canvas? */
 export function isDarkCanvas(mode: ThemeMode, glassTone: GlassTone = 'auto'): boolean {
-  if (mode === 'amoled' || mode === 'vyxeldark') return true;
+  if (mode === 'amoled' || mode === 'vyxeldark' || mode === 'bitchorddark') return true;
   if (mode !== 'glass') return false;
   if (glassTone === 'dark') return true;
   if (glassTone === 'light') return false;
@@ -188,6 +220,42 @@ export interface ThemePreset {
 }
 
 export const THEMES: ThemePreset[] = [
+  {
+    // BitChord — Signature Apple Music Crimson (#FA2D48 tuned for >=4.5:1 AA contrast) + Apple Blue (#0A84FF).
+    id: 'bitchord', name: 'BitChord', emoji: '🔴', preview: '#FA2D48',
+    vars: {
+      '--primary': '351 82% 48%',
+      '--primary-foreground': '0 0% 100%',
+      '--secondary': '210 92% 43%',
+      '--secondary-foreground': '0 0% 100%',
+      '--accent': '210 92% 43%',
+      '--accent-foreground': '0 0% 100%',
+      '--destructive': '4 85% 48%',
+      '--destructive-foreground': '0 0% 100%',
+      '--ring': '351 82% 48%',
+      '--chart-1': '351 82% 48%',
+      '--chart-2': '210 92% 43%',
+      '--chart-3': '135 59% 36%',
+      '--chart-4': '280 70% 48%',
+      '--chart-5': '32 95% 42%',
+    },
+    darkVars: {
+      '--primary': '351 82% 49%',
+      '--primary-foreground': '0 0% 100%',
+      '--secondary': '210 100% 60%',
+      '--secondary-foreground': '210 100% 8%',
+      '--accent': '210 100% 60%',
+      '--accent-foreground': '210 100% 8%',
+      '--destructive': '4 95% 63%',
+      '--destructive-foreground': '0 0% 5%',
+      '--ring': '352 95% 60%',
+      '--chart-1': '352 95% 60%',
+      '--chart-2': '210 100% 60%',
+      '--chart-3': '135 59% 52%',
+      '--chart-4': '280 85% 68%',
+      '--chart-5': '32 95% 58%',
+    },
+  },
   {
     id: 'default', name: 'Scholar', emoji: '📚', preview: '#2D1B33',
     vars: {
@@ -373,7 +441,7 @@ export function useTheme(themeId: ThemeId, mode: ThemeMode = 'light', glassTone:
 
   useEffect(() => {
     const glassDark = mode === 'glass' && (glassTone === 'dark' || (glassTone === 'auto' && systemDark));
-    const dark = mode === 'amoled' || mode === 'vyxeldark' || glassDark;
+    const dark = mode === 'amoled' || mode === 'vyxeldark' || mode === 'bitchorddark' || glassDark;
     const modePreset = MODES.find(m => m.id === mode) ?? MODES[0];
     const accentPreset = THEMES.find(t => t.id === themeId) ?? THEMES[0];
     const root = document.documentElement;
@@ -401,6 +469,14 @@ export function useTheme(themeId: ThemeId, mode: ThemeMode = 'light', glassTone:
       root.style.setProperty('--sidebar-background', '285 28% 16%');
       root.style.setProperty('--sidebar-foreground', '40 25% 92%');
       root.style.setProperty('--sidebar-border', '285 20% 22%');
+    } else if (mode === 'bitchord') {
+      root.style.setProperty('--sidebar-background', '240 14% 97%');
+      root.style.setProperty('--sidebar-foreground', '0 0% 0%');
+      root.style.setProperty('--sidebar-border', '240 12% 90%');
+    } else if (mode === 'bitchorddark') {
+      root.style.setProperty('--sidebar-background', '240 11% 5%');
+      root.style.setProperty('--sidebar-foreground', '0 0% 100%');
+      root.style.setProperty('--sidebar-border', '240 4% 17%');
     } else if (mode === 'vyxel') {
       root.style.setProperty('--sidebar-background', '240 6% 20%');
       root.style.setProperty('--sidebar-foreground', '262 33% 95%');
@@ -420,14 +496,19 @@ export function useTheme(themeId: ThemeId, mode: ThemeMode = 'light', glassTone:
       root.style.setProperty('--sidebar-border', modeVars['--border']);
     }
 
-    root.classList.toggle('light-mode', mode === 'light' || mode === 'vyxel');
-    root.classList.toggle('amoled-mode', mode === 'amoled' || mode === 'vyxeldark');
+    root.classList.toggle('light-mode', mode === 'light' || mode === 'vyxel' || mode === 'bitchord');
+    root.classList.toggle('amoled-mode', mode === 'amoled' || mode === 'vyxeldark' || mode === 'bitchorddark');
     root.classList.toggle('vyxel-mode', mode === 'vyxel' || mode === 'vyxeldark');
+    root.classList.toggle('bitchord-mode', mode === 'bitchord' || mode === 'bitchorddark');
     root.classList.toggle('ancient-mode', mode === 'ancient');
     root.classList.toggle('glass-mode', mode === 'glass');
     root.classList.toggle('glass-dark', glassDark);
     root.classList.toggle('glass-light', mode === 'glass' && !glassDark);
     root.style.colorScheme = dark ? 'dark' : 'light';
+    try {
+      const metaColor = mode === 'bitchord' ? '#ffffff' : mode === 'bitchorddark' ? '#000000' : dark ? '#000000' : '#f7f7f9';
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', metaColor);
+    } catch { /* ignore */ }
 
     // Only add transition class on subsequent theme changes (not initial mount)
     // This prevents the initial render from being slowed by transitions on every element

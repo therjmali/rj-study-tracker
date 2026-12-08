@@ -614,17 +614,18 @@ function AppInner() {
   const [undoLen, setUndoLen] = useState(0);
   const [redoLen, setRedoLen] = useState(0);
 
-  useTheme(settings.theme, settings.themeMode ?? 'light', settings.glassTone ?? 'auto');
+  useTheme(settings.theme, settings.themeMode ?? 'bitchord', settings.glassTone ?? 'auto');
 
-  // One-time move to the new Vyxel look (people who chose Papyrus or Liquid Glass keep their choice).
+  // One-time move to the new BitChord Liquid Glass look (people who chose Papyrus or Liquid Glass keep their choice).
   useEffect(() => {
     let seen = false;
-    try { seen = localStorage.getItem('rj-vyxel-theme-v1') === '1'; if (!seen) localStorage.setItem('rj-vyxel-theme-v1', '1'); } catch { seen = true; }
+    try { seen = localStorage.getItem('rj-bitchord-theme-v1') === '1'; if (!seen) localStorage.setItem('rj-bitchord-theme-v1', '1'); } catch { seen = true; }
     if (seen) return;
-    const mode = settings.themeMode ?? 'light';
-    if (mode !== 'light' && mode !== 'amoled') return;
-    setSettings(prev => ({ ...prev, theme: 'vyxel', themeMode: (prev.themeMode ?? 'light') === 'amoled' ? 'vyxeldark' : 'vyxel' }));
-    toast('New Vyxel theme applied 💜', { description: 'Change it anytime in Settings → Appearance.', duration: 6000 });
+    const mode = settings.themeMode ?? 'bitchord';
+    if (mode === 'ancient' || mode === 'glass') return;
+    const isDark = mode === 'amoled' || mode === 'vyxeldark' || mode === 'bitchorddark';
+    setSettings(prev => ({ ...prev, theme: 'bitchord', themeMode: isDark ? 'bitchorddark' : 'bitchord' }));
+    toast('New BitChord Liquid Glass theme applied', { description: 'Switch Light, OLED Dark, or classic themes anytime in Settings → Appearance.', duration: 6000 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1614,12 +1615,13 @@ function AppInner() {
     handleBottomNavChange(back, 'left');
   }, [handleBottomNavChange]);
   const handleThemeToggle = useCallback(() => setSettings(prev => {
-    const cur = prev.themeMode ?? 'light';
+    const cur = prev.themeMode ?? 'bitchord';
     // Liquid Glass: the quick toggle flips its light / dark tone instead of leaving the theme
     if (cur === 'glass') {
       const dark = isDarkCanvas('glass', prev.glassTone ?? 'auto');
       return { ...prev, glassTone: dark ? 'light' : 'dark' };
     }
+    if (cur === 'bitchord' || cur === 'bitchorddark') return { ...prev, themeMode: cur === 'bitchord' ? 'bitchorddark' : 'bitchord' };
     if (cur === 'vyxel' || cur === 'vyxeldark') return { ...prev, themeMode: cur === 'vyxel' ? 'vyxeldark' : 'vyxel' };
     const next = cur === 'light' ? 'amoled' : cur === 'amoled' ? 'ancient' : 'light';
     return { ...prev, themeMode: next };
@@ -2226,7 +2228,7 @@ function AppInner() {
         onNavigateHome={goHome}
         pageTitle={activeTab === 'syllabus' ? 'Syllabus' : undefined}
         onTitleClick={activeTab === 'syllabus' ? () => handleBottomNavChange('syllabus') : undefined}
-        themeMode={settings.themeMode ?? 'light'}
+        themeMode={settings.themeMode ?? 'bitchord'}
         streakDays={stats.streak}
         todayTopicsDone={todayTopicsDone}
         todayMinutes={todayStudyMinutes}

@@ -64,7 +64,7 @@ function BottomNavInner({ activeTab, onTabChange, srsDueCount = 0, onOpenProfile
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 px-3 pt-2 touch-pan-x pointer-events-auto" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0.5rem))', touchAction: 'pan-x' }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      <div className="glass-nav relative rounded-[22px] mx-auto max-w-lg md:max-w-xl overflow-hidden shadow-2xl backdrop-blur-xl border border-white/10">
+      <div className="glass-nav relative rounded-[28px] mx-auto max-w-lg md:max-w-xl overflow-hidden shadow-2xl backdrop-blur-xl border border-white/10">
         <div className="flex items-center h-[60px] px-1">
           {TABS.map(tab => {
             const isProfile = tab.id === 'profile';
@@ -75,8 +75,8 @@ function BottomNavInner({ activeTab, onTabChange, srsDueCount = 0, onOpenProfile
                 aria-label={tab.label}>
                 {isActive && (
                   <motion.div layoutId="navActiveBg"
-                    className="absolute inset-x-1.5 inset-y-1.5 rounded-2xl bg-primary/10 border border-primary/10"
-                    transition={{ type: 'spring', stiffness: 500, damping: 38, mass: 0.6 }} />
+                    className="bc-dock-pill absolute inset-x-1.5 inset-y-1.5 rounded-full bg-primary/10 border border-primary/10"
+                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.6 }} />
                 )}
                 {(() => {
                   const Icon = tab.icon;

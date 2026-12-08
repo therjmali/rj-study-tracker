@@ -1,5 +1,11 @@
 # Changelog
 
+## 22.4.0 — BitChord Liquid Glass Theme
+
+**🎨 BitChord Liquid Glass Design System**
+- **New BitChord Light (`#FFFFFF` / `#F7F7F9`) & BitChord OLED Dark (`#000000` / `#0D0D0F`) display modes**, paired with **BitChord Red (`#FA2D48`) & Apple Blue (`#0A84FF`)** signature accents and auto-applied on update while keeping all classic themes (Parchment, Ink, Papyrus, Liquid Glass, Vyxel) selectable in **Settings → Appearance**.
+- **Liquid Glass surfaces & chrome:** upgraded frosted `TopFadeBlur` sticky header, floating capsule bottom dock with lifted spring selection pill, `135°` specular rim highlights, ambient multi-stop Aurora backdrop, and iOS green (`#34C759`) capsule toggle switches.
+
 ## 22.3.0 — Audit follow-up: no lost edits at sync, one study-day rule everywhere, mood clean-up
 
 **☁️ Sync**

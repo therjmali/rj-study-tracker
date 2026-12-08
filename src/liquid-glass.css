@@ -44,17 +44,19 @@ body::before {
 }
 
 .theme-mode-light,
-.app-light {
-  --qmp-glass-edge: rgba(255, 255, 255, 0.78);
-  --qmp-glass-highlight: rgba(255, 255, 255, 0.72);
-  --qmp-glass-shadow: 0 18px 48px rgba(42, 49, 74, 0.09);
+.app-light,
+html.bitchord-mode.light-mode {
+  --qmp-glass-edge: rgba(0, 0, 0, 0.08);
+  --qmp-glass-highlight: rgba(255, 255, 255, 0.88);
+  --qmp-glass-shadow: 0 20px 48px -22px rgba(0, 0, 0, 0.14);
 }
 
 .theme-mode-amoled,
-.app-amoled {
-  --qmp-glass-edge: rgba(255, 255, 255, 0.075);
-  --qmp-glass-highlight: rgba(255, 255, 255, 0.045);
-  --qmp-glass-shadow: 0 18px 54px rgba(0, 0, 0, 0.52);
+.app-amoled,
+html.bitchord-mode.amoled-mode {
+  --qmp-glass-edge: rgba(255, 255, 255, 0.10);
+  --qmp-glass-highlight: rgba(255, 255, 255, 0.12);
+  --qmp-glass-shadow: 0 24px 56px -18px rgba(0, 0, 0, 0.88);
 }
 
 /* Tactile liquid-glass cards */

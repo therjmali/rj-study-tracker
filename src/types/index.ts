@@ -256,8 +256,8 @@ export interface HistoryEntry {
   icon: string;
 }
 
-export type ThemeId = 'default' | 'ocean' | 'emerald' | 'sunset' | 'rose' | 'purple' | 'ancient' | 'vyxel';
-export type ThemeMode = 'light' | 'amoled' | 'ancient' | 'glass' | 'vyxel' | 'vyxeldark';
+export type ThemeId = 'bitchord' | 'default' | 'ocean' | 'emerald' | 'sunset' | 'rose' | 'purple' | 'ancient' | 'vyxel';
+export type ThemeMode = 'bitchord' | 'bitchorddark' | 'light' | 'amoled' | 'ancient' | 'glass' | 'vyxel' | 'vyxeldark';
 /** Liquid Glass appearance: follow the phone, or force light / dark. */
 export type GlassTone = 'auto' | 'light' | 'dark';
 
@@ -388,8 +388,8 @@ export interface UserSettings {
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
-  theme: 'vyxel',
-  themeMode: 'vyxel',
+  theme: 'bitchord',
+  themeMode: 'bitchord',
   pomodoroSettings: {
     focusMin: 25,
     shortBreakMin: 5,
