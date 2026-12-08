@@ -22,6 +22,7 @@ import { captureRecoveryFromLocation } from './platform/cloud/passwordReset';
 import { startConnectivity } from './platform/connectivity';
 import { scheduleUpdateCheck } from './platform/updater';
 import { initPerformance } from './platform/perf';
+import { rotateSkinOnOpen } from './lib/appSkins';
 import { applyZoom, zoomPagePoint } from './platform/zoom';
 
 const queryClient = new QueryClient();
@@ -56,7 +57,7 @@ function RuntimeErrorFallback({ error }: { error: Error }) {
 // so the app opens instantly online, offline or on a dead network.
 bootStorage()
   .catch(() => undefined)
-  .then(() => { applyZoom(); }) // durable storage may have restored the saved zoom level
+  .then(() => { applyZoom(); rotateSkinOnOpen(); }) // durable storage may have restored saved zoom & skin settings
   .then(() => { seedCloudAuthFromCache(); })
   .finally(() => {
   createRoot(document.getElementById('root')!).render(

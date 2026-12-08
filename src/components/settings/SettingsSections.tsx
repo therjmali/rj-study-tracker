@@ -5,6 +5,7 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { toast } from 'sonner';
 import { THEMES, MODES } from '../../hooks/useTheme';
+import { getAppSkin, setAppSkin } from '../../lib/appSkins';
 import type { UserSettings, SRSConfig, StudentMode } from '../../types';
 import { DEFAULT_SRS_CONFIG } from '../../types';
 import { InfoNote, ResetButton, SliderField, ToggleRow } from './SettingsControls';
@@ -77,7 +78,7 @@ export function AccentColorSettings({ settings, onUpdate }: Props) {
       {THEMES.map(theme => {
         const active = settings.theme === theme.id;
         return (
-          <button key={theme.id} onClick={() => onUpdate({ ...settings, theme: theme.id })} aria-pressed={active} title={theme.name}
+          <button key={theme.id} onClick={() => { if (getAppSkin() !== 'classic') setAppSkin('classic'); onUpdate({ ...settings, theme: theme.id }); }} aria-pressed={active} title={theme.name}
             className={`flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-[transform,background-color,border-color] duration-150 active:scale-95 ${
               active ? 'border-primary/60 bg-primary/8' : 'border-border/20 bg-card/25 hover:border-border/45'
             }`}>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 22.6.0 — App-Wide Adaptive Skins & Auto-Rotate on Launch
+
+**🌈 App Skins (`Classic, Aurora, Royal, Emerald, Sunset, Ocean, Mono`)**
+- **Full-app & study-window skins:** ported all 7 contrast-verified skins (`Aurora`, `Royal`, `Emerald`, `Sunset`, `Ocean`, `Mono` serif paper, and `Classic`) into **Settings → Appearance & Display → App Skin & Auto-Change**, painting the entire app, Syllabus, Topic windows, Revision screens, and Focus timer while automatically adapting between Light and Dark/OLED palettes with your active Display Mode.
+- **Auto-change skin on open toggle:** added an ON/OFF toggle that automatically picks a fresh vibrant skin on every app launch without repeating the same skin twice, synced cleanly across devices.
+
 ## 22.5.0 — Zero-Lag 60/120Hz Smoothness Engine & WebView Crash Recovery
 
 **⚡ Dynamic Smoothness & Zero-Jank Scroll Engine**

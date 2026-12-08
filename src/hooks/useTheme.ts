@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { GlassTone, ThemeId, ThemeMode } from '../types';
+import { applySkinToDocument, useAppSkin } from '../lib/appSkins';
 
 /* ── Neutral vars controlled by MODE (parchment / ink) ── */
 interface ModeVars {
@@ -428,6 +429,7 @@ export const THEMES: ThemePreset[] = [
 ];
 
 export function useTheme(themeId: ThemeId, mode: ThemeMode = 'light', glassTone: GlassTone = 'auto') {
+  const appSkin = useAppSkin();
   const [systemDark, setSystemDark] = useState(() => isDarkCanvas('glass', 'auto'));
   useEffect(() => {
     if (mode !== 'glass' || glassTone !== 'auto') return;
@@ -511,6 +513,8 @@ export function useTheme(themeId: ThemeId, mode: ThemeMode = 'light', glassTone:
     } catch { /* ignore */ }
 
     // Only add transition class on subsequent theme changes (not initial mount)
+    applySkinToDocument(appSkin, dark);
+
     // This prevents the initial render from being slowed by transitions on every element
     const isInitial = !root.dataset.themeApplied;
     if (isInitial) {
@@ -520,5 +524,5 @@ export function useTheme(themeId: ThemeId, mode: ThemeMode = 'light', glassTone:
       const timer = setTimeout(() => root.classList.remove('theme-transitioning'), 350);
       return () => clearTimeout(timer);
     }
-  }, [themeId, mode, glassTone, systemDark]);
+  }, [themeId, mode, glassTone, systemDark, appSkin]);
 }

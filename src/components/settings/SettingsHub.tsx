@@ -21,6 +21,7 @@ import CloudSettingsPanel from '../cloud/CloudSettingsPanel';
 import DataHub, { type DataHubTab } from '../data/DataHub';
 import TextLayoutSettings from './TextLayoutSettings';
 import ZoomSettings from './ZoomSettings';
+import AppSkinPicker from './AppSkinPicker';
 import {
   DisplayModeSettings, AccentColorSettings, StudentModeSettings, StudyGoalsSettings, SRSSettings,
   PomodoroSettingsPanel, HelpGuideSettings, KeyboardShortcutsSettings,
@@ -67,7 +68,7 @@ export interface SettingsHubProps {
 
 export type ItemId =
   | 'analytics' | 'achievements'
-  | 'displayMode' | 'perfMode' | 'accent' | 'textLayout' | 'zoom'
+  | 'displayMode' | 'appSkin' | 'perfMode' | 'accent' | 'textLayout' | 'zoom'
   | 'studentMode' | 'goals' | 'exams' | 'srs' | 'streakRules'
   | 'pomodoroTool' | 'pomodoroPrefs'
   | 'reminders'
@@ -110,7 +111,8 @@ const CATEGORIES: CategoryMeta[] = [
     id: 'appearance', group: 'app', icon: '🎨', title: 'Appearance & Display', subtitle: 'Theme, accent colour, text size and layout',
     items: [
       { id: 'perfMode', icon: '⚡', title: 'Performance', description: 'Smooth mode for zero lag — Auto, Smooth or Full effects', keywords: ['performance', 'lag', 'smooth', 'fast', 'slow', 'blur', 'battery', 'fps', 'jank', 'speed'] },
-      { id: 'displayMode', icon: '🌗', title: 'Display Mode', description: 'Vyxel, Vyxel Dark, Parchment, Ink or Papyrus — light and dark themes', keywords: ['theme', 'dark', 'light', 'mode', 'amoled', 'night', 'parchment', 'ink', 'papyrus', 'sepia', 'ancient'] },
+      { id: 'displayMode', icon: '🌗', title: 'Display Mode', description: 'BitChord, BitChord OLED, Vyxel, Parchment, Ink or Papyrus', keywords: ['theme', 'dark', 'light', 'mode', 'amoled', 'night', 'parchment', 'ink', 'papyrus', 'sepia', 'ancient', 'bitchord'] },
+      { id: 'appSkin', icon: '🌈', title: 'App Skin & Auto-Change', description: '7 full-app skins (Light & Dark) with auto-rotate on every open', keywords: ['skin', 'aurora', 'royal', 'emerald', 'sunset', 'ocean', 'mono', 'classic', 'auto', 'rotate', 'open', 'launch', 'palette', 'serif'] },
       { id: 'accent', icon: '🎨', title: 'Accent Colour', description: 'The highlight colour used across the app', keywords: ['color', 'colour', 'accent', 'palette', 'tint', 'highlight'] },
       { id: 'zoom', icon: '🔍', title: 'Zoom', description: 'Zoom the whole app in or out, with a live preview', keywords: ['zoom', 'scale', 'magnify', 'bigger', 'smaller', 'larger', 'enlarge', 'shrink', 'size', 'tablet', 'landscape', 'display', 'percent', 'fit', 'whole app', 'everything', 'preview', 'pinch', 'in', 'out'] },
       { id: 'textLayout', icon: '🔤', title: 'Text Size & Layout', description: 'Unit, module and topic font sizes, presets and row density', keywords: ['text', 'font', 'size', 'bigger', 'smaller', 'large', 'small', 'universal', 'density', 'compact', 'spacious', 'spacing', 'readable', 'unit', 'module', 'topic', 'layout'] },
@@ -176,7 +178,7 @@ const LEGACY_SECTION: Record<string, { cat: string; item?: ItemId }> = {
 
 interface FlatItem extends ItemMeta { catId: string; catTitle: string; haystack: string; titleN: string }
 
-const SUGGESTIONS = ['Dark mode', 'Text size', 'Daily goal', 'Cloud sync', 'Backup', 'Reminder', 'Timer'];
+const SUGGESTIONS = ['App skin', 'Dark mode', 'Text size', 'Daily goal', 'Cloud sync', 'Backup', 'Reminder', 'Timer'];
 
 export default function SettingsHub(props: SettingsHubProps) {
   const { subjects, dailyLogs, settings, onUpdateSettings, dbSessions, trash, reminders, onUpdateReminders, onOpenHelp, initialSection, onEditProfile, searchSlot, jump } = props;
@@ -294,6 +296,7 @@ export default function SettingsHub(props: SettingsHubProps) {
       case 'achievements': return <GamificationPanel subjects={subjects} dailyLogs={dailyLogs} onPomodoroComplete={props.onPomodoroComplete} pomodoroSettings={settings.pomodoroSettings} initialTab={initialSection === 'achievements' ? 'overview' : 'achievements'} dbSessions={dbSessions} />;
       case 'perfMode': return <PerformanceSettings />;
       case 'displayMode': return <DisplayModeSettings settings={settings} onUpdate={onUpdateSettings} />;
+      case 'appSkin': return <AppSkinPicker />;
       case 'accent': return <AccentColorSettings settings={settings} onUpdate={onUpdateSettings} />;
       case 'textLayout': return <TextLayoutSettings settings={settings} onUpdate={onUpdateSettings} />;
       case 'zoom': return <ZoomSettings />;

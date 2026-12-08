@@ -40,6 +40,8 @@ export const SYNC_SECTIONS: SyncSectionDef[] = [
   { key: 'nursetrack-complete-week', label: 'Calendar: show complete weeks', group: 'preferences', type: 'string' },
   { key: 'nursetrack-calendar-linked', label: 'Dashboard calendar link', group: 'preferences', type: 'json' },
   { key: 'rj-notify-v1', label: 'Notification & daily reminder times', group: 'preferences', type: 'json' },
+  { key: 'rj_app_skin_v1', label: 'App skin', group: 'preferences', type: 'string' },
+  { key: 'rj_skin_auto_rotate_v1', label: 'Auto-change skin on open', group: 'preferences', type: 'string' },
   { key: 'nursetrack-onboarded-v7', label: 'Onboarding completed', group: 'preferences', type: 'string' },
 ];
 
