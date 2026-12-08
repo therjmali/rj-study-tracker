@@ -1,5 +1,10 @@
 # Changelog
 
+## 22.7.0 — Daily Dashboard Widget → Progress Calendar Redirect
+
+**📅 Direct Calendar Navigation**
+- **Daily Dashboard & Today's Goals redirect:** tapping **Today's Goals Status** or the **Calendar** badge in **Today's Study Sessions** on the Home dashboard navigates straight to **Stats → Progress Calendar** and scrolls the monthly calendar into view.
+
 ## 22.6.0 — App-Wide Adaptive Skins & Auto-Rotate on Launch
 
 **🌈 App Skins (`Classic, Aurora, Royal, Emerald, Sunset, Ocean, Mono`)**

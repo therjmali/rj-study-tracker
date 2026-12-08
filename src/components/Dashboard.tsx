@@ -241,7 +241,7 @@ export default function Dashboard({
       <>
       {/* ═══ 3. PROGRESS & TODAY'S GOALS UNIFIED SHELF ═══ */}
       <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 560px' }}>
-        <ProgressCard subjects={subjects} dailyLogs={dailyLogs} studyGoals={studyGoals} dbSessions={dbSessions} />
+        <ProgressCard subjects={subjects} dailyLogs={dailyLogs} studyGoals={studyGoals} dbSessions={dbSessions} onOpenCalendar={() => onNavigate('charts', { focus: 'calendar' })} />
       </div>
       </>
       )}
@@ -253,6 +253,7 @@ export default function Dashboard({
           dbSessions={dbSessions}
           onUpdateSession={onUpdateSession}
           onDeleteSession={onDeleteSession}
+          onOpenCalendar={() => onNavigate('charts', { focus: 'calendar' })}
         />
       )}
 

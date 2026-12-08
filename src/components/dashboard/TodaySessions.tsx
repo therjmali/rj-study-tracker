@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trash2, Pencil, Check, X, ChevronDown, ListChecks } from 'lucide-react';
+import { Trash2, Pencil, Check, X, ChevronDown, ListChecks, CalendarDays } from 'lucide-react';
 import { Input } from '@project/components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@project/components/ui/alert-dialog';
 import type { Subject, DbStudySession } from '../../types';
@@ -11,6 +11,7 @@ interface Props {
   dbSessions: DbStudySession[];
   onUpdateSession?: (sessionId: string, changes: Partial<DbStudySession>) => void;
   onDeleteSession?: (sessionId: string) => void;
+  onOpenCalendar?: () => void;
 }
 
 const TYPE_BADGE: Record<string, { label: string; emoji: string; color: string }> = {
@@ -36,7 +37,7 @@ const ACTIVITY_COLORS: Record<string, string> = {
   Pomodoro: 'bg-chart-4/10 text-chart-4 border-chart-4/15',
 };
 
-export default function TodaySessions({ subjects, dbSessions, onUpdateSession, onDeleteSession }: Props) {
+export default function TodaySessions({ subjects, dbSessions, onUpdateSession, onDeleteSession, onOpenCalendar }: Props) {
   const today = getLocalDateStr();
   const [expanded, setExpanded] = useState(true);
 
@@ -95,9 +96,22 @@ export default function TodaySessions({ subjects, dbSessions, onUpdateSession, o
             )}
           </p>
         </div>
-        <motion.div animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
-          <ChevronDown className="w-4 h-4 text-muted-foreground" />
-        </motion.div>
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenCalendar && (
+            <span
+              role="button"
+              tabIndex={0}
+              onClick={e => { e.stopPropagation(); onOpenCalendar(); }}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onOpenCalendar(); } }}
+              className="inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-2.5 py-1 text-[10px] font-bold text-primary hover:bg-primary/15"
+            >
+              <CalendarDays className="w-3 h-3" /> Calendar
+            </span>
+          )}
+          <motion.div animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
+            <ChevronDown className="w-4 h-4 text-muted-foreground" />
+          </motion.div>
+        </div>
       </button>
 
       <AnimatePresence>

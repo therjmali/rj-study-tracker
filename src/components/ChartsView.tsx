@@ -114,6 +114,7 @@ interface ChartsViewProps {
   onUpdateSettings?: (s: import('../types').UserSettings) => void;
   dbSessions?: import('../types').DbStudySession[];
   exams?: import('../types').ExamConfig[];
+  calendarFocusNonce?: number;
 }
 
 export default function ChartsView({
@@ -123,11 +124,19 @@ export default function ChartsView({
   onNavigateToCalendar, onNavigate,
   todos, addTodo, toggleTodo, deleteTodo, updateTodo, getTodosForDate, getPendingCountForDate,
   onCreateSession, onUpdateSession, onDeleteSession, onUpdateSubjects,
-  settings, onUpdateSettings, dbSessions, exams,
+  settings, onUpdateSettings, dbSessions, exams, calendarFocusNonce = 0,
 }: ChartsViewProps) {
   // The same streak the Home banner, Profile and Daily Study Hub show — one engine, so it can never disagree
   const streak = useStreak(subjects as any, dailyLogs as any, dbSessions as any);
   const [subTab, setSubTab] = useState<'charts' | 'daily'>('charts');
+  useEffect(() => {
+    if (!calendarFocusNonce) return;
+    setSubTab('charts');
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.getElementById('rj-progress-calendar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    return () => cancelAnimationFrame(raf);
+  }, [calendarFocusNonce]);
   const pinDiff = useChartPin();
   const pinTime = useChartPin();
   const [mounted, setMounted] = useState(false);
@@ -300,22 +309,24 @@ export default function ChartsView({
       <DailyStudyHub subjects={filteredSubjects} dailyLogs={dailyLogs} studyGoals={studyGoals} dbSessions={dbSessions} />
 
       {/* ── Calendar right below Daily Study Hub ── */}
-      <ProgressCalendar subjects={subjects} dailyLogs={dailyLogs}
-        externalRange={range}
-        externalSubjectFilter={subjectFilter}
-        onUpdateLogs={onUpdateLogs}
-        todos={todos} addTodo={addTodo} toggleTodo={toggleTodo} deleteTodo={deleteTodo} updateTodo={updateTodo} getTodosForDate={getTodosForDate} getPendingCountForDate={getPendingCountForDate}
-        onUpdateMood={onUpdateLogs ? (date, mood, notes) => {
-          const updated = dailyLogs.map(l => l.date !== date ? l : { ...l, ...(mood !== undefined ? { mood } : { mood: undefined }), notes: notes || l.notes });
-          if (!dailyLogs.find(l => l.date === date)) {
-            updated.push({ date, hoursStudied: 0, topicsCompleted: 0, mood, notes, subjectFocus: '' });
-          }
-          onUpdateLogs(updated);
-        } : undefined}
-        onOpenTopicDetail={onOpenTopicDetail}
-        onNavigateToCalendar={onNavigateToCalendar}
-        onCreateSession={onCreateSession} onUpdateSession={onUpdateSession} onDeleteSession={onDeleteSession} onUpdateSubjects={onUpdateSubjects}
-        dbSessions={dbSessions} exams={exams} onNavigate={onNavigate} />
+      <div id="rj-progress-calendar" className="scroll-mt-20">
+        <ProgressCalendar subjects={subjects} dailyLogs={dailyLogs}
+          externalRange={range}
+          externalSubjectFilter={subjectFilter}
+          onUpdateLogs={onUpdateLogs}
+          todos={todos} addTodo={addTodo} toggleTodo={toggleTodo} deleteTodo={deleteTodo} updateTodo={updateTodo} getTodosForDate={getTodosForDate} getPendingCountForDate={getPendingCountForDate}
+          onUpdateMood={onUpdateLogs ? (date, mood, notes) => {
+            const updated = dailyLogs.map(l => l.date !== date ? l : { ...l, ...(mood !== undefined ? { mood } : { mood: undefined }), notes: notes || l.notes });
+            if (!dailyLogs.find(l => l.date === date)) {
+              updated.push({ date, hoursStudied: 0, topicsCompleted: 0, mood, notes, subjectFocus: '' });
+            }
+            onUpdateLogs(updated);
+          } : undefined}
+          onOpenTopicDetail={onOpenTopicDetail}
+          onNavigateToCalendar={onNavigateToCalendar}
+          onCreateSession={onCreateSession} onUpdateSession={onUpdateSession} onDeleteSession={onDeleteSession} onUpdateSubjects={onUpdateSubjects}
+          dbSessions={dbSessions} exams={exams} onNavigate={onNavigate} />
+      </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">

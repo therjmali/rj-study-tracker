@@ -1628,7 +1628,8 @@ function AppInner() {
     return { ...prev, themeMode: next };
   }), [setSettings]);
   const handleLevelClick = useCallback(() => { setProfileInitialSection('achievements'); setProfileOpen(true); }, []);
-  const handleNavigateToCalendar = useCallback((date: string) => { setActiveDate(date); setSlideDir(null); startTransition(() => setActiveTab('charts')); }, [setActiveTab]);
+  const [calendarFocusNonce, setCalendarFocusNonce] = useState(0);
+  const handleNavigateToCalendar = useCallback((date: string) => { setActiveDate(date); setCalendarFocusNonce(n => n + 1); setSlideDir(null); startTransition(() => setActiveTab('charts')); }, [setActiveTab]);
   const handleOpenTopicFromCharts = useCallback((topic: import('./types').SubTopic, sId: string, uId: string) => {
     setPendingTopicDetail({ topic, subjectId: sId, unitId: uId });
     startTransition(() => setActiveTab('syllabus'));
@@ -1704,6 +1705,9 @@ function AppInner() {
 
   const handleNavigate = useCallback((tab: string, filter?: Record<string, string>) => {
     setSlideDir(null);
+    if (tab === 'charts' && filter?.focus === 'calendar') {
+      setCalendarFocusNonce(n => n + 1);
+    }
     if (tab === 'syllabus' && filter && (filter.subjectId || filter.unitId)) {
       setSyllabusNavTarget({ subjectId: filter.subjectId, unitId: filter.unitId });
     }
@@ -2175,6 +2179,7 @@ function AppInner() {
               exams={appState.semesterConfig?.exams || []}
               diffFilter={diffFilter} timeFilter={timeFilter} customFrom={filterCustomFrom} customTo={filterCustomTo} subjectFilter={subjectFilter}
               onNavigateToCalendar={handleNavigateToCalendar}
+              calendarFocusNonce={calendarFocusNonce}
               onNavigate={handleNavigate}
               todos={todos} addTodo={addTodo} toggleTodo={toggleTodo} deleteTodo={deleteTodo} updateTodo={updateTodo} getTodosForDate={getTodosForDate} getPendingCountForDate={getPendingCountForDate}
               onOpenTopicDetail={handleOpenTopicFromCharts} />

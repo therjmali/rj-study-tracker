@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Flame, Share2, TrendingDown, TrendingUp, Trophy, Target, Sparkles } from 'lucide-react';
+import { Flame, Share2, TrendingDown, TrendingUp, Trophy, Target, Sparkles, CalendarDays, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import type { DailyLog, DbStudySession, StudyGoals, Subject } from '../../types';
 import { PERIODS, buildReport, deltaLabel, fmtMinutes, verdict, type PeriodId } from '../../lib/progressReport';
@@ -13,6 +13,7 @@ interface Props {
   dailyLogs: DailyLog[];
   studyGoals: StudyGoals;
   dbSessions?: DbStudySession[];
+  onOpenCalendar?: (date?: string) => void;
 }
 
 const KEY = 'rj-progress-period-v1';
@@ -74,7 +75,7 @@ function Delta({ now, before, unit }: { now: number; before: number; unit: strin
  * Merged Ultra-Premium Command Shelf: Progress Card + Today's Goals
  * Unifies the comprehensive progress breakdown, period filters, and live goal tracking into one cohesive shelf.
  */
-export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessions }: Props) {
+export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessions, onOpenCalendar }: Props) {
   const init = useRef(load()).current;
   const [period, setPeriod] = useState<PeriodId>(init.period);
   const today = getLocalDateStr();
@@ -337,27 +338,37 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
       {/* ── Body ── */}
       <div className="bg-card p-4 space-y-4">
         {/* ═══ MERGED SECTION: TODAY'S GOALS COMMAND STRIP ═══ */}
-        <div className="rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/5 via-accent/5 to-secondary/5 p-3.5 relative overflow-hidden">
+        <button
+          type="button"
+          onClick={() => onOpenCalendar?.(today)}
+          className="w-full text-left rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/5 via-accent/5 to-secondary/5 p-3.5 relative overflow-hidden hover:border-primary/40 active:scale-[0.99] transition-all cursor-pointer"
+          aria-label="Open Today's progress in Calendar"
+        >
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-6 h-6 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
                 <Target className="w-3.5 h-3.5" />
               </div>
-              <div>
-                <h4 className="text-[11px] font-black text-foreground uppercase tracking-wider leading-none">Today's Goals Status</h4>
-                <p className="text-[9px] text-muted-foreground font-medium mt-0.5">Daily target tracker &amp; completion</p>
+              <div className="min-w-0">
+                <h4 className="text-[11px] font-black text-foreground uppercase tracking-wider leading-none truncate">Today's Goals Status</h4>
+                <p className="text-[9px] text-muted-foreground font-medium mt-0.5 truncate">Tap to view daily log in Calendar</p>
               </div>
             </div>
-            {allGoalsMet ? (
-              <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
-                <Sparkles className="w-3 h-3" />
-                <span>All Goals Met! 🎉</span>
-              </motion.div>
-            ) : (
-              <span className="text-[10px] font-bold text-muted-foreground">
-                {todayTopicsDone >= targetTopics ? '✅ Topics Met' : `${targetTopics - todayTopicsDone} topics remaining`}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {allGoalsMet ? (
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                  <Sparkles className="w-3 h-3" />
+                  <span>Met</span>
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold text-muted-foreground hidden sm:inline">
+                  {todayTopicsDone >= targetTopics ? '✅ Topics Met' : `${targetTopics - todayTopicsDone} left`}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 border border-primary/25 px-2 py-0.5 text-[10px] font-extrabold text-primary">
+                <CalendarDays className="w-3 h-3" /> Calendar <ChevronRight className="w-3 h-3" />
               </span>
-            )}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 pt-1">
@@ -393,7 +404,7 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
               </div>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* ═══ PERIOD STATS GRID ═══ */}
         <div className="grid grid-cols-3 gap-2">
