@@ -1,5 +1,16 @@
 # Changelog
 
+## 22.5.0 — Zero-Lag 60/120Hz Smoothness Engine & WebView Crash Recovery
+
+**⚡ Dynamic Smoothness & Zero-Jank Scroll Engine**
+- **Active fling GPU shedder (`rj-scrolling`):** suspends expensive `backdrop-filter` blur & hover transitions only while touch/wheel scrolling is active, then restores BitChord Liquid Glass cleanly on rest — removing compositor stutter without sacrificing frosted visual depth.
+- **Zero-thrash Liquid Glass & Bottom Dock:** eliminated per-card GPU FBO promotion (`isolation` / `translateZ`), fixed fullscreen `body::before` mobile layer bloat, native scroll-fighting `scroll-behavior: smooth`, duplicate View-level `LAYER_TYPE_HARDWARE` double-buffering, and Framer Motion shared-layout FLIP locks on tab switches.
+- **App-wide MotionConfig & Continuous Watchdog:** automatically dials down Framer Motion transitions in Smooth mode, monitors real scroll frames (`severeJank` & two-window stutter), main-thread `longtask` spikes, and JS heap pressure.
+
+**🛡️ Android WebView Stability & OOM Crash Prevention**
+- **Graceful renderer recovery:** handles Android `WebViewListener.onRenderProcessGone` without crashing the process and automatically reboots into Smooth graphics safe mode when recovering from a low-VRAM eviction.
+- **Physical RAM & `onTrimMemory` integration:** reads real device RAM (`ActivityManager.MemoryInfo`), `isLowRamDevice()`, and responds to Android low-memory trim signals by clearing RAM texture caches and shedding heavy blur layers before OOM occurs.
+
 ## 22.4.0 — BitChord Liquid Glass Theme
 
 **🎨 BitChord Liquid Glass Design System**

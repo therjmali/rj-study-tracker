@@ -25,6 +25,7 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -36,6 +37,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -93,15 +95,40 @@ public class MainActivity extends BridgeActivity {
 
     applyBars(DEFAULT_BG, true);
 
-    // Smoothness & stability of the WebView: no stretchy overscroll glow, and keep the renderer process
-    // at foreground priority so Android is less likely to reclaim it while the app is in use.
+    android.content.SharedPreferences perfPrefs = getSharedPreferences("rj_perf", Context.MODE_PRIVATE);
+    if (perfPrefs.getBoolean("perf_safe_fallback", false)) {
+      recoveredRendererThisLaunch = true;
+      perfPrefs.edit().putBoolean("perf_safe_fallback", false).apply();
+    }
+
+    // Smoothness & stability of the WebView: avoid duplicate View-level FBO hardware layers on Chromium WebView,
+    // keep the renderer at foreground priority, and recover gracefully if Chromium evicts the renderer under OOM.
     try {
       android.webkit.WebView wv = getBridge().getWebView();
       wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-      wv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+      wv.setLayerType(View.LAYER_TYPE_NONE, null);
       if (android.os.Build.VERSION.SDK_INT >= 26) {
         wv.setRendererPriorityPolicy(android.webkit.WebView.RENDERER_PRIORITY_IMPORTANT, false);
       }
+      getBridge().addWebViewListener(new WebViewListener() {
+        @Override
+        public boolean onRenderProcessGone(WebView webView, RenderProcessGoneDetail detail) {
+          try {
+            getSharedPreferences("rj_perf", Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("perf_safe_fallback", true)
+                .apply();
+            runOnUiThread(() -> {
+              if (!isFinishing() && !isDestroyed()) {
+                try {
+                  recreate();
+                } catch (Throwable ignored) {}
+              }
+            });
+          } catch (Throwable ignored) {}
+          return true;
+        }
+      });
     } catch (Throwable ignored) { /* best effort */ }
 
     folderPicker = registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> {
@@ -134,6 +161,29 @@ public class MainActivity extends BridgeActivity {
     });
 
     handleLaunchIntent(getIntent());
+  }
+
+  private boolean recoveredRendererThisLaunch = false;
+
+  @Override
+  public void onTrimMemory(int level) {
+    super.onTrimMemory(level);
+    final boolean isCritical = level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE;
+    final boolean isLow = level == TRIM_MEMORY_RUNNING_LOW || isCritical || level >= TRIM_MEMORY_BACKGROUND;
+    if (!isLow) return;
+    try {
+      WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+      if (wv != null) {
+        wv.post(() -> {
+          try {
+            if (isCritical) wv.clearCache(false);
+            wv.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('rj:memory-pressure',{detail:{level:" + level + ",critical:" + isCritical + "}}));",
+                null);
+          } catch (Throwable ignored) {}
+        });
+      }
+    } catch (Throwable ignored) {}
   }
 
   @Override
@@ -612,6 +662,29 @@ public class MainActivity extends BridgeActivity {
         }
       } catch (Throwable ignored) { /* retention is best-effort */ }
       return deleted;
+    }
+
+    /** Expose real physical RAM, low-RAM flag, and renderer-crash recovery state to JS perf controller. */
+    @JavascriptInterface
+    public String getDevicePerfInfo() {
+      try {
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+        if (am != null) am.getMemoryInfo(mi);
+        long ramMb = mi.totalMem > 0 ? (mi.totalMem / (1024L * 1024L)) : 0L;
+        long availMb = mi.availMem > 0 ? (mi.availMem / (1024L * 1024L)) : 0L;
+        boolean lowRam = Build.VERSION.SDK_INT >= 19 && am != null && am.isLowRamDevice();
+        int cores = Runtime.getRuntime().availableProcessors();
+        return "{\"ramMb\":" + ramMb
+            + ",\"availMb\":" + availMb
+            + ",\"lowRam\":" + lowRam
+            + ",\"lowMemory\":" + mi.lowMemory
+            + ",\"cores\":" + cores
+            + ",\"crashFallback\":" + recoveredRendererThisLaunch
+            + ",\"sdk\":" + Build.VERSION.SDK_INT + "}";
+      } catch (Throwable e) {
+        return "{\"ramMb\":0,\"availMb\":0,\"lowRam\":false,\"lowMemory\":false,\"cores\":0,\"crashFallback\":" + recoveredRendererThisLaunch + ",\"sdk\":" + Build.VERSION.SDK_INT + "}";
+      }
     }
   }
 }

@@ -1,5 +1,4 @@
 import { useRef, useCallback, memo } from 'react';
-import { motion } from 'framer-motion';
 import type { AppTab } from '../../types';
 
 import { LayoutDashboard, BookOpen, BarChart2, Brain, User as UserIcon } from 'lucide-react';
@@ -73,32 +72,27 @@ function BottomNavInner({ activeTab, onTabChange, srsDueCount = 0, onOpenProfile
               <button key={tab.id} onClick={() => (isProfile ? onOpenProfile?.() : onTabChange(tab.id as AppTab))}
                 className="relative flex flex-col items-center justify-center gap-[3px] flex-1 py-2 active:scale-90 transition-transform duration-100"
                 aria-label={tab.label}>
-                {isActive && (
-                  <motion.div layoutId="navActiveBg"
-                    className="bc-dock-pill absolute inset-x-1.5 inset-y-1.5 rounded-full bg-primary/10 border border-primary/10"
-                    transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.6 }} />
-                )}
+                <span
+                  aria-hidden="true"
+                  className={`bc-dock-pill absolute inset-x-1.5 inset-y-1.5 rounded-full bg-primary/10 border border-primary/10 transition-[transform,opacity] duration-200 ease-out pointer-events-none ${isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-90'}`}
+                />
                 {(() => {
                   const Icon = tab.icon;
                   return (
-                    <motion.div
-                      animate={isActive ? { scale: 1.15, y: -1 } : { scale: 1, y: 0 }}
-                      transition={{ type: 'spring', stiffness: 500, damping: 25 }}
-                      className={`relative z-10 transition-colors ${isActive ? 'text-primary' : 'text-foreground/45'}`}
+                    <div
+                      className={`relative z-10 transition-[transform,color] duration-150 ease-out ${isActive ? 'text-primary scale-110 -translate-y-px' : 'text-foreground/45 scale-100 translate-y-0'}`}
                     >
                       <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.8} />
-                    </motion.div>
+                    </div>
                   );
                 })()}
                 <span className={`text-[9px] font-bold tracking-wide relative z-10 transition-colors duration-150 ${isActive ? 'text-primary' : 'text-muted-foreground/40'}`}>
                   {tab.label}
                 </span>
-                {isActive && (
-                  <motion.div layoutId="bottomNavDot"
-                    className="absolute -bottom-0 w-5 h-[2.5px] rounded-full bg-primary"
-                    style={{ boxShadow: '0 0 8px hsl(var(--primary) / 0.35)' }}
-                    transition={{ type: 'spring', stiffness: 550, damping: 38, mass: 0.5 }} />
-                )}
+                <span
+                  aria-hidden="true"
+                  className={`absolute -bottom-0 w-5 h-[2.5px] rounded-full bg-primary transition-[transform,opacity] duration-200 ease-out pointer-events-none ${isActive ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'}`}
+                />
                 {tab.id === 'revision' && srsDueCount > 0 && (
                   <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-0.5 rounded-full bg-destructive text-[8px] font-bold text-destructive-foreground flex items-center justify-center shadow-sm shadow-destructive/30 border border-background/50">
                     {srsDueCount > 9 ? '9+' : srsDueCount}

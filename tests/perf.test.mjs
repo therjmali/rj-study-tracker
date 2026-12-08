@@ -26,6 +26,12 @@ test('modes decide as documented', () => {
   assert.equal(shouldUseLite({ mode: 'auto', reducedMotion: true }), true);
   assert.equal(shouldUseLite({ mode: 'auto', deviceMemory: 2 }), true);
   assert.equal(shouldUseLite({ mode: 'auto', deviceMemory: 8, cores: 8 }), false);
+  assert.equal(shouldUseLite({ mode: 'auto', ramMb: 4096, cores: 8 }), true);
+  assert.equal(shouldUseLite({ mode: 'auto', ramMb: 6144, cores: 8 }), false);
+  assert.equal(shouldUseLite({ mode: 'auto', lowRam: true, cores: 8 }), true);
+  assert.equal(shouldUseLite({ mode: 'auto', lowMemory: true, cores: 8 }), true);
+  assert.equal(shouldUseLite({ mode: 'auto', crashFallback: true, cores: 8 }), true);
+  assert.equal(shouldUseLite({ mode: 'full', crashFallback: true, lowRam: true, ramMb: 2048 }), false);
   assert.equal(shouldUseLite({ mode: 'auto', cores: 2 }), true);
   assert.equal(shouldUseLite(undefined), false);
 });
@@ -35,4 +41,6 @@ test('the reason matches the cause', () => {
   assert.match(liteReason({ mode: 'smooth' }), /chose Smooth/);
   assert.match(liteReason({ mode: 'auto', autoLite: true }), /dropping frames/);
   assert.match(liteReason({ mode: 'auto', saveData: true }), /Data-saver/);
+  assert.match(liteReason({ mode: 'auto', crashFallback: true }), /recovery/);
+  assert.match(liteReason({ mode: 'auto', ramMb: 3072 }), /RAM/);
 });

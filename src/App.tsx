@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef, lazy, Suspense, startTransition, memo } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { usePerf } from '@/platform/perf';
 import { Toaster, toast } from 'sonner';
 import { CheckCircle2, Stethoscope, Wheat, GraduationCap } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
@@ -2629,13 +2630,16 @@ function QuickCompleteForm({ subjects, date, onDateChange, subjectId, onSubjectC
 
 // ═══════ App wrapper with BrowserRouter for URL-based routing ═══════
 export default function App() {
+  const perf = usePerf();
   return (
-    <NotificationProvider>
-      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-        <Routes>
-          <Route path="*" element={<AppInner />} />
-        </Routes>
-      </BrowserRouter>
-    </NotificationProvider>
+    <MotionConfig reducedMotion={perf.lite ? 'always' : 'user'}>
+      <NotificationProvider>
+        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+          <Routes>
+            <Route path="*" element={<AppInner />} />
+          </Routes>
+        </BrowserRouter>
+      </NotificationProvider>
+    </MotionConfig>
   );
 }
