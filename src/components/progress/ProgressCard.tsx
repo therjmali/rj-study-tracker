@@ -327,11 +327,16 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
               <span className="text-[9px] font-bold uppercase tracking-wider opacity-85 mt-0.5">of goal</span>
             </div>
           </div>
-          <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => onOpenCalendar?.(today)}
+            className="min-w-0 flex-1 text-left cursor-pointer active:scale-[0.98] transition-transform"
+            aria-label="Open Today's Study Time below Calendar in Stats"
+          >
             <p className="text-[34px] sm:text-[38px] font-black font-mono leading-none tabular-nums">{fmtMinutes(shownMinutes)}</p>
             <p className="text-[11px] font-semibold opacity-90 mt-1">studied · {report.topics} topic{report.topics === 1 ? '' : 's'} completed</p>
             <p className="text-[11px] opacity-90 mt-1.5 leading-snug">{v.emoji} {v.line}</p>
-          </div>
+          </button>
         </div>
       </div>
 

@@ -39,9 +39,10 @@ interface Props {
   dbSessions?: DbStudySession[];
   exams?: ExamConfig[];
   onNavigate?: (tab: string, filter?: Record<string, string>) => void;
+  focusTarget?: { nonce: number; date: string; scrollTo: 'calendar' | 'day-detail' } | null;
 }
 
-export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, onOpenTopicDetail, externalRange, onUpdateLogs, onNavigateToCalendar, externalSubjectFilter, todos, addTodo, toggleTodo, deleteTodo, updateTodo, getTodosForDate: getTodosForDateProp, getPendingCountForDate: getPendingCountForDateProp, onCreateSession, onUpdateSession, onDeleteSession, onUpdateSubjects, dbSessions, exams, onNavigate }: Props) {
+export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, onOpenTopicDetail, externalRange, onUpdateLogs, onNavigateToCalendar, externalSubjectFilter, todos, addTodo, toggleTodo, deleteTodo, updateTodo, getTodosForDate: getTodosForDateProp, getPendingCountForDate: getPendingCountForDateProp, onCreateSession, onUpdateSession, onDeleteSession, onUpdateSubjects, dbSessions, exams, onNavigate, focusTarget }: Props) {
   const [monthOffset, setMonthOffset] = useState(0);
   const [calendarSync, setCalendarSync] = useState(() => {
     try { return localStorage.getItem('nursetrack-calendar-sync') === 'true'; } catch { return false; }
@@ -88,6 +89,23 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
       setRangeFrom(''); setRangeTo(''); setRangeApplied(false);
     }
   }, [calendarSync, externalRange]);
+
+  useEffect(() => {
+    if (!focusTarget?.nonce) return;
+    const targetDate = focusTarget.date || getLocalDateStr();
+    const t = new Date(targetDate + 'T12:00:00');
+    const n = new Date();
+    dirRef.current = 0;
+    setMonthOffset((t.getFullYear() - n.getFullYear()) * 12 + (t.getMonth() - n.getMonth()));
+    setRangeMode(false);
+    setSelectedDate(targetDate);
+    const id = setTimeout(() => {
+      const elId = focusTarget.scrollTo === 'day-detail' ? 'rj-day-detail-panel' : 'rj-progress-calendar';
+      const el = document.getElementById(elId) || document.getElementById('rj-progress-calendar');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
+    return () => clearTimeout(id);
+  }, [focusTarget]);
 
   const rangeDays = useMemo(() => {
     if (!hasRange) return 0;
@@ -728,6 +746,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
       {/* ════════════════════════════════════════
           DAY DETAIL PANEL (opens when date clicked)
          ════════════════════════════════════════ */}
+      <div id="rj-day-detail-panel" className="scroll-mt-20">
       <AnimatePresence>
         {selectedDate && (
           <DayDetailPanel
@@ -760,6 +779,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
           />
         )}
       </AnimatePresence>
+      </div>
 
       {/* ── DAY-BY-DAY TIMELINE — sits below the day card (Today / To-do / Study time / Mood & Notes) ── */}
       <div className="mt-3">

@@ -1553,6 +1553,13 @@ function AppInner() {
         setProfileOpen(false); setPomodoroOpen(false);
         startTransition(() => setActiveTab('dashboard'));
         setTimeout(() => document.getElementById('progress-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 500);
+      } else if (id === 'open-stats-today') {
+        setProfileOpen(false); setPomodoroOpen(false); setSearchOpen(false);
+        const today = getLocalDateStr();
+        setActiveDate(today);
+        setCalendarFocusTarget(prev => ({ nonce: (prev?.nonce ?? 0) + 1, date: today, scrollTo: 'day-detail' }));
+        setSlideDir(null);
+        startTransition(() => setActiveTab('charts'));
       } else if (id === 'open-report') {
         startTransition(() => setActiveTab('charts'));
       } else if (id === 'open-history') {
@@ -1629,7 +1636,15 @@ function AppInner() {
   }), [setSettings]);
   const handleLevelClick = useCallback(() => { setProfileInitialSection('achievements'); setProfileOpen(true); }, []);
   const [calendarFocusNonce, setCalendarFocusNonce] = useState(0);
-  const handleNavigateToCalendar = useCallback((date: string) => { setActiveDate(date); setCalendarFocusNonce(n => n + 1); setSlideDir(null); startTransition(() => setActiveTab('charts')); }, [setActiveTab]);
+  const [calendarFocusTarget, setCalendarFocusTarget] = useState<{ nonce: number; date: string; scrollTo: 'calendar' | 'day-detail' } | null>(null);
+  const handleNavigateToCalendar = useCallback((date: string) => {
+    const target = date || getLocalDateStr();
+    setActiveDate(target);
+    setCalendarFocusNonce(n => n + 1);
+    setCalendarFocusTarget(prev => ({ nonce: (prev?.nonce ?? 0) + 1, date: target, scrollTo: 'day-detail' }));
+    setSlideDir(null);
+    startTransition(() => setActiveTab('charts'));
+  }, [setActiveTab]);
   const handleOpenTopicFromCharts = useCallback((topic: import('./types').SubTopic, sId: string, uId: string) => {
     setPendingTopicDetail({ topic, subjectId: sId, unitId: uId });
     startTransition(() => setActiveTab('syllabus'));
@@ -1705,13 +1720,16 @@ function AppInner() {
 
   const handleNavigate = useCallback((tab: string, filter?: Record<string, string>) => {
     setSlideDir(null);
-    if (tab === 'charts' && filter?.focus === 'calendar') {
+    if (tab === 'charts' && (filter?.focus === 'calendar' || filter?.focus === 'day-detail')) {
+      const targetDate = filter?.date || getLocalDateStr();
+      setActiveDate(targetDate);
       setCalendarFocusNonce(n => n + 1);
+      setCalendarFocusTarget(prev => ({ nonce: (prev?.nonce ?? 0) + 1, date: targetDate, scrollTo: 'day-detail' }));
     }
     if (tab === 'syllabus' && filter && (filter.subjectId || filter.unitId)) {
       setSyllabusNavTarget({ subjectId: filter.subjectId, unitId: filter.unitId });
     }
-    if (filter && !filter.subjectId && !filter.unitId) setRevisionFilter(filter);
+    if (filter && !filter.subjectId && !filter.unitId && filter.focus !== 'calendar' && filter.focus !== 'day-detail') setRevisionFilter(filter);
     else setRevisionFilter(undefined);
     startTransition(() => setActiveTab(tab as AppTab));
   }, []);
@@ -2180,6 +2198,7 @@ function AppInner() {
               diffFilter={diffFilter} timeFilter={timeFilter} customFrom={filterCustomFrom} customTo={filterCustomTo} subjectFilter={subjectFilter}
               onNavigateToCalendar={handleNavigateToCalendar}
               calendarFocusNonce={calendarFocusNonce}
+              calendarFocusTarget={calendarFocusTarget}
               onNavigate={handleNavigate}
               todos={todos} addTodo={addTodo} toggleTodo={toggleTodo} deleteTodo={deleteTodo} updateTodo={updateTodo} getTodosForDate={getTodosForDate} getPendingCountForDate={getPendingCountForDate}
               onOpenTopicDetail={handleOpenTopicFromCharts} />

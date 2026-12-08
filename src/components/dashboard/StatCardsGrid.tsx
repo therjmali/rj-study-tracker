@@ -7,7 +7,7 @@ import type { DailyLog } from '../../types';
 import type { DifficultyFilter } from '../../lib/studySuggestion';
 import CircularProgress from '../shared/CircularProgress';
 import AnimatedStreakNumber from '../shared/AnimatedStreakNumber';
-import { formatStudyTime, getEffectiveStudyMinutes, getSubjectMinutesMap, normalizeSubjectId, readableInk, isOverlapSession } from '../../lib/utils';
+import { formatStudyTime, getEffectiveStudyMinutes, getLocalDateStr, getSubjectMinutesMap, normalizeSubjectId, readableInk, isOverlapSession } from '../../lib/utils';
 import { useToday } from '../../hooks/useToday';
 import { useStreak, getActiveDates } from '../../hooks/useStreak';
 import { getExamCountdown } from '../../lib/examUtils';
@@ -272,13 +272,20 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
 
       {/* Time */}
       <motion.div variants={fadeUp}
-        onClick={() => toggleCard('time')}
+        onClick={() => onNavigate ? onNavigate('charts', { focus: 'day-detail', date: today }) : toggleCard('time')}
         className={`relative rounded-3xl p-4 sm:p-5 min-h-[120px] flex flex-col justify-between group hover:shadow-xl transition-all duration-300 cursor-pointer border border-secondary/20 bg-gradient-to-br from-secondary/12 via-card/75 to-card/45 shadow-sm backdrop-blur-md overflow-hidden ${cardRing('time')}`}>
         <div className="flex items-center justify-between">
           <p className="text-[10px] font-black text-secondary/90 uppercase tracking-widest flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-secondary" /> Study Time
           </p>
-          <ChevronDown className={`w-3 h-3 text-muted-foreground/40 transition-transform ${expandedCard === 'time' ? 'rotate-180' : ''}`} />
+          <button
+            type="button"
+            aria-label="Toggle Study Time subject breakdown"
+            onClick={(e) => { e.stopPropagation(); toggleCard('time'); }}
+            className="p-1 -m-1 rounded-lg hover:bg-muted/20 transition-colors"
+          >
+            <ChevronDown className={`w-3 h-3 text-muted-foreground/40 transition-transform ${expandedCard === 'time' ? 'rotate-180' : ''}`} />
+          </button>
         </div>
         <div className="mt-1.5">
           <p className="text-3xl font-black text-foreground font-mono leading-none">{totalTimeDisplay}</p>
@@ -443,7 +450,18 @@ function SubjectBreakdown({ type, subjectStats, onNavigate }: { type: string; su
 
   return (
     <div className="glass-card p-3 space-y-1">
-      <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider mb-2">{title}</p>
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">{title}</p>
+        {type === 'time' && onNavigate && (
+          <button
+            type="button"
+            onClick={() => onNavigate('charts', { focus: 'day-detail', date: getLocalDateStr() })}
+            className="text-[9px] font-bold text-primary hover:underline flex items-center gap-0.5"
+          >
+            Today in Calendar <ChevronRight className="w-2.5 h-2.5" />
+          </button>
+        )}
+      </div>
       {subjectStats.map(s => {
         const isOpen = expandedSubject === s.id;
         const barPct = type === 'progress' ? s.pct

@@ -46,21 +46,25 @@ interface Props {
   dailyLogs: DailyLog[];
   studyGoals?: StudyGoals;
   dbSessions?: DbStudySession[];
+  onOpenTodayStudyTime?: () => void;
 }
 
 /** Module-level (NOT inside the hub's render): a component declared inside render is a new type each time, so React
     remounts it on every update and its auto-fit text re-measures — the numbers visibly flickered. */
-const Kpi = memo(function Kpi({ label, value, sub, tone }: { label: string; value: ReactNode; sub: string; tone?: string }) {
-  return (
-    <div className="rounded-xl border border-border/10 bg-card/35 px-2.5 py-2.5 min-w-0">
+const Kpi = memo(function Kpi({ label, value, sub, tone, onClick }: { label: string; value: ReactNode; sub: string; tone?: string; onClick?: () => void }) {
+  const cls = `rounded-xl border border-border/10 bg-card/35 px-2.5 py-2.5 min-w-0 text-left ${onClick ? 'cursor-pointer hover:border-primary/35 active:scale-[0.98] transition-all' : ''}`;
+  const inner = (
+    <>
       <FitText max={9} min={7} className="font-black uppercase tracking-[0.12em] text-muted-foreground/70">{label}</FitText>
       <FitText max={22} min={11} className={`leading-tight font-black font-mono ${tone || 'text-foreground'}`}>{value}</FitText>
       <FitText max={10} min={7.5} className="font-semibold text-muted-foreground">{sub}</FitText>
-    </div>
+    </>
   );
+  if (onClick) return <button type="button" onClick={onClick} className={cls}>{inner}</button>;
+  return <div className={cls}>{inner}</div>;
 });
 
-export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessions }: Props) {
+export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessions, onOpenTodayStudyTime }: Props) {
   const [open, setOpen] = useState(true);
   const [filterOpen, setFilterOpen] = useState(false);
   const [filter, setFilter] = useState<HubFilter>(() => {
@@ -248,7 +252,7 @@ export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessi
                 <Kpi label="Consistency" value={`${stats.consistency}%`} sub={`${stats.active}/${totalDays} days`}
                   tone={stats.consistency >= 60 ? 'text-secondary' : 'text-destructive'} />
                 <Kpi label="Topics" value={stats.topics} sub={filter === 'all' ? 'completed' : 'in period'} />
-                <Kpi label="Study" value={formatStudyTime(stats.minutes)} sub={filter === 'all' ? 'all time' : 'in period'} />
+                <Kpi label="Study" value={formatStudyTime(stats.minutes)} sub={onOpenTodayStudyTime ? 'Today in Calendar →' : filter === 'all' ? 'all time' : 'in period'} onClick={onOpenTodayStudyTime} />
               </div>
               {milestone && (
                 <p className="text-[10px] font-bold text-chart-4 -mt-1">{milestone.emoji} {milestone.label}</p>

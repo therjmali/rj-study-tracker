@@ -115,6 +115,7 @@ interface ChartsViewProps {
   dbSessions?: import('../types').DbStudySession[];
   exams?: import('../types').ExamConfig[];
   calendarFocusNonce?: number;
+  calendarFocusTarget?: { nonce: number; date: string; scrollTo: 'calendar' | 'day-detail' } | null;
 }
 
 export default function ChartsView({
@@ -124,19 +125,20 @@ export default function ChartsView({
   onNavigateToCalendar, onNavigate,
   todos, addTodo, toggleTodo, deleteTodo, updateTodo, getTodosForDate, getPendingCountForDate,
   onCreateSession, onUpdateSession, onDeleteSession, onUpdateSubjects,
-  settings, onUpdateSettings, dbSessions, exams, calendarFocusNonce = 0,
+  settings, onUpdateSettings, dbSessions, exams, calendarFocusNonce = 0, calendarFocusTarget = null,
 }: ChartsViewProps) {
   // The same streak the Home banner, Profile and Daily Study Hub show — one engine, so it can never disagree
   const streak = useStreak(subjects as any, dailyLogs as any, dbSessions as any);
   const [subTab, setSubTab] = useState<'charts' | 'daily'>('charts');
   useEffect(() => {
-    if (!calendarFocusNonce) return;
+    if (!calendarFocusNonce && !calendarFocusTarget?.nonce) return;
     setSubTab('charts');
+    if (calendarFocusTarget?.scrollTo === 'day-detail') return;
     const raf = requestAnimationFrame(() => requestAnimationFrame(() => {
       document.getElementById('rj-progress-calendar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
     return () => cancelAnimationFrame(raf);
-  }, [calendarFocusNonce]);
+  }, [calendarFocusNonce, calendarFocusTarget]);
   const pinDiff = useChartPin();
   const pinTime = useChartPin();
   const [mounted, setMounted] = useState(false);
@@ -306,13 +308,20 @@ export default function ChartsView({
       {/* ═══════════════════════════════════════════
           SECTION 1: DAILY HUB & OVERVIEW
           ═══════════════════════════════════════════ */}
-      <DailyStudyHub subjects={filteredSubjects} dailyLogs={dailyLogs} studyGoals={studyGoals} dbSessions={dbSessions} />
+      <DailyStudyHub
+        subjects={filteredSubjects}
+        dailyLogs={dailyLogs}
+        studyGoals={studyGoals}
+        dbSessions={dbSessions}
+        onOpenTodayStudyTime={() => onNavigateToCalendar?.(getLocalDateStr())}
+      />
 
       {/* ── Calendar right below Daily Study Hub ── */}
       <div id="rj-progress-calendar" className="scroll-mt-20">
         <ProgressCalendar subjects={subjects} dailyLogs={dailyLogs}
           externalRange={range}
           externalSubjectFilter={subjectFilter}
+          focusTarget={calendarFocusTarget}
           onUpdateLogs={onUpdateLogs}
           todos={todos} addTodo={addTodo} toggleTodo={toggleTodo} deleteTodo={deleteTodo} updateTodo={updateTodo} getTodosForDate={getTodosForDate} getPendingCountForDate={getPendingCountForDate}
           onUpdateMood={onUpdateLogs ? (date, mood, notes) => {

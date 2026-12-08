@@ -1,5 +1,11 @@
 # Changelog
 
+## 22.8.0 — Study Time & Home-Screen Widget → Stats Today's Daily Panel Redirect
+
+**⚡ Direct Navigation to Today's Study Log**
+- **First Android Widget (`StudyWidgetProvider` — Today's Study):** attached `rj_action: "open-stats-today"` so tapping the home-screen widget opens **Stats → Progress Calendar** with **Today (`DEC 8`)** selected and scrolls directly to the daily **Study Time & Breakdown** panel below the calendar.
+- **In-app Study Time cards (`StatCardsGrid`, `ProgressCard`, `DailyStudyHub`, `ProgressCalendar`):** tapping **Study Time** on Home or inside **Daily Study Hub** jumps directly to **Stats → Today's Day Detail Panel (`#rj-day-detail-panel`)** below the calendar while preserving expandable subject breakdown via the card chevron.
+
 ## 22.7.0 — Daily Dashboard Widget → Progress Calendar Redirect
 
 **📅 Direct Calendar Navigation**
