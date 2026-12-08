@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, X, Cloud, Download, Trash2, RefreshCw, ChevronDown, ChevronRight, Database, HardDrive, Shield } from 'lucide-react';
+import { ArrowLeft, X, Cloud, Download, Trash2, RefreshCw, ChevronDown, Database, HardDrive, Shield } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@project/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import type { Subject, DailyLog, AppState, UserSettings, HistoryEntry, TrashItem, Reminder, DbStudySession } from '../../types';
+import type { AppState, UserSettings, HistoryEntry, TrashItem, Reminder, DbStudySession } from '../../types';
 import { formatStudyTime, getUnifiedTotalMinutes } from '../../lib/utils';
 import GlowCard from '../shared/GlowCard';
 import { flushAllLocalStorage } from '../../hooks/useLocalStorage';
@@ -113,7 +113,7 @@ export default function CloudDataManager({ appState, settings, history, trash, r
       const blob = new Blob([data], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = `${cat.id}-backup-${new Date().toISOString().split('T')[0]}.json`; a.click();
+      a.href = url; a.download = `${cat.id}-backup-${new Date().toLocaleDateString('en-CA')}.json`; a.click();
       URL.revokeObjectURL(url);
       toast.success(`📦 ${cat.title} exported!`);
     } catch { toast.error('Export failed'); }

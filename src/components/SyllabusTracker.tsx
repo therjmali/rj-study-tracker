@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef, useDeferredValue } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
-import type { Subject, SubTopic, HistoryEntry, TopicStatus, Unit, Folder, StudySession, TopicNavRef } from '../types';
+import type { Subject, SubTopic, HistoryEntry, TopicStatus, Unit, Folder, TopicNavRef } from '../types';
 import SyllabusHeader, { type SyllabusFilters } from './syllabus/SyllabusHeader';
 import SubjectCard from './syllabus/SubjectCard';
 import AddSubjectSheet from './syllabus/AddSubjectSheet';
@@ -18,10 +18,9 @@ import { Label } from '@project/components/ui/label';
 import { Switch } from '@project/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@project/components/ui/select';
 import { deleteRecords } from '@/platform/api';
-import { ArrowLeft, Plus as PlusIcon, Search as SearchIcon, ImagePlus, ChevronDown, ChevronUp, ChevronRight, X, MoreHorizontal, MousePointer2, FileDown, ClipboardCopy } from 'lucide-react';
-import DeepSearchToggle from './shared/DeepSearchToggle';
+import { ArrowLeft, ImagePlus, ChevronDown } from 'lucide-react';
 import CircularProgress from './shared/CircularProgress';
-import SortBar, { type SortMode } from './syllabus/SortBar';
+import { type SortMode } from './syllabus/SortBar';
 import FolderCard from './syllabus/FolderCard';
 import CreateFolderSheet from './syllabus/CreateFolderSheet';
 import MoveToSheet from './syllabus/MoveToSheet';
@@ -33,12 +32,10 @@ import { getLocalDateStr, getLastActiveUnit } from '../lib/utils';
 import { useBackGuard } from '../hooks/useBackGuard';
 import { deepFilterSubjects, computeFilterCounts, getMatchingIds, topicMatchesSearch } from '../lib/syllabusFilter';
 import { renumberTopicNumbers } from '../lib/renumberTopics';
-import type { StatusFilter } from './shared/StatusFilterPills';
 import StatusFilterPills from './shared/StatusFilterPills';
 import SyllabusCommandBar from './syllabus/SyllabusCommandBar';
 import RearrangeModal from './syllabus/RearrangeModal';
 import { reorderSubjectGroup, reorderFolderIds } from '../lib/reorder';
-import type { DiffFilter } from './syllabus/SyllabusHeader';
 
 interface Props {
   subjects: Subject[];

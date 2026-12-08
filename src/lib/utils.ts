@@ -1,5 +1,5 @@
 import { revisionMinutes, revisionMinutesOn, forEachRevisionEntry, completionsOn } from './topicActivity';
-import { indexStudyDays, getDayIndex, undatedStudyMinutes, isIndependentSession } from './studySlices';
+import { getDayIndex, undatedStudyMinutes, isIndependentSession } from './studySlices';
 
 /** A Topic/Unit session that merely mirrors topic time (the timer's copy) — NOT one logged by hand via Add Study Time. */
 export function isOverlapSession(s: { type?: string; description?: string; topicId?: string }): boolean {

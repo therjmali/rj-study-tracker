@@ -23,7 +23,7 @@ import { getSession } from './session';
 import { getCloudAuthState } from './authStore';
 import { getCloudEndpoint, isCloudConfigured } from './config';
 import { getDeviceIdentity } from './device';
-import { onLocalChange, setSyncWriteGuard } from './changeBus';
+import { flushPendingWrites, onLocalChange, setSyncWriteGuard } from './changeBus';
 import { deepEqual, MergeConflict } from './merge3';
 import { mergeSections } from './mergeSections';
 import {
@@ -425,6 +425,7 @@ async function performSync(reason: string): Promise<SyncResult> {
   const remote = remoteFromDoc(doc, base);
   // Read the device data AFTER the network round-trip: the app keeps writing while we wait
   // (default values at start-up, edits), and the merge must start from the freshest copy.
+  flushPendingWrites();   // an edit from the last second is still in memory — put it on disk so it is merged, not dropped
   const local = readAllLocalSections();
 
   const localCount = Object.keys(local).length;
@@ -544,6 +545,7 @@ async function performSync(reason: string): Promise<SyncResult> {
   // up by the follow-up sync below. (Without this, defaults created at start-up were deleted
   // and the app reloaded in an endless loop.)
   const sig = (value: unknown): string => (value === undefined ? '\u2205' : fingerprint(value));
+  flushPendingWrites();   // …and again after the network round trip, so a late edit counts as "touched" and is never overwritten
   const freshNow = readAllLocalSections();
   const touched = new Set<string>();
   for (const def of SYNC_SECTIONS) {

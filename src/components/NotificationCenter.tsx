@@ -1,12 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  X, Bell, Plus, Trash2, Clock, ListChecks, CheckCircle2,
-  Flame, Pin, AlarmClockOff, Search, Edit3, Power, BellOff,
-  Check, RotateCcw, Layers, ChevronDown, ChevronRight,
-  Sparkles, AlertTriangle, CalendarDays, Star, PartyPopper,
-  TrendingUp, Target
-} from 'lucide-react';
+import { X, Bell, Plus, Trash2, Clock, ListChecks, CheckCircle2, Flame, Pin, AlarmClockOff, Search, Edit3, Power, BellOff, Check, RotateCcw, Layers, ChevronRight, Sparkles, AlertTriangle, CalendarDays, Star, PartyPopper, TrendingUp, Target } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import {

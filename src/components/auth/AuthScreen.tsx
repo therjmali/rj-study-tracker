@@ -20,7 +20,6 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { toast } from 'sonner';
 import { getAppName } from '../../lib/brandConfig';
-import { isCloudConfigured } from '../../platform/cloud/config';
 import { useCloudAuth } from '../../platform/cloud/authStore';
 import { useAuth, type AuthMode } from '../../platform/auth';
 import { setEphemeralSession } from '../../platform/cloud/session';

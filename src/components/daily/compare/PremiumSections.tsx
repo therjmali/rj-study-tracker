@@ -1,24 +1,12 @@
 import { useChartPin, ChartPinPanel } from '../../shared/chartPin';
 import { formatStudyTime, getDayStudyStats } from '../../../lib/utils';
 import { useMemo, useId } from 'react';
-import { motion } from 'framer-motion';
-import {
-  TrendingUp, TrendingDown, Minus, Rocket, Gauge, Trophy,
-  Calendar, Clock, BookOpen, Zap, Star, Award, Target,
-} from 'lucide-react';
-import {
-  AreaChart, Area, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
-} from 'recharts';
-import { Section, TrendBadge, CompareMetric, BadgePill } from './SharedUI';
+import { Star } from 'lucide-react';
+import { AreaChart, Area, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis } from 'recharts';
+import { Section, TrendBadge, BadgePill } from './SharedUI';
 import CircularProgress from '../../shared/CircularProgress';
-import {
-  fmtDD, fmtMin, pctChange, localDate, dateRange,
-  computeRecords, computeMomentum, computeSubjectComparison,
-  computeStreakData, computeCumulative,
-} from './utils';
+import { fmtDD, fmtMin, localDate, dateRange, computeRecords, computeMomentum, computeSubjectComparison, computeStreakData, computeCumulative } from './utils';
 import { getEffectiveDayMinutes } from '../../../lib/utils';
-import type { PersonalRecords, MomentumData, SubjectCompare, StreakData, CumulativeData } from './utils';
 import type { Subject, DailyLog, DbStudySession } from '../../../types';
 import { completionsOn } from '../../../lib/topicActivity';
 import { forEachRevisionCompletion } from '../../../lib/topicActivity';

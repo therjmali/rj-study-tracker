@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { recentDays } from '../../lib/consistency';
 import type { Subject, DailyLog, DbStudySession } from '../../types';
 import { getStats } from '../../lib/gamification';
 import { formatStudyTime, getUnifiedTotalMinutes, readableInk } from '../../lib/utils';
@@ -54,13 +55,10 @@ export default function OverviewTab({ subjects, dailyLogs, stats, dbSessions }: 
       <GlowCard className="p-4" paper>
         <h3 className="text-xs font-bold text-foreground mb-3">📅 Study Calendar</h3>
         <div className="grid grid-cols-7 gap-1">
-          {dailyLogs.slice(-42).map(l => {
-            const active = l.topicsCompleted > 0 || l.hoursStudied > 0;
-            return (
-              <div key={l.date} title={`${l.date}: ${l.topicsCompleted} topics`}
-                className={`aspect-square rounded-sm border border-border/5 ${active ? 'bg-secondary/50' : 'bg-muted/20'}`} />
-            );
-          })}
+          {recentDays(subjects as any, dailyLogs as any, dbSessions as any, 42).map(({ date, active }) => (
+            <div key={date} title={`${date}: ${dailyLogs.find(l => l.date === date)?.topicsCompleted ?? 0} topics`}
+              className={`aspect-square rounded-sm border border-border/5 ${active ? 'bg-secondary/50' : 'bg-muted/20'}`} />
+          ))}
         </div>
       </GlowCard>
 

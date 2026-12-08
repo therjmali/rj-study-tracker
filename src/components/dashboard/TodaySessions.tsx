@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, Trash2, Pencil, Check, X, ChevronDown, ListChecks } from 'lucide-react';
+import { Trash2, Pencil, Check, X, ChevronDown, ListChecks } from 'lucide-react';
 import { Input } from '@project/components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@project/components/ui/alert-dialog';
 import type { Subject, DbStudySession } from '../../types';

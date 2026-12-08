@@ -124,25 +124,6 @@ export default function AddStudyTimeForm({ date, subjects, dailyLogs, onUpdateLo
     setSelectedTopic(null);
   }, []);
 
-  // Check for duplicate session and handle
-  const checkDuplicateAndSave = useCallback((sessionData: any) => {
-    if (selectedTopic && dbSessions) {
-      // Check if there's already a session for this topic on this date
-      const existing = dbSessions.find(s =>
-        s.date === date &&
-        s.topicId === selectedTopic.topicId
-      );
-      if (existing) {
-        setDuplicateExisting(existing);
-        setPendingSessionData(sessionData);
-        setDuplicateDialogOpen(true);
-        return;
-      }
-    }
-    // No duplicate — proceed
-    doCreateSession(sessionData);
-  }, [selectedTopic, dbSessions, date]);
-
   const doCreateSession = useCallback((sessionData: any) => {
     if (onCreateSession) {
       onCreateSession(sessionData);
@@ -175,6 +156,25 @@ export default function AddStudyTimeForm({ date, subjects, dailyLogs, onUpdateLo
     }
     resetForm();
   }, [onCreateSession, existingLog, dailyLogs, date, onUpdateLogs]);
+
+  // Check for duplicate session and handle
+  const checkDuplicateAndSave = useCallback((sessionData: any) => {
+    if (selectedTopic && dbSessions) {
+      // Check if there's already a session for this topic on this date
+      const existing = dbSessions.find(s =>
+        s.date === date &&
+        s.topicId === selectedTopic.topicId
+      );
+      if (existing) {
+        setDuplicateExisting(existing);
+        setPendingSessionData(sessionData);
+        setDuplicateDialogOpen(true);
+        return;
+      }
+    }
+    // No duplicate — proceed
+    doCreateSession(sessionData);
+  }, [selectedTopic, dbSessions, date, doCreateSession]);
 
   const resetForm = () => {
     setHours(0);

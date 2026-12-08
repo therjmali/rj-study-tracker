@@ -1,8 +1,7 @@
 import { isImageAvatar } from '../../lib/avatar';
 import { useState, memo } from 'react';
 import { useAppIcon } from '@/platform/appIcon';
-import { Stethoscope, Sun, Moon, Flame, Search, Cloud, CloudOff, Loader2, Bell, Wheat, GraduationCap, X, Contrast } from 'lucide-react';
-import { Button } from '@project/components/ui/button';
+import { Stethoscope, Sun, Moon, Flame, Search, Bell, Wheat, GraduationCap, X, Contrast } from 'lucide-react';
 import type { User, ThemeMode, StudentMode } from '../../types';
 import { getAppName } from '../../lib/brandConfig';
 import ConnectionStatusPill from './ConnectionStatusPill';

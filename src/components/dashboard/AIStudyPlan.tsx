@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { CalendarClock, Sparkles, Loader2, RefreshCw, BookOpen, Brain, RotateCcw, Lightbulb } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { CalendarClock, Sparkles, Loader2, RefreshCw, Lightbulb } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { toast } from 'sonner';
 import type { Subject, StudyGoals } from '../../types';

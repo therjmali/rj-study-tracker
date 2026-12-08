@@ -1,13 +1,9 @@
 import AiKeyManager from './AiKeyManager';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Check, ExternalLink, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Sparkles, Trash2, HardDrive, Zap } from 'lucide-react';
+import { Check, Loader2, ShieldCheck, Sparkles, Trash2, HardDrive } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@project/components/ui/button';
-import { Input } from '@project/components/ui/input';
-import {
-  PROVIDERS, getAiSettings, isAiConfigured, saveAiSettings, subscribeAiSettings, testAiConnection,
-  type AiProvider, type AiSettings,
-} from '@/platform/ai';
+import { getAiSettings, subscribeAiSettings, type AiProvider, type AiSettings } from '@/platform/ai';
 import { createSnapshot, deleteSnapshot, listSnapshots, restoreSnapshot, type SnapshotMeta } from '@/platform/snapshots';
 import { getStorageHealth, requestPersistence, type StorageHealth } from '@/platform/storage';
 

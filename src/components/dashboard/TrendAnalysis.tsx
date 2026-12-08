@@ -8,7 +8,7 @@ import {
 } from 'recharts';
 import { BookOpen, Clock, Trophy, TrendingUp, ChevronDown, ChevronRight, CheckCircle2, BarChart3 } from 'lucide-react';
 import type { Subject, DailyLog, DbStudySession, SubTopic } from '../../types';
-import { formatStudyHours, formatStudyTime, getEffectiveDayMinutes, getEffectiveStudyMinutes, getUnifiedTotalMinutes, getLocalDateStr, formatDate, readableInk } from '../../lib/utils';
+import { formatStudyHours, formatStudyTime, getEffectiveStudyMinutes, getUnifiedTotalMinutes, getLocalDateStr, formatDate, readableInk } from '../../lib/utils';
 import { completionsOn, completionsInRange, revisionCompletionsOn, topicTouchedOn, forEachRevisionCompletion } from '../../lib/topicActivity';
 import { indexStudyDays, undatedStudyMinutes } from '../../lib/studySlices';
 

@@ -1,9 +1,7 @@
 import { useState, useMemo, useRef, useLayoutEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ArrowLeft, LogOut, PencilLine } from 'lucide-react';
+import { X, ArrowLeft } from 'lucide-react';
 import { isImageAvatar } from '@/lib/avatar';
-import { Button } from '@project/components/ui/button';
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@project/components/ui/alert-dialog';
 import type { Subject, DailyLog, User, AppState, UserSettings, HistoryEntry, ExamConfig, TrashItem, Reminder, DbStudySession } from '../../types';
 import { APP_VERSION } from '../../types';
 import { getStats } from '../../lib/gamification';

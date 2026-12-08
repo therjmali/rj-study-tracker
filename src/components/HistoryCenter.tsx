@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Clock, CheckCircle2, XCircle, Filter } from 'lucide-react';
+import { Search, Clock, CheckCircle2, XCircle } from 'lucide-react';
 import { Input } from '@project/components/ui/input';
 import { Button } from '@project/components/ui/button';
 import type { HistoryEntry } from '../types';

@@ -1,9 +1,8 @@
 import { useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Paperclip, Upload, X, Download, Trash2, Image, FileText, File, Eye, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { Paperclip, Upload, X, Download, Trash2, FileText, File, Eye, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { useUpload } from '@/platform/upload';
 import { toast } from 'sonner';
-import { Button } from '@project/components/ui/button';
 import { Label } from '@project/components/ui/label';
 import { Progress } from '@project/components/ui/progress';
 import {

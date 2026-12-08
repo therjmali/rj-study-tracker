@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Calendar, CalendarPlus, Clock, TrendingUp, Settings, ChevronDown, Share2, Gauge } from 'lucide-react';
 import { toast } from 'sonner';

@@ -1,10 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Search, Clock, Check, AlertCircle, ChevronDown, ChevronUp,
-  Edit2, Trash2, Copy, ArrowRightLeft, Hash, StickyNote,
-  Timer, Filter, Undo2, X, Star, Layers
-} from 'lucide-react';
+import { Search, Clock, Check, AlertCircle, ChevronDown, ChevronUp, Edit2, Trash2, Copy, ArrowRightLeft, StickyNote, Timer, Filter, X, Star, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';

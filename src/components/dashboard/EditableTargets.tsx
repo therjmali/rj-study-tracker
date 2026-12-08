@@ -1,9 +1,9 @@
 import { useState, useMemo } from 'react';
-import { Pencil, Check, Clock, BookOpen, TrendingUp } from 'lucide-react';
+import { Pencil, Check, Clock, BookOpen } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import type { Subject, DailyLog, StudyGoals, DbStudySession } from '../../types';
-import { getLocalDateStr, getCurrentWeekStart, getCurrentMonthStart, formatStudyHours, getEffectiveStudyMinutes } from '../../lib/utils';
+import { getCurrentWeekStart, getCurrentMonthStart, formatStudyHours, getEffectiveStudyMinutes } from '../../lib/utils';
 import { useToday } from '../../hooks/useToday';
 import { completionsOn, completionsInRange } from '../../lib/topicActivity';
 

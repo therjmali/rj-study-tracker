@@ -1,5 +1,5 @@
 import { getActiveDates } from '../../../hooks/useStreak';
-import { getEffectiveDayMinutes } from '../../../lib/utils';
+import { getEffectiveDayMinutes, getLocalDateStr } from '../../../lib/utils';
 import type { Subject, DailyLog, DbStudySession } from '../../../types';
 import { completionsOn } from '../../../lib/topicActivity';
 
@@ -101,6 +101,8 @@ export function computeRecords(subjects: Subject[], dailyLogs: DailyLog[], dbSes
     if (t.completed && t.completedDate) allDatesSet.add(t.completedDate);
   })));
   dailyLogs.forEach(l => { if (l.hoursStudied > 0 || l.topicsCompleted > 0) allDatesSet.add(l.date); });
+  // + every day with timed entries / sessions (a big manually-logged day was never eligible for a record)
+  getActiveDates(subjects as any, dailyLogs as any, getLocalDateStr(), dbSessions as any).forEach(d => allDatesSet.add(d));
 
   const sorted = Array.from(allDatesSet).sort();
   sorted.forEach(date => {

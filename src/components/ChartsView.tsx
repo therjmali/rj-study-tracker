@@ -6,7 +6,7 @@ import {
 
 } from 'recharts';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BarChart3, BookOpen, Clock, Target, TrendingUp, CheckCircle2, ChevronDown, ChevronRight, FileDown, Loader2, Flame, Calendar, PieChart as PieIcon, Activity } from 'lucide-react';
+import { BarChart3, BookOpen, Clock, Target, TrendingUp, CheckCircle2, ChevronDown, ChevronRight, FileDown, Loader2, Calendar, PieChart as PieIcon } from 'lucide-react';
 import { exportPdf } from '@/platform/api';
 import { toast } from 'sonner';
 import { Button } from '@project/components/ui/button';
@@ -263,7 +263,7 @@ export default function ChartsView({
         </div>
         <div className="flex items-center gap-2">
           <GrowthToggle />
-          <PdfExportButton subjects={subjects} dailyLogs={dailyLogs} />
+          <PdfExportButton subjects={subjects} dailyLogs={dailyLogs} dbSessions={dbSessions} />
         </div>
       </div>
 
@@ -560,8 +560,10 @@ function SummaryCard({ icon, label, value, sub }: { icon: React.ReactNode; label
   );
 }
 
-function PdfExportButton({ subjects, dailyLogs }: { subjects: Subject[]; dailyLogs: DailyLog[] }) {
+function PdfExportButton({ subjects, dailyLogs, dbSessions }: { subjects: Subject[]; dailyLogs: DailyLog[]; dbSessions?: any[] }) {
   const [loading, setLoading] = useState(false);
+  // the PDF shows the SAME streak as the Home banner (it used to count raw log days on its own)
+  const streak = useStreak(subjects as any, dailyLogs as any, dbSessions as any);
 
   const handleExport = async () => {
     setLoading(true);
@@ -580,19 +582,10 @@ function PdfExportButton({ subjects, dailyLogs }: { subjects: Subject[]; dailyLo
       });
       const allTopics = subjects.flatMap(s => s.units.flatMap(u => u.subTopics));
       const totalHours = getUnifiedTotalMinutes(subjects, undefined, dailyLogs) / 60;
-      let streak = 0;
-      const today = new Date();
-      for (let i = 0; i < 365; i++) {
-        const d = new Date(today); d.setDate(d.getDate() - i);
-        const ds = getLocalDateStr(d);
-        const log = dailyLogs.find(l => l.date === ds);
-        if (log && (log.hoursStudied > 0 || log.topicsCompleted > 0)) streak++;
-        else break;
-      }
       const result = await exportPdf({
         studentName: 'Student', subjects: subjectData,
         totalTopics: allTopics.length, completedTopics: allTopics.filter(t => t.completed).length,
-        totalHours: Math.round(totalHours * 10) / 10, streakDays: streak,
+        totalHours: Math.round(totalHours * 10) / 10, streakDays: streak.current,
         generatedAt: new Date().toLocaleDateString('en-IN', { dateStyle: 'long' }),
       });
       window.open(result.url, '_blank');

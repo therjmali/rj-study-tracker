@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Star, Clock, ChevronDown, AlertTriangle, Trophy, Calendar, Zap } from 'lucide-react';
-import CircularProgress from '../shared/CircularProgress';
+import { ChevronDown, AlertTriangle, Trophy, Calendar } from 'lucide-react';
 import { getLocalDateStr, formatStudyTime, readableInk } from '../../lib/utils';
 import type { Subject, Folder } from '../../types';
 import { completionsOn } from '../../lib/topicActivity';

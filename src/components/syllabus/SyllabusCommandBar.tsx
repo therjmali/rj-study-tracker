@@ -1,4 +1,3 @@
-import { useRef, useEffect, useCallback, useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,7 +8,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@project/components/ui/dropdown-menu';
-import { ChevronDown, ArrowUpDown, LayoutGrid, FolderPlus, FolderOpen, Download, Upload, MousePointer2, GripVertical, Plus, ClipboardCopy, FileDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ArrowUpDown, LayoutGrid, FolderPlus, FolderOpen, Download, MousePointer2, GripVertical, Plus, ClipboardCopy, FileDown } from 'lucide-react';
 import type { SortMode } from './SortBar';
 
 interface Props {

@@ -22,7 +22,8 @@ export function mergeDailyLogs<T extends { date: string }>(local: T[], mirror: T
   const mirrorByDate = new Map(mirror.map(l => [l.date, l]));
   const out: T[] = local.map(l => {
     const m = mirrorByDate.get(l.date);
-    return m ? ({ ...m, ...definedOnly(l) } as T) : l;
+    // mood: strictly this device's — an absent mood means cleared (or never rated), the mirror must not bring one back
+    return m ? ({ ...m, ...definedOnly(l), mood: (l as { mood?: unknown }).mood } as T) : l;
   });
   const have = new Set(local.map(l => l.date));
   for (const m of mirror) if (!have.has(m.date)) out.push(m);

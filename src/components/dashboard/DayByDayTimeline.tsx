@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CalendarDays, ChevronDown, Clock, BookOpen, ExternalLink, Moon, ArrowUpDown, X, ClipboardList } from 'lucide-react';
 import type { Subject, SubTopic, DailyLog, DbStudySession } from '../../types';
-import { getLocalDateStr, formatStudyHours, formatStudyTime, getEffectiveDayMinutes, normalizeSubjectId, readableInk } from '../../lib/utils';
+import { getLocalDateStr, formatStudyTime, getEffectiveDayMinutes, normalizeSubjectId, readableInk } from '../../lib/utils';
 import { useToday } from '../../hooks/useToday';
 import { revisionCompletions, revisionMinutesOn } from '../../lib/topicActivity';
 import { getDayIndex } from '../../lib/studySlices';

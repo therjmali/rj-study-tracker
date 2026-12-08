@@ -224,7 +224,7 @@ export default function ReportBuilder({ open, onClose, subjects, preSelectSubjec
 
   // Generate smart filename based on report scope
   const smartFilename = useMemo(() => {
-    const dateStr = new Date().toISOString().split('T')[0];
+    const dateStr = new Date().toLocaleDateString('en-CA');
     const filtered = getFilteredData(subjects, config);
 
     if (folderInfo) {

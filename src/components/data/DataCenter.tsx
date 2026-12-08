@@ -17,7 +17,7 @@ import { timeAgo } from './StatusStrip';
 interface Props { appState: AppState; subjects?: Subject[]; settings?: UserSettings; history?: HistoryEntry[]; trash?: TrashItem[]; user?: User }
 
 const fmt = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`);
-const stamp = () => { const d = new Date(); return `${d.toISOString().slice(0, 10)}-${d.toTimeString().slice(0, 5).replace(':', '')}`; };
+const stamp = () => { const d = new Date(); return `${d.toLocaleDateString('en-CA')}-${d.toTimeString().slice(0, 5).replace(':', '')}`; };
 
 function download(name: string, doc: unknown): number {
   const text = JSON.stringify(doc, null, 1);

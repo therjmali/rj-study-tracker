@@ -1,32 +1,17 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Pencil, Trash2, Check, X, ChevronDown, ChevronRight,
-  Save, FolderOpen, Folder, Star, CheckCircle2, Circle, Clock,
-  ArrowUp, ArrowDown, Plus, Search, Filter, Layers,
-  CheckSquare, Square, Copy, Sparkles, Undo2, GripVertical,
-  ChevronsUp, ChevronsDown, ArrowUpToLine, ArrowDownToLine, MoreVertical,
-  Settings2, ListOrdered, FileText, RotateCcw
-} from 'lucide-react';
+import { Pencil, Check, X, Save, Star, CheckCircle2, Circle, Clock, Plus, Search, Filter, CheckSquare, Square, Sparkles, Undo2, ListOrdered, FileText, RotateCcw } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
-import { Label } from '@project/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@project/components/ui/select';
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@project/components/ui/dropdown-menu';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@project/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent, DragOverlay, type DragStartEvent } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import FullPageSheet from '../shared/FullPageSheet';
 import ReorderPanel from './ReorderPanel';
 import type { Unit, SubTopic, TopicStatus } from '../../types';
-import { formatStudyTime, readableInk } from '../../lib/utils';
+import { readableInk } from '../../lib/utils';
 import { matchesFields } from '../../lib/searchUtils';
 
 interface Props {

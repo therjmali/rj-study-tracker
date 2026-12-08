@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, Share2, TrendingDown, TrendingUp, Trophy, Target, CheckCircle2, Clock, Sparkles } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Flame, Share2, TrendingDown, TrendingUp, Trophy, Target, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import type { DailyLog, DbStudySession, StudyGoals, Subject } from '../../types';
 import { PERIODS, buildReport, deltaLabel, fmtMinutes, verdict, type PeriodId } from '../../lib/progressReport';

@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MoreVertical, Pencil, Trash2, FolderOpen, ChevronRight, ChevronDown, Copy, FileText, FolderOutput, Clock, Star, ImagePlus, TrendingUp, Trophy, AlertTriangle, ArrowUpDown, LayoutGrid } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@project/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@project/components/ui/alert-dialog';
-import { Button } from '@project/components/ui/button';
 import type { Folder, Subject } from '../../types';
 import { getLocalDateStr, readableInk } from '../../lib/utils';
 import { toast } from 'sonner';

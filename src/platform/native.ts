@@ -70,7 +70,7 @@ export function installNativeBridge(): void {
     if (typeof url === 'string' && url.startsWith('blob:')) {
       fetch(url)
         .then(r => r.blob())
-        .then(b => saveAndShare(`RJ-Tracker-report-${new Date().toISOString().slice(0, 10)}.html`, b))
+        .then(b => saveAndShare(`RJ-Tracker-report-${new Date().toLocaleDateString('en-CA')}.html`, b))
         .then(() => toast.info('Open the saved report in your browser and use Print → Save as PDF'))
         .catch(() => toast.error('Could not export the report'));
       return null;

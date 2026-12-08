@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import MoodCleanupCard from './MoodCleanupCard';
 import { Download, RotateCcw, Trash2 } from 'lucide-react';
 import type { AppState, HistoryEntry, Subject, TrashItem, User, UserSettings } from '../../types';
 import DataCenter from './DataCenter';
@@ -67,8 +68,11 @@ export default function DataHub(p: Props) {
           <DataCenter appState={p.appState} subjects={p.subjects} settings={p.settings} history={p.history} trash={p.trash} user={p.user} />
         )}
         {tab === 'restore' && (
+          <div className="space-y-3">
+          <MoodCleanupCard appState={p.appState} onImport={p.onImport} />
           <BackupTab appState={p.appState} onImport={p.onImport} onReset={p.onReset} onClearHistory={p.onClearHistory}
             subjects={p.subjects} settings={p.settings} history={p.history} trash={p.trash} user={p.user} onUpdateUser={p.onUpdateUser} />
+          </div>
         )}
         {tab === 'trash' && (
           <TrashTab trash={p.trash} onRestore={p.onRestoreTrash} onDelete={p.onDeleteTrash} onEmpty={p.onEmptyTrash} />

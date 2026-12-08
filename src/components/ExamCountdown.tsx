@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Plus, Download, Trash2, Pencil, ImageIcon, Upload, X } from 'lucide-react';
 import { Button } from '@project/components/ui/button';

@@ -119,4 +119,7 @@ test('overlay: a real mood/note is never replaced by the mirror, and an unrated 
   assert.equal(out[1].mood, 'Happy'); assert.equal(out[1].notes, 'felt great'); assert.equal(out[1].hoursStudied, 2);
   assert.equal(out[2].mood, undefined);
   assert.equal(out[0].mood, 'Tired');
+  // a mood the student cleared stays cleared (the mirror still remembers the old value)
+  const cleared = m.mergeDailyLogs([{ date: '2026-12-02', hoursStudied: 2 }], [{ date: '2026-12-02', mood: 'Okay', hoursStudied: 1 }]);
+  assert.equal(cleared[0].mood, undefined);
 });

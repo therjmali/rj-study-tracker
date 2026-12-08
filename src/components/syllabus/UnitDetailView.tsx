@@ -1,12 +1,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from 'framer-motion';
 import Collapse from '../shared/Collapse';
-import {
-  ArrowLeft, Search, ChevronDown, ChevronRight, ChevronLeft, MoreVertical,
-  Star, CheckCircle2, Circle, Clock, Plus, Maximize2,
-  Minimize2, Folder, FolderOpen, Shield, X, Trash2, Pencil,
-  Undo2, Redo2, ArrowUp, ArrowDown, GripVertical, Layers
-} from 'lucide-react';
+import { ArrowLeft, Search, ChevronDown, ChevronRight, ChevronLeft, MoreVertical, Star, CheckCircle2, Circle, Clock, Plus, Maximize2, Minimize2, Folder, Shield, X, Trash2, Pencil, Undo2, Redo2, ArrowUp, ArrowDown, GripVertical, Layers } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import {

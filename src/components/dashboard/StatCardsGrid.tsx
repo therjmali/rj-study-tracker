@@ -1,13 +1,13 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BookOpen, Flame, Clock, Star, GraduationCap, TrendingUp, Zap, ChevronDown, ChevronRight, ExternalLink, Filter, Settings2, Eye, EyeOff, Link } from 'lucide-react';
+import { BookOpen, Flame, Clock, Star, TrendingUp, Zap, ChevronDown, ChevronRight, ExternalLink, Settings2, Eye, EyeOff, Link } from 'lucide-react';
 import { Switch } from '@project/components/ui/switch';
 import type { Subject, SubTopic, SemesterConfig, DbStudySession } from '../../types';
 import type { DailyLog } from '../../types';
 import type { DifficultyFilter } from '../../lib/studySuggestion';
 import CircularProgress from '../shared/CircularProgress';
 import AnimatedStreakNumber from '../shared/AnimatedStreakNumber';
-import { getLocalDateStr, formatStudyTime, formatStudyHours, getEffectiveDayMinutes, getEffectiveStudyMinutes, getSubjectMinutesMap, normalizeSubjectId, readableInk, isOverlapSession } from '../../lib/utils';
+import { formatStudyTime, getEffectiveStudyMinutes, getSubjectMinutesMap, normalizeSubjectId, readableInk, isOverlapSession } from '../../lib/utils';
 import { useToday } from '../../hooks/useToday';
 import { useStreak, getActiveDates } from '../../hooks/useStreak';
 import { getExamCountdown } from '../../lib/examUtils';

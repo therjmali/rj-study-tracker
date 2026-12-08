@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import SubjectWidgetPicker from './SubjectWidgetPicker';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Smartphone, Sparkles, Plus, Check, Clock, Target, Flame, LayoutGrid, ChevronRight, HelpCircle, BookOpen, Calendar, ArrowRight } from 'lucide-react';
+import { Smartphone, Plus, Check, Clock, LayoutGrid, ChevronRight, HelpCircle, BookOpen, Calendar } from 'lucide-react';
 import { toast } from 'sonner';
 import { requestPinWidget, isPinWidgetSupported, WidgetType } from '../../platform/widgetSync';
-import { formatStudyTime, getLastActiveUnit } from '../../lib/utils';
+import { formatStudyTime } from '../../lib/utils';
 import type { Subject, ExamConfig } from '../../types';
 
 interface Props {

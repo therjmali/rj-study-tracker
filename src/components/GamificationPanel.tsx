@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Trophy, Zap, Timer, Gift } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import type { Subject, DailyLog, Achievement, PomodoroSettings, StoreState, DbStudySession } from '../types';
-import { computeXP, getLevel, getLevelProgress, getXPToNextLevel, getStats, LEVELS, checkAchievements, getDefaultAchievements } from '../lib/gamification';
+import { getLevel, getLevelProgress, getXPToNextLevel, getStats, LEVELS, checkAchievements, getDefaultAchievements } from '../lib/gamification';
 import { formatStudyHours } from '../lib/utils';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import FocusTimer from './FocusTimer';

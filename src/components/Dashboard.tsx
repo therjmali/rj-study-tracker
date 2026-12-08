@@ -412,7 +412,7 @@ export default function Dashboard({
                   <WeeklyRecap subjects={subjects} dailyLogs={dailyLogs} dbSessions={dbSessions} />
                   <StudyVelocity subjects={subjects} dailyLogs={dailyLogs} dbSessions={dbSessions} />
                 </div>
-                <PerformanceMetrics subjects={subjects} dailyLogs={dailyLogs} />
+                <PerformanceMetrics subjects={subjects} dailyLogs={dailyLogs} dbSessions={dbSessions} />
               </div>
             </motion.div>
           )}

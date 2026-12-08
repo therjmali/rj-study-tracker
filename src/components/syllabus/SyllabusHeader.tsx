@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Undo2, Redo2, Calendar } from 'lucide-react';
 import type { Subject, RevisionKey } from '../../types';
 import { formatDate, getLocalDateStr } from '../../lib/utils';

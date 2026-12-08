@@ -1,4 +1,5 @@
 import { useChartPin, ChartPinPanel } from '../shared/chartPin';
+import { consistencyPercent } from '../../lib/consistency';
 import { useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, LabelList } from 'recharts';
 import { Activity, Timer, TrendingUp, Target } from 'lucide-react';
@@ -7,11 +8,13 @@ import { formatStudyTime, readableInk } from '../../lib/utils';
 import GlowCard from '../shared/GlowCard';
 
 interface Props {
+  /** Needed so timed sessions count as study days (same rule as the streak). */
+  dbSessions?: any[];
   subjects: Subject[];
   dailyLogs: DailyLog[];
 }
 
-export default function PerformanceMetrics({ subjects, dailyLogs }: Props) {
+export default function PerformanceMetrics({ subjects, dailyLogs, dbSessions }: Props) {
   const pin = useChartPin();
   // Time per difficulty level
   const timeByDifficulty = useMemo(() => {
@@ -72,11 +75,7 @@ export default function PerformanceMetrics({ subjects, dailyLogs }: Props) {
   }, [subjects, dailyLogs]);
 
   // Consistency score
-  const consistency = useMemo(() => {
-    const last30 = dailyLogs.slice(-30);
-    const activeDays = last30.filter(d => d.hoursStudied > 0 || d.topicsCompleted > 0).length;
-    return Math.round((activeDays / Math.max(last30.length, 1)) * 100);
-  }, [dailyLogs]);
+  const consistency = useMemo(() => consistencyPercent(subjects as any, dailyLogs as any, dbSessions as any), [subjects, dailyLogs, dbSessions]);
 
   const DIFF_COLORS: Record<string, string> = {
     Easy: 'hsl(var(--secondary))',

@@ -2,10 +2,7 @@ import { useChartPin, ChartPinPanel } from '../shared/chartPin';
 import { formatStudyTime } from '../../lib/utils';
 import { useState, useMemo, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Clock, BookOpen, Zap, Flame, Target, BarChart3, TrendingUp, TrendingDown,
-  ChevronRight, ChevronDown, Calendar, Award, CalendarDays,
-} from 'lucide-react';
+import { Clock, BookOpen, Flame, Target, BarChart3, TrendingUp, TrendingDown, ChevronDown, CalendarDays } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from 'recharts';
@@ -13,9 +10,7 @@ import {
   OverlayLineChart, DifficultyRadar, HourlyHeatmap,
   BadgePill, TrendBadge,
 } from './compare/SharedUI';
-import {
-  localDate, fmtDD, fmtMin, pctChange, computePeriod,
-} from './compare/utils';
+import { localDate, fmtMin, pctChange, computePeriod } from './compare/utils';
 import {
   PersonalRecordsSection, MomentumSection,
   SubjectComparisonSection, StreakConsistencySection,
@@ -25,7 +20,6 @@ import {
 import { Section } from './compare/SharedUI';
 import { Popover, PopoverContent, PopoverTrigger } from '@project/components/ui/popover';
 import { Calendar as CalendarUI } from '@project/components/ui/calendar';
-import { Button } from '@project/components/ui/button';
 import CircularProgress from '../shared/CircularProgress';
 import GlowCard from '../shared/GlowCard';
 import type { Subject, DailyLog, DbStudySession } from '../../types';

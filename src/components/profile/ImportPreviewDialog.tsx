@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Download, RefreshCw, GitMerge, FileText, ArrowRight, AlertTriangle } from 'lucide-react';
-import { Button } from '@project/components/ui/button';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogFooter, AlertDialogCancel } from '@project/components/ui/alert-dialog';
 
 export interface FileStats {

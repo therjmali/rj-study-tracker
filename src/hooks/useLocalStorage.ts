@@ -1,6 +1,6 @@
 import { reportStorageWriteFailure } from '../lib/storageHealth';
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { isSyncWriteGuarded, notifyLocalChange } from '@/platform/cloud/changeBus';
+import { isSyncWriteGuarded, notifyLocalChange, registerFlusher, flushPendingWrites } from '@/platform/cloud/changeBus';
 
 // Keys that hold large data get a longer debounce
 const HEAVY_KEYS = new Set(['nursing-tracker-v6', 'nursing-history-v1']);
@@ -9,8 +9,7 @@ const IMMEDIATE_KEYS = new Set(['nursing-dbsessions-v1', 'nursing-settings-v2'])
 
 // Components that still read these keys straight from localStorage must see the latest value:
 // every hook instance registers its flush function so readers can force pending writes out first.
-const flushers = new Set<() => void>();
-export function flushAllLocalStorage() { flushers.forEach(f => { try { f(); } catch { /* ignore */ } }); }
+export function flushAllLocalStorage() { flushPendingWrites(); }
 
 function scheduleWrite(fn: () => void, delayMs: number) {
   if (typeof requestIdleCallback === 'function') {
@@ -100,14 +99,14 @@ export function useLocalStorage<T>(key: string, defaultValue: T): [T, (v: T | ((
 
   // Never lose a pending write: flush when the app is backgrounded / closed / unmounted
   useEffect(() => {
-    flushers.add(flush);
+    const unregister = registerFlusher(flush);
     const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', onHide);
     return () => {
       window.removeEventListener('pagehide', flush);
       document.removeEventListener('visibilitychange', onHide);
-      flushers.delete(flush);
+      unregister();
       flush();
     };
   }, [flush]);

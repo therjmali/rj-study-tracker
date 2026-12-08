@@ -1,12 +1,12 @@
 import { useScrolling } from '../../hooks/useScrolling';
 import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, X, ChevronUp, ChevronDown, Clock, Target, Flame, Sparkles, Maximize2, Smartphone } from 'lucide-react';
+import { Play, Pause, ChevronDown, Clock, Target, Flame, Sparkles, Maximize2, Smartphone } from 'lucide-react';
 import { useTimerTick } from '../../hooks/useGlobalTimer';
 import type { GlobalTimerState } from '../../hooks/useGlobalTimer';
 import type { Subject, DailyLog, StudyGoals, DbStudySession } from '../../types';
 import { getLocalDateStr, formatStudyTime, getEffectiveDayMinutes } from '../../lib/utils';
-import { completionsOn, revisionMinutesOn } from '../../lib/topicActivity';
+import { completionsOn } from '../../lib/topicActivity';
 
 function fmt(sec: number) {
   const h = Math.floor(sec / 3600);

@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect, useCallback, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Collapse from '../shared/Collapse';
-import { ChevronDown, ChevronRight, CheckCheck, Plus, Pencil, Trash2, X, Check, ExternalLink, FolderOpen, Folder, Square, CheckSquare, Timer, Clock, CheckCircle2, Calendar } from 'lucide-react';
+import { ChevronRight, Plus, Pencil, Trash2, X, Check, FolderOpen, Folder, Square, CheckSquare, Clock, CheckCircle2, Calendar } from 'lucide-react';
 import { ArrowUp, ArrowDown } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
@@ -17,7 +17,6 @@ import { formatStudyTime, formatDate, getLocalDateStr, getSubjectFontSize, reada
 import { getUnitProgress, unitStatusEmoji } from '../../lib/unitProgress';
 import type { SyllabusFilters } from './SyllabusHeader';
 import { topicMatchesSearch } from '../../lib/syllabusFilter';
-import SmartCopyButton from '../shared/SmartCopyButton';
 import { toast } from 'sonner';
 import { formatUnitSyllabus, formatUnitHeader, formatSubModuleSyllabus } from '../../lib/syllabusFormatter';
 

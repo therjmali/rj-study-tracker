@@ -8,8 +8,6 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 import { toast } from 'sonner';
 import { useNotifications } from '../../contexts/NotificationContext';
 import type { Subject, AppState, UserSettings, HistoryEntry, TrashItem, User } from '../../types';
-import { APP_VERSION } from '../../types';
-import { getUnifiedTotalMinutes } from '../../lib/utils';
 import GlowCard from '../shared/GlowCard';
 import ImportPreviewDialog, { type FileStats } from './ImportPreviewDialog';
 import ExactRestoreDialog from '../data/ExactRestoreDialog';
@@ -61,7 +59,7 @@ export default function BackupTab({ appState, onImport, onReset, onClearHistory,
     const blob = new Blob([JSON.stringify(fullBackup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const dateStr = new Date().toISOString().split('T')[0];
+    const dateStr = new Date().toLocaleDateString('en-CA');
     const timeStr = new Date().toTimeString().slice(0, 5).replace(':', '');
     const fileName = `RJ-TRACKER-FULL-AZ-Backup-${dateStr}-${timeStr}.json`;
     a.href = url; a.download = fileName; a.click();

@@ -3,7 +3,7 @@ import { motion, AnimatePresence, PanInfo } from 'framer-motion';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Settings } from 'lucide-react';
 import type { Subject, ExamConfig } from '../../types';
 import { formatDate } from '../../lib/utils';
-import ExamPosterCard, { computeExamPosterData, useImageBrightness } from '../shared/ExamPosterCard';
+import ExamPosterCard, { computeExamPosterData } from '../shared/ExamPosterCard';
 import type { ExamPosterData } from '../shared/ExamPosterCard';
 
 interface Props {

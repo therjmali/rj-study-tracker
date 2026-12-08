@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Quote, Plus, Pencil, Trash2, X, ImagePlus, Eye, EyeOff, ChevronDown, ChevronRight, Sparkles, RefreshCw, Upload, Type, Image as ImageIcon, Layers, RotateCcw, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Quote, Plus, Pencil, Trash2, X, ImagePlus, Eye, ChevronDown, ChevronRight, Sparkles, RefreshCw, Upload, Type, Image as ImageIcon, Layers, RotateCcw, ToggleLeft, ToggleRight } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Textarea } from '@project/components/ui/textarea';

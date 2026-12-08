@@ -4,7 +4,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@project/components/ui/alert-dialog';
 import { Input } from '@project/components/ui/input';
-import { AlertTriangle, Trash2, CheckCircle2, XCircle } from 'lucide-react';
+import { AlertTriangle, Trash2, CheckCircle2 } from 'lucide-react';
 
 type Severity = 'warning' | 'danger' | 'info';
 

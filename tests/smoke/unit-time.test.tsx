@@ -69,4 +69,29 @@ describe('unit study time works like a topic\'s', () => {
     expect(trap.errors).toEqual([]);
     trap.stop();
   });
+
+  it('Reset all clears the unit\'s entries AND the old duplicate "Unit study session" copies (no ghost time left)', async () => {
+    const trap = trapErrors();
+    const subjects = makeSubjects();
+    (subjects[0].units[1] as any).timeEntries = [{ date: TODAY, minutes: 60, time: '10:00' }, { date: TODAY, minutes: 30, time: '12:00' }];
+    (subjects[0].units[1] as any).timeSpent = 90;
+    const state = { subjects, dailyLogs: [], semesterConfig: { startDate: TODAY, endDate: TODAY, exams: [] }, lastUpdated: new Date().toISOString() };
+    const dup = [
+      { id: 'dup1', date: TODAY, minutes: 60, type: 'Unit', subjectId: 's1', unitId: 'u2', description: '[Unit 2: Respiratory] Unit study session' },
+      { id: 'real1', date: TODAY, minutes: 20, type: 'Other', subjectId: 's1', description: '[MCQ] free quiz' },   // unrelated: must survive
+    ];
+    const { container } = await bootApp({ 'nursing-tracker-v6': state, 'nursing-dbsessions-v1': dup });
+    await clearOverlays(container);
+    const { openUnitTime } = await import('../../src/lib/unitTime');
+    openUnitTime('s1', 'u2');
+    await waitForText(document.body, /Unit study time/);
+    expect(document.body.textContent).toMatch(/2 entries/);
+    fireEvent.click(btn(document.body, /Reset all/)!); await tick(2800);
+    const u2 = stored().subjects[0].units[1];
+    expect(u2.timeEntries).toEqual([]);
+    expect(u2.timeSpent).toBe(0);
+    expect(sessions().map((x: any) => x.id), 'only the duplicate copy is removed').toEqual(['real1']);
+    expect(trap.errors).toEqual([]);
+    trap.stop();
+  });
 });

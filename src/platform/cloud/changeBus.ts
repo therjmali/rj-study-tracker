@@ -24,6 +24,22 @@ export function onLocalChange(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
+/**
+ * Every storage hook registers a function that writes its pending (debounced) value to disk. A sync calls
+ * `flushPendingWrites()` before it reads this device's data, so an edit made a moment ago is part of the merge
+ * instead of being left behind in memory (and dropped when the app reloads with merged data).
+ */
+const flushers = new Set<() => void>();
+
+export function registerFlusher(fn: () => void): () => void {
+  flushers.add(fn);
+  return () => { flushers.delete(fn); };
+}
+
+export function flushPendingWrites(): void {
+  for (const fn of [...flushers]) { try { fn(); } catch { /* one failing writer must not block the others */ } }
+}
+
 export function setSyncWriteGuard(active: boolean): void {
   writeGuard = active;
 }

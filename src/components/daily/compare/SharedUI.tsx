@@ -3,11 +3,7 @@ import { formatStudyTime } from '../../../lib/utils';
 import { useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import {
-  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
-  CartesianGrid, ReferenceLine,
-} from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, CartesianGrid } from 'recharts';
 import GlowCard from '../../shared/GlowCard';
 import { fmtDD, pctChange } from './utils';
 import type { PeriodStats } from './utils';

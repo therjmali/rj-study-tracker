@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { THEMES, MODES } from '../../hooks/useTheme';
 import type { UserSettings, SRSConfig, StudentMode } from '../../types';
 import { DEFAULT_SRS_CONFIG } from '../../types';
-import { GroupLabel, InfoNote, ResetButton, SliderField, ToggleRow } from './SettingsControls';
+import { InfoNote, ResetButton, SliderField, ToggleRow } from './SettingsControls';
 
 type Props = { settings: UserSettings; onUpdate: (s: UserSettings) => void };
 

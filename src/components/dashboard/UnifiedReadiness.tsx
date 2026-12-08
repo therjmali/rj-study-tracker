@@ -1,5 +1,4 @@
 import { useState, useMemo, memo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import type { Subject, StudyGoals, DbStudySession, DailyLog } from '../../types';
 import type { DifficultyFilter } from '../../lib/studySuggestion';
 import { getTier, SubjectProgressRows, FocusSuggestion, ReadinessHero, TopicDistributionBar } from '../shared/SubjectProgressRows';

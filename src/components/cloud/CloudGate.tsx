@@ -12,9 +12,9 @@ import { ArrowLeftRight, Cloud, Loader2, RefreshCw, Smartphone, Sparkles } from 
 import { Button } from '@project/components/ui/button';
 import { toast } from 'sonner';
 import { resolveFirstSync, useSyncState } from '../../platform/cloud/syncEngine';
-import { setSyncWriteGuard } from '../../platform/cloud/changeBus';
 
 const RELOAD_LOG_KEY = 'rj-cloud-reload-log-v1';
+const APPLIED_TOAST_KEY = 'rj-cloud-applied-toast-v1';
 const RELOAD_WINDOW_MS = 30_000;
 const RELOAD_MAX = 2;
 
@@ -34,26 +34,36 @@ export default function CloudGate() {
   const [busy, setBusy] = useState<'merge' | 'cloud' | 'device' | null>(null);
   const [reloading, setReloading] = useState(false);
 
+  // The reload above happens immediately, so the confirmation is shown here, right after the refreshed app starts.
+  useEffect(() => {
+    try {
+      const n = sessionStorage.getItem(APPLIED_TOAST_KEY);
+      if (n === null) return;
+      sessionStorage.removeItem(APPLIED_TOAST_KEY);
+      toast.success('☁️ Changes from another device were applied', { duration: 3500 });
+    } catch { /* ignore */ }
+  }, []);
+
   useEffect(() => {
     const onApplied = (event: Event) => {
       const detail = (event as CustomEvent<{ reason?: string }>).detail;
       if (detail?.reason === 'restore') return; // the Sync Center reloads itself
       if (!allowAutoReload()) {
-        // Safety net: never trap the user in a refresh loop. Let normal saving resume and ask for a manual refresh.
-        setSyncWriteGuard(false);
-        toast.info('☁️ Cloud changes are ready', {
-          description: 'Pull down or tap Refresh when convenient.',
-          duration: 10_000,
+        // Safety net: never trap the user in a refresh loop. The merged data is already on disk, so saving STAYS
+        // paused (the screen still shows the old data — letting it save would overwrite the merge, and push that
+        // overwrite to every device) until the student refreshes.
+        toast.warning('☁️ Refresh to continue', {
+          description: 'Cloud changes were merged. Refresh now — changes made before refreshing are not saved.',
+          duration: Infinity,
           action: { label: 'Refresh', onClick: () => window.location.reload() },
         });
         return;
       }
+      // Reload at once: the merged data is already on disk, and every moment the old screen stays alive is a moment
+      // in which an edit could be lost. The toast is shown after the reload.
+      try { sessionStorage.setItem(APPLIED_TOAST_KEY, String((event as CustomEvent<{ keys?: string[] }>).detail?.keys?.length ?? 0)); } catch { /* ignore */ }
       setReloading(true);
-      toast.info('☁️ Changes from another device were applied', {
-        description: 'Refreshing so everything is up to date.',
-        duration: 2000,
-      });
-      window.setTimeout(() => window.location.reload(), 1100);
+      window.location.reload();
     };
     window.addEventListener('rj:cloud-data-applied', onApplied);
     return () => window.removeEventListener('rj:cloud-data-applied', onApplied);

@@ -1,24 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { useNotifications } from '../../contexts/NotificationContext';
 import type { Subject, DailyLog, StudyGoals } from '../../types';
-import { getLocalDateStr, formatStudyHours } from '../../lib/utils';
+import { getLocalDateStr, formatStudyHours, getEffectiveDayMinutes } from '../../lib/utils';
 import { useToday } from '../../hooks/useToday';
 import { completionsOn } from '../../lib/topicActivity';
 
 interface Props {
+  dbSessions?: any[];
   subjects: Subject[];
   dailyLogs: DailyLog[];
   studyGoals: StudyGoals;
 }
 
-export default function MilestoneToast({ subjects, dailyLogs, studyGoals }: Props) {
+export default function MilestoneToast({ subjects, dailyLogs, studyGoals, dbSessions }: Props) {
   const { push } = useNotifications();
   const shownRef = useRef<Set<string>>(new Set());
   const today = useToday();
 
   const todayTopics = subjects.reduce((a, s) => a + s.units.reduce((b, u) => b + u.subTopics.reduce((c, t) => c + completionsOn(t, today), 0), 0), 0);
-  const todayLog = dailyLogs.find(l => l.date === today);
-  const todayHours = todayLog?.hoursStudied ?? 0;
+  const todayHours = getEffectiveDayMinutes(subjects as any, dailyLogs as any, today, dbSessions as any) / 60;
 
   const weekStart = new Date();
   const mwd = weekStart.getDay(); weekStart.setDate(weekStart.getDate() - (mwd === 0 ? 6 : mwd - 1));

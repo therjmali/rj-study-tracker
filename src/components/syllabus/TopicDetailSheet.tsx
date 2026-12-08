@@ -1,21 +1,20 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trash2, Plus, X, CalendarIcon, Hash, Undo2, Redo2, Timer, Clock, ChevronDown, ChevronRight, ChevronLeft, CheckCircle2, Circle, Flame, Target, BookOpen, AlertTriangle, Eye, Play, Pause, RotateCcw, Save, Link2, ExternalLink, Youtube, FileText, Pencil, ClipboardCopy, Sparkles, Zap, Trophy, Minus, Star } from 'lucide-react';
+import { Trash2, Plus, X, Hash, Undo2, Redo2, Clock, ChevronDown, ChevronRight, ChevronLeft, CheckCircle2, BookOpen, AlertTriangle, RotateCcw, Save, Pencil, ClipboardCopy, Trophy, Minus, Star } from 'lucide-react';
 // The rich-text editor (~100 KB gzipped) only loads when the Notes section is opened
 const loadEditor = () => import('@project/components/markdown-editor');
 const MarkdownEditor = lazy(() => loadEditor().then(m => ({ default: m.MarkdownEditor })));
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Label } from '@project/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@project/components/ui/select';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@project/components/ui/alert-dialog';
 import BottomSheet from '../shared/BottomSheet';
-import type { SubTopic, TopicStatus, ResourceLink, UserSettings, TimeEntry, Subject } from '../../types';
+import type { SubTopic, TopicStatus, UserSettings, Subject } from '../../types';
 import TopicAttachments from './TopicAttachments';
-import { formatDate, formatDateRelative, formatStudyTime, getLocalDateStr, getCleanName } from '../../lib/utils';
+import { formatDateRelative, formatStudyTime, getLocalDateStr, getCleanName } from '../../lib/utils';
 import type { SaveState } from '../shared/SaveStatus';
 import RevisionSheet from './RevisionSheet';
 import type { RevisionMap } from './RevisionSheet';

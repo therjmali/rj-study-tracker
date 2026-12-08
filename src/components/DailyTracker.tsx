@@ -5,10 +5,11 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recha
 import { Save, Plus } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { toast } from 'sonner';
-import type { DailyLog, Subject, StudyGoals, TrackingMode, StudySession, DbStudySession } from '../types';
+import type { DailyLog, Subject, StudyGoals, TrackingMode, DbStudySession } from '../types';
 import type { TodoItem } from '../hooks/useTodos';
 import { getLocalDateStr, formatStudyTime, readableInk, getEffectiveDayMinutes } from '../lib/utils';
 import { useToday } from '../hooks/useToday';
+import { consistencyPercent } from '../lib/consistency';
 import { useStreak } from '../hooks/useStreak';
 import GlowCard from './shared/GlowCard';
 import CircularProgress from './shared/CircularProgress';
@@ -78,11 +79,7 @@ export default function DailyTracker({ dailyLogs, subjects, onUpdate, onDateChan
   }, [subjects, streakInfo.todayDone, studyGoals]);
 
   // ── Consistency Score ──
-  const consistency = useMemo(() => {
-    const last30 = dailyLogs.slice(-30);
-    const activeDays = last30.filter(l => l.topicsCompleted > 0 || l.hoursStudied > 0).length;
-    return Math.round((activeDays / 30) * 100);
-  }, [dailyLogs]);
+  const consistency = useMemo(() => consistencyPercent(subjects as any, dailyLogs as any, dbSessions as any), [subjects, dailyLogs, dbSessions]);
 
   // ── Last 7 Days Chart ──
   const last7 = useMemo(() => {
@@ -377,7 +374,7 @@ function StatPill({ value, label, color }: { value: number; label: string; color
   );
 }
 
-function QuickLogSheet({ open, onClose, dailyLogs, subjects, onUpdate, activeDate, trackingMode, onCreateSession }: {
+export function QuickLogSheet({ open, onClose, dailyLogs, subjects, onUpdate, activeDate, trackingMode, onCreateSession }: {
   open: boolean; onClose: () => void; dailyLogs: DailyLog[]; subjects: Subject[]; onUpdate: (l: DailyLog[]) => void; activeDate: string; trackingMode: TrackingMode;
   onCreateSession?: (session: { date: string; minutes: number; description: string; type: 'Topic' | 'Unit' | 'Other'; subjectId?: string; subjectName?: string; startTime?: string; endTime?: string; note?: string }) => void;
 }) {

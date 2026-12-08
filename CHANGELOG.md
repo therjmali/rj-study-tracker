@@ -1,5 +1,29 @@
 # Changelog
 
+## 22.3.0 — Audit follow-up: no lost edits at sync, one study-day rule everywhere, mood clean-up
+
+**☁️ Sync**
+- **An edit from the last second can no longer be lost when cloud data arrives.** The sync read your data from disk without first writing out an edit still waiting in the app's short save delay, then reloaded the app about a second after applying cloud data. It now writes pending edits first (before the merge and again before applying), and reloads immediately; the "changes from another device were applied" message appears right after the refresh.
+- If the refresh safety-net ever trips, saving now stays paused until you refresh (it used to resume and could overwrite the merged data).
+- The real sync engine is now tested end to end against a fake cloud: your 2-days-offline case, a second device, a conflict in the middle of a sync, a corrupted section, and an edit waiting in the save delay.
+
+**📊 One "did I study today?" rule**
+- **Consistency scores** (Daily Tracker, Performance Metrics) used the last 30 *saved logs* instead of the last 30 *days* (three old logs showed 100%). Both now use the last 30 calendar days.
+- **Profile → Study Calendar** drew the last 42 logs; it now shows the last 42 real days.
+- **Manually added topic or unit time counts as a study day** in Personal Records (a big day with only timed entries could never be your best day), the milestone toast and the consistency scores.
+- The PDF report's streak now matches the Home banner.
+
+**🙂 Mood**
+- Quick Log: a mood can now be **cleared** (it never could) and can no longer be written onto another day (reproduced against v22.1.0 in a test).
+- **Data → Restore → "Automatic Okay moods"**: older versions marked unrated days as "Okay". The days that look automatic (mood Okay, no note) are listed and cleared only when you confirm, with Undo. A cleared mood no longer comes back from the on-device copy.
+
+**🕛 Dates**
+- The Dashboard's "Today / This week / This month" label no longer shows yesterday if the app stays open past midnight.
+- Backup, report and PDF file names use today's local date (they used the UTC date, so a file made before 5:30 AM IST was dated yesterday).
+- Add Study Time: the duplicate-session check used a stale copy of its save function.
+
+**🧹 Code health:** removed 198 unused imports in 55 files (lint warnings 431 → 189). Behaviour is unchanged.
+
 ## 22.2.0 — Unit time like topic time, no more doubled hours, lossless offline sync
 
 **⏱️ Unit time = topic time**

@@ -5,7 +5,6 @@ import { ChevronDown, ChevronRight, Star, BookOpen } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@project/components/ui/tooltip';
 import type { Subject } from '../../types';
 import type { DifficultyFilter } from '../../lib/studySuggestion';
-import { getUnitProgress, unitStatusEmoji } from '../../lib/unitProgress';
 import CircularProgress from '../shared/CircularProgress';
 import SubjectLink from '../shared/SubjectLink';
 

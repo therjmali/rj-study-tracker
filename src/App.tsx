@@ -2,11 +2,11 @@ import { useState, useCallback, useMemo, useEffect, useRef, lazy, Suspense, star
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Toaster, toast } from 'sonner';
-import { Timer, CheckCircle2, Plus, Loader2, Stethoscope, Wheat, GraduationCap } from 'lucide-react';
+import { CheckCircle2, Stethoscope, Wheat, GraduationCap } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { useAuth, saveProfile, type AuthMode } from '@/platform/auth';
 import { updateAccountProfile } from '@/platform/cloud/authStore';
-import { startSyncEngine, stopSyncEngine, syncNow, useSyncState } from '@/platform/cloud/syncEngine';
+import { startSyncEngine, stopSyncEngine, useSyncState } from '@/platform/cloud/syncEngine';
 import UnitTimeSheet from './components/syllabus/UnitTimeSheet';
 import { useUnitTimeActions } from './hooks/useUnitTimeActions';
 import { mergeDbSessions, mergeDailyLogs } from './lib/deviceDbMerge';
@@ -28,21 +28,19 @@ import type { AppTab, Subject, DailyLog, AppState, HistoryEntry, UserSettings, E
 import { getLocalDateStr, normalizeSubjectId, getLastActiveUnit, getEffectiveDayMinutes } from './lib/utils';
 import { DEFAULT_SETTINGS } from './types';
 import { getDueReminders, getTodayStr } from './lib/reminderUtils';
-import { getBrandConfig, getAppName } from './lib/brandConfig';
+import { getAppName } from './lib/brandConfig';
 import { renumberTopicNumbers } from './lib/renumberTopics';
-import { moveSubject, normalizeSubjectOrder } from './lib/subjectOrder';
+import { moveSubject } from './lib/subjectOrder';
 import { useTodos } from './hooks/useTodos';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import TopHeader from './components/layout/TopHeader';
 import BottomNav from './components/layout/BottomNav';
-import SideNav from './components/layout/SideNav';
 import InstallBanner from './components/shared/InstallBanner';
 import { NotificationProvider } from './contexts/NotificationContext';
 import NotificationContainer from './components/shared/NotificationContainer';
 import HelpModal from './components/shared/HelpModal';
 import { startPrefetch } from './platform/prefetch';
 import { useStreakRules } from './lib/streakRules';
-import FloatingTimer from './components/shared/FloatingTimer';
 import FloatingWidgetHub from './components/shared/FloatingWidgetHub';
 import WidgetManagerModal from './components/widgets/WidgetManagerModal';
 import { updateNativeWidgets } from './platform/widgetSync';
@@ -2495,7 +2493,7 @@ function AppInner() {
       </Suspense>
 
       <GlobalSearch open={searchOpen} onClose={() => { savedSearchQuery.current = ''; clearSearchSnapshot(); try { sessionStorage.removeItem('nursetrack-search-query'); } catch {} setSearchOpen(false); }} subjects={appState.subjects} onToggleTopic={handleToggleTopicGlobal} onOpenPomodoro={handleOpenPomodoroForSubject} initialQuery={savedSearchQuery.current} onQueryChange={(q: string) => { savedSearchQuery.current = q; try { sessionStorage.setItem('nursetrack-search-query', q); } catch {} }} restoreState={searchRestoreOnClose} onOpenTopicDetail={(topic, subjectId, unitId, navList) => { setGlobalNavList(navList && navList.length > 1 ? navList : null); topicDetailSourceRef.current = 'search'; try { sessionStorage.setItem('nursetrack-topic-source', 'search'); } catch {} setSearchOpen(false); setSearchRestoreOnClose(false); setGlobalTopicDetail({ topic, subjectId, unitId }); }} onOpenUnitEditor={(subjectId, unitId) => { setSearchOpen(false); setSyllabusNavTarget({ subjectId, unitId }); setActiveTabRaw('syllabus'); navigate('/syllabus'); }} />
-      <MilestoneToast subjects={appState.subjects} dailyLogs={appState.dailyLogs} studyGoals={settings.studyGoals} />
+      <MilestoneToast subjects={appState.subjects} dailyLogs={appState.dailyLogs} studyGoals={settings.studyGoals} dbSessions={Array.isArray(dbSessions) ? dbSessions as any : undefined} />
       <AchievementPopup achievement={achievementPopup} onDismiss={() => setAchievementPopup(null)} />
       <NotificationContainer />
       <InstallBanner />

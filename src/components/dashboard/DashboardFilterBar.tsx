@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useToday } from '../../hooks/useToday';
 import type { DifficultyFilter } from '../../lib/studySuggestion';
 import type { Subject } from '../../types';
 import { Input } from '@project/components/ui/input';
@@ -38,6 +39,7 @@ export default function DashboardFilterBar({
   customFrom, customTo, onCustomFromChange, onCustomToChange,
   subjectFilter, onSubjectFilterChange, dailyLogs,
 }: Props) {
+  const today = useToday();   // re-renders at midnight so the "Today / This week / This month" label never shows yesterday
   const now = new Date();
 
   const counts = useMemo(() => {
@@ -80,7 +82,8 @@ export default function DashboardFilterBar({
       return `${format(new Date(customFrom + 'T12:00:00'), 'MMM d')} – ${format(new Date(to + 'T12:00:00'), 'MMM d, yyyy')}`;
     }
     return null;
-  }, [timeFilter, customFrom, customTo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeFilter, customFrom, customTo, today]);
 
   // Multi-subject helpers
   const selectedIds = useMemo(() => {

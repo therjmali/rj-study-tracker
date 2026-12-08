@@ -10,11 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  AlertTriangle, ArrowLeft, ArrowUpFromLine, Check, ChevronRight, CircleDot, Cloud,
-  CloudOff, Download, HardDrive, History, Loader2, Lock, Laptop, LogOut, Pencil,
-  RefreshCw, RotateCcw, ShieldCheck, Smartphone, Trash2, Wifi, WifiOff, X,
-} from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowUpFromLine, Cloud, CloudOff, Download, HardDrive, History, Loader2, Lock, Laptop, LogOut, Pencil, RefreshCw, RotateCcw, ShieldCheck, Smartphone, Trash2, WifiOff, X } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Switch } from '@project/components/ui/switch';
@@ -23,7 +19,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@project/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import type { AppState, DbStudySession, DailyLog, HistoryEntry, Reminder, Subject, TrashItem, UserSettings } from '../../types';
+import type { AppState, DbStudySession, DailyLog, HistoryEntry, Reminder, TrashItem, UserSettings } from '../../types';
 import { formatStudyTime, getUnifiedTotalMinutes } from '../../lib/utils';
 import {
   CloudDevice, changePassword, deleteCloudAccount, listDevices, refreshAccount,

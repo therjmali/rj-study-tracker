@@ -2,10 +2,7 @@ import FitText from '../shared/FitText';
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format, parseISO } from 'date-fns';
-import {
-  Clock, BookOpen, Smile, TrendingUp, TrendingDown, ChevronDown, ChevronRight,
-  Flame, Timer, Trophy, Target, CheckCircle2, BarChart3,
-} from 'lucide-react';
+import { Clock, BookOpen, Smile, TrendingUp, TrendingDown, ChevronDown, ChevronRight, Flame, Timer, Target, CheckCircle2, BarChart3 } from 'lucide-react';
 import GlowCard from '../shared/GlowCard';
 import TrendAnalysis from './TrendAnalysis';
 import { getRotatingQuote } from '../../lib/quotes';

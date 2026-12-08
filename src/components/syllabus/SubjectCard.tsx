@@ -1,13 +1,9 @@
 import { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import Collapse from '../shared/Collapse';
-import { ChevronDown, ChevronRight, Plus, MoreVertical, Pencil, Copy, Download, Trash2, X, Bot, Search, Maximize2, Minimize2, FileText } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus, MoreVertical, X, Bot, Search, Maximize2, Minimize2 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Label } from '@project/components/ui/label';
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@project/components/ui/dropdown-menu';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,

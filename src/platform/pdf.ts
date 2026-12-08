@@ -100,7 +100,7 @@ export async function exportPdf(input: ExportPdfInput): Promise<{ url: string; e
   const detailed = input.mode === 'detailed';
   if (detailed && !input.html) throw new Error('html is required for detailed mode');
 
-  const stamp = new Date().toISOString().split('T')[0];
+  const stamp = new Date().toLocaleDateString('en-CA');
   const filename = (input.filename || `rj-tracker-report-${stamp}`).replace(/\.pdf$/i, '');
   const html = withToolbar(detailed ? (input.html as string) : simpleReportHtml(input), filename);
 

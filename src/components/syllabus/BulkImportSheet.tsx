@@ -82,7 +82,7 @@ export default function BulkImportSheet({ open, onClose, existingSubjects, onApp
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `RJ-Tracker-subjects-${new Date().toISOString().slice(0, 10)}.zip`;
+    a.download = `RJ-Tracker-subjects-${new Date().toLocaleDateString('en-CA')}.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     toast.success(`Exported ${existingSubjects.length} subjects as a ZIP`);

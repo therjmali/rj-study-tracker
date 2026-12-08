@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Flame, Target, Trophy, Quote, RefreshCw, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { Subject, CustomQuote, DailyLog, DbStudySession } from '../../types';
+import type { Subject, DailyLog, DbStudySession } from '../../types';
 import { useStreak } from '../../hooks/useStreak';
 import HeroClock from './HeroClock';
 import { getAllActiveQuotes } from '../../lib/quotes';

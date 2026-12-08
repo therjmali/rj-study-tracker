@@ -1,12 +1,12 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Pencil, Check, Flame, Clock, BookOpen, GraduationCap, Target, Settings2 } from 'lucide-react';
+import { Pencil, Check, Flame, GraduationCap, Target, Settings2 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Label } from '@project/components/ui/label';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@project/components/ui/sheet';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/components/ui/dialog';
 import type { Subject, DailyLog, StudyGoals, ExamConfig, DbStudySession } from '../../types';
-import { getCurrentWeekStart, getCurrentMonthStart, formatStudyHours, getLocalDateStr, getEffectiveStudyMinutes } from '../../lib/utils';
+import { getCurrentWeekStart, getCurrentMonthStart, formatStudyHours, getEffectiveStudyMinutes } from '../../lib/utils';
 import { useToday } from '../../hooks/useToday';
 import { useStreak } from '../../hooks/useStreak';
 import { completionsOn, completionsInRange } from '../../lib/topicActivity';

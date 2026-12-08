@@ -1,12 +1,12 @@
 import { useState, useMemo, useCallback, memo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import Collapse from '../shared/Collapse';
 import { ChevronRight, Clock, Calendar, Check, Star, Plus, Timer, Search, X } from 'lucide-react';
 import { Input } from '@project/components/ui/input';
 import { Button } from '@project/components/ui/button';
 import CircularProgress from '../shared/CircularProgress';
 import type { Subject, SubTopic, TopicStatus, Unit } from '../../types';
-import { formatStudyTime, formatDate, getCleanName, getDisplayTopicName, getSubjectFontSize, readableInk } from '../../lib/utils';
+import { formatStudyTime, formatDate, getDisplayTopicName, readableInk } from '../../lib/utils';
 import { toast } from 'sonner';
 import HighlightText from '../shared/HighlightText';
 import { matchesFields } from '../../lib/searchUtils';
