@@ -42,6 +42,7 @@ export const SYNC_SECTIONS: SyncSectionDef[] = [
   { key: 'rj-notify-v1', label: 'Notification & daily reminder times', group: 'preferences', type: 'json' },
   { key: 'rj_app_skin_v1', label: 'App skin', group: 'preferences', type: 'string' },
   { key: 'rj_skin_auto_rotate_v1', label: 'Auto-change skin on open', group: 'preferences', type: 'string' },
+  { key: 'nursetrack-widget-config-v1', label: 'Home widget customization', group: 'preferences', type: 'json' },
   { key: 'nursetrack-onboarded-v7', label: 'Onboarding completed', group: 'preferences', type: 'string' },
 ];
 

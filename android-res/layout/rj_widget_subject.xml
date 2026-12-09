@@ -1,468 +1,451 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rj_widget_subject_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/rj_widget_bg"
-    android:padding="12dp">
+    android:background="@drawable/rj_widget_bg">
 
-    <!-- Header: title + average completion of the chosen subjects -->
-    <LinearLayout
-        android:id="@+id/rj_subj_header"
+    <ImageView
+        android:id="@+id/rj_widget_bg_img"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
 
-        <TextView
-            android:layout_width="0dp"
+    <LinearLayout
+        android:id="@+id/rj_subj_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <!-- Header: Title + Total Spend Time & Avg Summary -->
+        <LinearLayout
+            android:id="@+id/rj_subj_header"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/rj_subj_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:letterSpacing="0.08"
+                android:singleLine="true"
+                android:text="SUBJECT MASTERY"
+                android:textColor="#CAC4CF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/rj_subj_summary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/rj_widget_pill"
+                android:paddingStart="8dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="2dp"
+                android:singleLine="true"
+                android:text="—"
+                android:textColor="#4EDBD4"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Up to 5 Subject Rows (Subject Logo ImageView on the left instead of short name text) -->
+        <LinearLayout
+            android:id="@+id/rj_subj_rows"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="4dp"
             android:layout_weight="1"
-            android:letterSpacing="0.08"
-            android:singleLine="true"
-            android:text="SUBJECT MASTERY"
-            android:textColor="#CAC4CF"
-            android:textSize="9sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/rj_subj_summary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/rj_widget_pill"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:text="—"
-            android:textColor="#4EDBD4"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Up to five subject rows; the provider shows as many as the widget is tall enough for -->
-    <LinearLayout
-        android:id="@+id/rj_subj_rows"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/rj_subj_header"
-        android:layout_marginTop="4dp"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:id="@+id/rj_subj_row1"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/rj_subj_badge1"
-                android:layout_width="44dp"
-                android:layout_height="wrap_content"
-                android:background="@drawable/rj_widget_pill"
-                android:gravity="center"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
-                android:singleLine="true"
-                android:text="SUBJ"
-                android:textColor="#CBBEFF"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+            android:orientation="vertical">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/rj_subj_row1"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/rj_subj_logo1"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:contentDescription="Subject"
+                    android:scaleType="fitCenter" />
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/rj_subj_name1"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:singleLine="true"
+                            android:text="Subject"
+                            android:textColor="#E4E1E9"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/rj_subj_pct1"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:singleLine="true"
+                            android:text="0%"
+                            android:textColor="#4EDBD4"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/rj_subj_name1"
-                        android:layout_width="0dp"
+                        android:id="@+id/rj_subj_meta1"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:ellipsize="end"
                         android:singleLine="true"
-                        android:text="Subject"
-                        android:textColor="#E4E1E9"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:text="0 / 0 topics"
+                        android:textColor="#CAC4CF"
+                        android:textSize="9sp" />
 
-                    <TextView
-                        android:id="@+id/rj_subj_pct1"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="0%"
-                        android:textColor="#4EDBD4"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                    <ImageView
+                        android:id="@+id/rj_subj_bar1"
+                        android:layout_width="match_parent"
+                        android:layout_height="4dp"
+                        android:layout_marginTop="3dp"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/rj_subj_meta1"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:singleLine="true"
-                    android:text="0 / 0 topics"
-                    android:textColor="#CAC4CF"
-                    android:textSize="9sp" />
-
-                <ProgressBar
-                    android:id="@+id/rj_subj_bar1"
-                    style="@android:style/Widget.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="4dp"
-                    android:layout_marginTop="3dp"
-                    android:max="100"
-                    android:progress="0"
-                    android:progressDrawable="@drawable/rj_progress" />
             </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/rj_subj_row2"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/rj_subj_badge2"
-                android:layout_width="44dp"
-                android:layout_height="wrap_content"
-                android:background="@drawable/rj_widget_pill"
-                android:gravity="center"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
-                android:singleLine="true"
-                android:text="SUBJ"
-                android:textColor="#CBBEFF"
-                android:textSize="10sp"
-                android:textStyle="bold" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/rj_subj_row2"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/rj_subj_logo2"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:contentDescription="Subject"
+                    android:scaleType="fitCenter" />
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/rj_subj_name2"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:singleLine="true"
+                            android:text="Subject"
+                            android:textColor="#E4E1E9"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/rj_subj_pct2"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:singleLine="true"
+                            android:text="0%"
+                            android:textColor="#4EDBD4"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/rj_subj_name2"
-                        android:layout_width="0dp"
+                        android:id="@+id/rj_subj_meta2"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:ellipsize="end"
                         android:singleLine="true"
-                        android:text="Subject"
-                        android:textColor="#E4E1E9"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:text="0 / 0 topics"
+                        android:textColor="#CAC4CF"
+                        android:textSize="9sp" />
 
-                    <TextView
-                        android:id="@+id/rj_subj_pct2"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="0%"
-                        android:textColor="#4EDBD4"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                    <ImageView
+                        android:id="@+id/rj_subj_bar2"
+                        android:layout_width="match_parent"
+                        android:layout_height="4dp"
+                        android:layout_marginTop="3dp"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/rj_subj_meta2"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:singleLine="true"
-                    android:text="0 / 0 topics"
-                    android:textColor="#CAC4CF"
-                    android:textSize="9sp" />
-
-                <ProgressBar
-                    android:id="@+id/rj_subj_bar2"
-                    style="@android:style/Widget.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="4dp"
-                    android:layout_marginTop="3dp"
-                    android:max="100"
-                    android:progress="0"
-                    android:progressDrawable="@drawable/rj_progress" />
             </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/rj_subj_row3"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/rj_subj_badge3"
-                android:layout_width="44dp"
-                android:layout_height="wrap_content"
-                android:background="@drawable/rj_widget_pill"
-                android:gravity="center"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
-                android:singleLine="true"
-                android:text="SUBJ"
-                android:textColor="#CBBEFF"
-                android:textSize="10sp"
-                android:textStyle="bold" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/rj_subj_row3"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/rj_subj_logo3"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:contentDescription="Subject"
+                    android:scaleType="fitCenter" />
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/rj_subj_name3"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:singleLine="true"
+                            android:text="Subject"
+                            android:textColor="#E4E1E9"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/rj_subj_pct3"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:singleLine="true"
+                            android:text="0%"
+                            android:textColor="#4EDBD4"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/rj_subj_name3"
-                        android:layout_width="0dp"
+                        android:id="@+id/rj_subj_meta3"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:ellipsize="end"
                         android:singleLine="true"
-                        android:text="Subject"
-                        android:textColor="#E4E1E9"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:text="0 / 0 topics"
+                        android:textColor="#CAC4CF"
+                        android:textSize="9sp" />
 
-                    <TextView
-                        android:id="@+id/rj_subj_pct3"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="0%"
-                        android:textColor="#4EDBD4"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                    <ImageView
+                        android:id="@+id/rj_subj_bar3"
+                        android:layout_width="match_parent"
+                        android:layout_height="4dp"
+                        android:layout_marginTop="3dp"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/rj_subj_meta3"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:singleLine="true"
-                    android:text="0 / 0 topics"
-                    android:textColor="#CAC4CF"
-                    android:textSize="9sp" />
-
-                <ProgressBar
-                    android:id="@+id/rj_subj_bar3"
-                    style="@android:style/Widget.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="4dp"
-                    android:layout_marginTop="3dp"
-                    android:max="100"
-                    android:progress="0"
-                    android:progressDrawable="@drawable/rj_progress" />
             </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/rj_subj_row4"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/rj_subj_badge4"
-                android:layout_width="44dp"
-                android:layout_height="wrap_content"
-                android:background="@drawable/rj_widget_pill"
-                android:gravity="center"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
-                android:singleLine="true"
-                android:text="SUBJ"
-                android:textColor="#CBBEFF"
-                android:textSize="10sp"
-                android:textStyle="bold" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/rj_subj_row4"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/rj_subj_logo4"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:contentDescription="Subject"
+                    android:scaleType="fitCenter" />
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/rj_subj_name4"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:singleLine="true"
+                            android:text="Subject"
+                            android:textColor="#E4E1E9"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/rj_subj_pct4"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:singleLine="true"
+                            android:text="0%"
+                            android:textColor="#4EDBD4"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/rj_subj_name4"
-                        android:layout_width="0dp"
+                        android:id="@+id/rj_subj_meta4"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:ellipsize="end"
                         android:singleLine="true"
-                        android:text="Subject"
-                        android:textColor="#E4E1E9"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:text="0 / 0 topics"
+                        android:textColor="#CAC4CF"
+                        android:textSize="9sp" />
 
-                    <TextView
-                        android:id="@+id/rj_subj_pct4"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="0%"
-                        android:textColor="#4EDBD4"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                    <ImageView
+                        android:id="@+id/rj_subj_bar4"
+                        android:layout_width="match_parent"
+                        android:layout_height="4dp"
+                        android:layout_marginTop="3dp"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/rj_subj_meta4"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:singleLine="true"
-                    android:text="0 / 0 topics"
-                    android:textColor="#CAC4CF"
-                    android:textSize="9sp" />
-
-                <ProgressBar
-                    android:id="@+id/rj_subj_bar4"
-                    style="@android:style/Widget.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="4dp"
-                    android:layout_marginTop="3dp"
-                    android:max="100"
-                    android:progress="0"
-                    android:progressDrawable="@drawable/rj_progress" />
             </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/rj_subj_row5"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:visibility="gone">
-
-            <TextView
-                android:id="@+id/rj_subj_badge5"
-                android:layout_width="44dp"
-                android:layout_height="wrap_content"
-                android:background="@drawable/rj_widget_pill"
-                android:gravity="center"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
-                android:singleLine="true"
-                android:text="SUBJ"
-                android:textColor="#CBBEFF"
-                android:textSize="10sp"
-                android:textStyle="bold" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/rj_subj_row5"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/rj_subj_logo5"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:contentDescription="Subject"
+                    android:scaleType="fitCenter" />
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/rj_subj_name5"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:singleLine="true"
+                            android:text="Subject"
+                            android:textColor="#E4E1E9"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/rj_subj_pct5"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:singleLine="true"
+                            android:text="0%"
+                            android:textColor="#4EDBD4"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/rj_subj_name5"
-                        android:layout_width="0dp"
+                        android:id="@+id/rj_subj_meta5"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:ellipsize="end"
                         android:singleLine="true"
-                        android:text="Subject"
-                        android:textColor="#E4E1E9"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:text="0 / 0 topics"
+                        android:textColor="#CAC4CF"
+                        android:textSize="9sp" />
 
-                    <TextView
-                        android:id="@+id/rj_subj_pct5"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="0%"
-                        android:textColor="#4EDBD4"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                    <ImageView
+                        android:id="@+id/rj_subj_bar5"
+                        android:layout_width="match_parent"
+                        android:layout_height="4dp"
+                        android:layout_marginTop="3dp"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/rj_subj_meta5"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:singleLine="true"
-                    android:text="0 / 0 topics"
-                    android:textColor="#CAC4CF"
-                    android:textSize="9sp" />
-
-                <ProgressBar
-                    android:id="@+id/rj_subj_bar5"
-                    style="@android:style/Widget.ProgressBar.Horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="4dp"
-                    android:layout_marginTop="3dp"
-                    android:max="100"
-                    android:progress="0"
-                    android:progressDrawable="@drawable/rj_progress" />
             </LinearLayout>
-        </LinearLayout>
 
-        <TextView
-            android:id="@+id/rj_subj_empty"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Open RJ Tracker once to load your subjects"
-            android:textColor="#CAC4CF"
-            android:textSize="11sp"
-            android:visibility="gone" />
+            <TextView
+                android:id="@+id/rj_subj_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Open RJ Tracker once to load your subjects"
+                android:textColor="#CAC4CF"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/rj_subj_more"
@@ -470,10 +453,11 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:gravity="end"
+            android:singleLine="true"
             android:text="+1 more"
             android:textColor="#CBBEFF"
             android:textSize="9sp"
             android:textStyle="bold"
             android:visibility="gone" />
     </LinearLayout>
-</RelativeLayout>
+</FrameLayout>

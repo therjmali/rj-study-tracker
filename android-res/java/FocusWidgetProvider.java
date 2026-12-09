@@ -6,7 +6,9 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
@@ -14,50 +16,95 @@ import org.json.JSONObject;
 public class FocusWidgetProvider extends AppWidgetProvider {
 
   @Override
-  public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-    for (int appWidgetId : appWidgetIds) {
-      updateAppWidget(context, appWidgetManager, appWidgetId);
-    }
+  public void onUpdate(final Context context, final AppWidgetManager appWidgetManager, final int[] appWidgetIds) {
+    final PendingResult pr = goAsync();
+    WidgetRenderer.updateOnBackground(context, new Runnable() {
+      @Override
+      public void run() {
+        try {
+          for (int appWidgetId : appWidgetIds) {
+            updateAppWidget(context, appWidgetManager, appWidgetId);
+          }
+        } finally {
+          if (pr != null) pr.finish();
+        }
+      }
+    });
+  }
+
+  @Override
+  public void onAppWidgetOptionsChanged(final Context context, final AppWidgetManager appWidgetManager, final int appWidgetId, Bundle newOptions) {
+    final PendingResult pr = goAsync();
+    WidgetRenderer.updateOnBackground(context, new Runnable() {
+      @Override
+      public void run() {
+        try {
+          updateAppWidget(context, appWidgetManager, appWidgetId);
+        } finally {
+          if (pr != null) pr.finish();
+        }
+      }
+    });
   }
 
   public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
-    RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.rj_widget_focus);
+    try {
+      RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.rj_widget_focus);
+      JSONObject obj = WidgetRenderer.readData(context);
+      WidgetRenderer.Config cfg = WidgetRenderer.readConfig(obj);
+      WidgetRenderer.Theme theme = WidgetRenderer.resolveTheme(context, obj, cfg);
+      WidgetRenderer.WidgetBounds bounds = WidgetRenderer.measureBounds(appWidgetManager, appWidgetId, 145, 115, cfg);
 
-    SharedPreferences prefs = context.getSharedPreferences("rj_widget_prefs", Context.MODE_PRIVATE);
-    String raw = prefs.getString("widget_data", null);
+      String timerDisplay = "25:00";
+      String timerStatus = "Focus Ready";
+      int streak = 0;
 
-    String timerDisplay = "25:00";
-    String timerStatus = "Focus Ready";
-    int streak = 0;
-    boolean isRunning = false;
-
-    if (raw != null) {
-      try {
-        JSONObject obj = new JSONObject(raw);
-        streak = obj.optInt("streakDays", 0);
-        isRunning = obj.optBoolean("activeTimer", false);
+      if (obj != null) {
+        streak = Math.max(0, obj.optInt("streakDays", 0));
+        boolean isRunning = obj.optBoolean("activeTimer", false);
         String td = obj.optString("timerDisplay", "");
         if (!td.isEmpty()) timerDisplay = td;
-        timerStatus = isRunning ? "● In Progress" : "Focus Ready";
-      } catch (Exception ignored) {}
-    }
+        int totalMins = Math.max(0, obj.optInt("totalMinutes", 0));
+        if (isRunning) timerStatus = "● In Progress";
+        else if (cfg.showTotalTime && totalMins > 0) timerStatus = "⏱ Total " + WidgetRenderer.formatDurationShort(totalMins);
+      }
 
-    views.setTextViewText(R.id.rj_widget_focus_timer, timerDisplay);
-    views.setTextViewText(R.id.rj_widget_focus_status, timerStatus);
-    views.setTextViewText(R.id.rj_widget_focus_streak, "🔥 " + streak + "d");
+      WidgetRenderer.applyBackgroundBitmap(context, views, R.id.rj_widget_bg_img, bounds, cfg, theme, "focus");
 
-    Intent intent = new Intent(context, MainActivity.class);
-    intent.putExtra("rj_action", "timer-open");
-    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-    PendingIntent pendingIntent = PendingIntent.getActivity(
-        context,
-        1,
-        intent,
-        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-    );
-    views.setOnClickPendingIntent(R.id.rj_widget_focus_root, pendingIntent);
+      int pad = WidgetRenderer.dpToPx(context, bounds.tightHeight ? 8 : (bounds.spacious ? 13 : 11));
+      views.setViewPadding(R.id.rj_widget_focus_content, pad, pad, pad, pad);
 
-    appWidgetManager.updateAppWidget(appWidgetId, views);
+      views.setTextColor(R.id.rj_widget_focus_label, theme.ctaText);
+      views.setViewVisibility(R.id.rj_widget_focus_streak, cfg.showStreak ? View.VISIBLE : View.GONE);
+      views.setTextViewText(R.id.rj_widget_focus_streak, "🔥 " + streak + "d");
+      views.setTextColor(R.id.rj_widget_focus_streak, theme.streakText);
+
+      views.setTextViewText(R.id.rj_widget_focus_timer, timerDisplay);
+      views.setTextColor(R.id.rj_widget_focus_timer, theme.titleText);
+
+      views.setTextViewText(R.id.rj_widget_focus_status, timerStatus);
+      views.setTextColor(R.id.rj_widget_focus_status, theme.mutedText);
+      views.setTextColor(R.id.rj_widget_focus_btn, Color.WHITE);
+      views.setViewVisibility(R.id.rj_widget_focus_btn, bounds.heightDp >= 82 ? View.VISIBLE : View.GONE);
+
+      float s = bounds.scale;
+      WidgetRenderer.setSp(views, R.id.rj_widget_focus_timer, Math.max(16f, 21f * s));
+      WidgetRenderer.setSp(views, R.id.rj_widget_focus_status, Math.max(8f, 9.5f * s));
+      WidgetRenderer.setSp(views, R.id.rj_widget_focus_btn, Math.max(9f, 10.5f * s));
+
+      Intent intent = new Intent(context, MainActivity.class);
+      intent.putExtra("rj_action", "timer-open");
+      intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+      PendingIntent pendingIntent = PendingIntent.getActivity(
+          context,
+          1,
+          intent,
+          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+      );
+      views.setOnClickPendingIntent(R.id.rj_widget_focus_root, pendingIntent);
+
+      appWidgetManager.updateAppWidget(appWidgetId, views);
+    } catch (Throwable ignored) {}
   }
 
   public static void updateAll(Context context) {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 22.9.0 — Ultra-Premium Adaptive Widgets: Zero Overlap, Studio Themes, Sizes, Profile Photo & Subject Logos
+
+**📱 Complete Widget Engine & Studio Overhaul**
+- **Zero Text Overlap on Any Launcher / Size:** Replaced conflicting `RelativeLayout` bottom alignment in `rj_widget_study.xml` and `rj_widget_exam.xml` with responsive non-overlapping `LinearLayout` flows + `WidgetRenderer.java` height-aware density scaling (`onAppWidgetOptionsChanged`) so text and progress bars never collide on HyperOS/MIUI or resized grids.
+- **Full In-App Widget Customization Studio (`WidgetManagerModal`, `widgetConfig.ts`):** Customize **9 theme skins** (`Auto`, `Obsidian`, `Light`, `AMOLED`, `Ocean`, `Forest`, `Royal`, `Sunset`, `Parchment`), **size** (`Compact`, `Standard`, `Large`), **background mode** (`Theme`, `Solid Color`, `Gradient`, or custom **Wallpaper Photo**), **opacity (`25–100%`)**, **corner radius**, **border**, **custom accent**, custom header label, and toggle switches.
+- **Main Widget Profile Photo & Total Spend Time:** Replaced the top-left app logo in the main widget (`StudyWidgetProvider`) with a circular **User Profile Photo** (or crisp emoji/initials avatar, toggleable to App Logo), and prominently integrated **All-Time Total Spend Time** (`⏱ Total ...`) alongside today's study progress and streak.
+- **Subject Logos Replace Short Names (`SubjectWidgetProvider`, `SubjectWidgetPicker`):** Replaced left-side text short names (`FON`) with high-resolution **Subject Logo** badges (custom image or glowing subject emoji emblem, deduplicating repeated leading title emoji) + per-subject **Total Spend Time** & total summary pill.
+- **Zero-Lag / Zero-Crash / Zero-Flicker Pipeline:** Moved widget serialization and bitmap rendering off the main thread onto a single coalesced background executor with payload deduplication, `goAsync()` broadcasts, and a 4 MB `LruCache` with strict Binder size bounds.
+
 ## 22.8.0 — Study Time & Home-Screen Widget → Stats Today's Daily Panel Redirect
 
 **⚡ Direct Navigation to Today's Study Log**

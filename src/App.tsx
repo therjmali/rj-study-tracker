@@ -26,7 +26,9 @@ import { DEFAULT_SEMESTER, generateDefaultLogs } from './data/syllabus';
 import { getStats, getLevel, getLevelProgress } from './lib/gamification';
 import { countDueTopics } from './lib/srs';
 import type { AppTab, Subject, DailyLog, AppState, HistoryEntry, UserSettings, ExamConfig, TrashItem, StoreState, Folder, Reminder, StudentMode, DbStudySession } from './types';
-import { getLocalDateStr, normalizeSubjectId, getLastActiveUnit, getEffectiveDayMinutes } from './lib/utils';
+import { getLocalDateStr, normalizeSubjectId, getLastActiveUnit, getEffectiveDayMinutes, getUnifiedTotalMinutes, getSubjectMinutesMap } from './lib/utils';
+import { isImageAvatar } from './lib/avatar';
+import { useWidgetConfig, prepareWidgetImageDataUrl } from './lib/widgetConfig';
 import { DEFAULT_SETTINGS } from './types';
 import { getDueReminders, getTodayStr } from './lib/reminderUtils';
 import { getAppName } from './lib/brandConfig';
@@ -1395,71 +1397,30 @@ function AppInner() {
     : null;
   useEffect(() => { registerBackupContext(() => backupCtxRef.current); }, []);
 
-  // Sync live stats and timer status to Android Home Screen Widgets
+  const [widgetConfig] = useWidgetConfig();
+  const appThemeIsDark = isDarkCanvas(settings.themeMode ?? 'bitchord', settings.glassTone ?? 'auto');
+  const totalStudyMinutesAllTime = useMemo(
+    () => Math.round(getUnifiedTotalMinutes(appState.subjects, dbSessions, appState.dailyLogs)),
+    [appState.subjects, dbSessions, appState.dailyLogs],
+  );
+  const widgetUserName = (!authUser && guestMode)
+    ? 'Guest User'
+    : (`${authUser?.firstName || ''} ${authUser?.lastName || ''}`.trim() || authUser?.email?.split('@')[0] || 'Student');
+  const widgetUserAvatar = (!authUser && guestMode) ? '👀' : (localAvatar ?? authUser?.image ?? '🎓');
+
+  // Sync live stats, profile photo, subject logos, total spend time & customizations to Android Home Screen Widgets
   useEffect(() => {
+    let cancelled = false;
     const today = getLocalDateStr();
     let todayTopics = 0;
-    appState.subjects.forEach(s => s.units.forEach(u => u.subTopics.forEach(t => { todayTopics += completionsOn(t, today); })));
-    // The same engine as every other screen — a timer's mirrored session is never counted twice
-    const todayMins = getEffectiveDayMinutes(appState.subjects, appState.dailyLogs, today, Array.isArray(dbSessions) ? dbSessions as any : []);
-
-    const targetTopics = settings.studyGoals?.dailyTopics || 5;
-
-    // Pick active subject & unit for the Subject Mastery widget
-    let activeSubjectData: import('./platform/widgetSync').ActiveSubjectWidgetData | undefined;
-    if (appState.subjects.length > 0) {
-      const activeSubj = appState.subjects.find(s => s.units.some(u => u.subTopics.some(t => !t.completed))) || appState.subjects[0];
-      if (activeSubj) {
-        const lastUnit = getLastActiveUnit(activeSubj);
-        let done = 0;
-        let tot = 0;
-        activeSubj.units.forEach(u => u.subTopics.forEach(t => {
-          tot++;
-          if (t.completed) done++;
-        }));
-        const sPct = tot > 0 ? Math.round((done / tot) * 100) : 0;
-        let uDone = 0;
-        let uTot = 0;
-        if (lastUnit) {
-          uTot = lastUnit.subTopics.length;
-          uDone = lastUnit.subTopics.filter(t => t.completed).length;
-        }
-        activeSubjectData = {
-          id: activeSubj.id,
-          name: activeSubj.name,
-          shortName: activeSubj.shortName,
-          icon: activeSubj.icon,
-          color: activeSubj.color,
-          percent: sPct,
-          completedTopics: done,
-          totalTopics: tot,
-          activeUnitId: lastUnit?.id,
-          activeUnitName: lastUnit ? lastUnit.name.replace(/^Unit\s+\d+\s*:\s*/i, '') : undefined,
-          activeUnitPercent: uTot > 0 ? Math.round((uDone / uTot) * 100) : 0,
-        };
-      }
+    appState.subjects.forEach(s => uCountTopics(s));
+    function uCountTopics(s: Subject) {
+      s.units.forEach(u => u.subTopics.forEach(t => { todayTopics += completionsOn(t, today); }));
     }
+    const todayMins = getEffectiveDayMinutes(appState.subjects, appState.dailyLogs, today, Array.isArray(dbSessions) ? dbSessions as any : []);
+    const targetTopics = settings.studyGoals?.dailyTopics || 5;
+    const subjMinutesMap = getSubjectMinutesMap(appState.subjects, appState.dailyLogs, dbSessions);
 
-    // Every subject, compactly — the Subject widget's picker lets the student choose which ones to show.
-    const widgetSubjects: import('./platform/widgetSync').ActiveSubjectWidgetData[] = appState.subjects.map(sub => {
-      let done = 0, tot = 0;
-      sub.units.forEach(u => u.subTopics.forEach(t => { tot++; if (t.completed) done++; }));
-      // The widget resumes where the student LAST WORKED (a completion, study entry or revision); a subject
-      // with no activity yet falls back to the unit last opened in the app.
-      const last = getLastActivity(sub);
-      const unit = (last && sub.units.find(u => u.id === last.unitId)) || getLastActiveUnit(sub);
-      let uDone = 0, uTot = 0;
-      if (unit) { uTot = unit.subTopics.length; uDone = unit.subTopics.filter(t => t.completed).length; }
-      return {
-        id: sub.id, name: sub.name, shortName: sub.shortName, icon: sub.icon, color: sub.color,
-        percent: tot > 0 ? Math.round((done / tot) * 100) : 0, completedTopics: done, totalTopics: tot,
-        activeUnitId: unit?.id, activeUnitName: unit ? unit.name.replace(/^Unit\s+\d+\s*:\s*/i, '') : undefined,
-        activeUnitPercent: uTot > 0 ? Math.round((uDone / uTot) * 100) : 0,
-        lastTopicId: last?.topicId, lastTopicName: last?.topicName, lastKind: last?.kind, lastDate: last?.date,
-      };
-    });
-
-    // Pick upcoming exam target for the Exam Countdown widget
     let examData: import('./platform/widgetSync').ExamWidgetData | undefined;
     const exams = appState.semesterConfig?.exams || [];
     if (exams.length > 0) {
@@ -1479,20 +1440,97 @@ function AppInner() {
       }
     }
 
-    updateNativeWidgets({
-      todayMinutes: todayMins,
-      todayTopics,
-      targetTopics,
-      streakDays: stats.streak,
-      syllabusPercent: stats.pct,
-      activeTimer: timerState.active,
-      timerDisplay: timerState.active ? (timerState.appMode === 'stopwatch' ? '⏱ Running' : '⏳ Running') : '25:00',
-      activeSubject: activeSubjectData,
-      subjects: widgetSubjects,
-      widgetSubjectIds: (settings.widgetSubjectIds || []).filter(id => appState.subjects.some(x => x.id === id)).slice(0, 5),
-      examTarget: examData,
-    });
-  }, [appState.subjects, appState.dailyLogs, appState.semesterConfig?.exams, dbSessions, stats.streak, stats.pct, settings.studyGoals, settings.widgetSubjectIds, timerState.active, timerState.appMode]);
+    (async () => {
+      const [avatarPhoto, customBgData] = await Promise.all([
+        prepareWidgetImageDataUrl(widgetUserAvatar, 96, 0.84),
+        widgetConfig.bgMode === 'image' ? prepareWidgetImageDataUrl(widgetConfig.customBgImage, 340, 0.8) : Promise.resolve(undefined),
+      ]);
+
+      const chosenSet = new Set((settings.widgetSubjectIds || []).slice(0, 5));
+      const activeSubj = appState.subjects.find(s => s.units.some(u => u.subTopics.some(t => !t.completed))) || appState.subjects[0];
+
+      const widgetSubjects: import('./platform/widgetSync').ActiveSubjectWidgetData[] = await Promise.all(
+        appState.subjects.map(async sub => {
+          let done = 0, tot = 0;
+          sub.units.forEach(u => u.subTopics.forEach(t => { tot++; if (t.completed) done++; }));
+          const last = getLastActivity(sub);
+          const unit = (last && sub.units.find(u => u.id === last.unitId)) || getLastActiveUnit(sub);
+          let uDone = 0, uTot = 0;
+          if (unit) { uTot = unit.subTopics.length; uDone = unit.subTopics.filter(t => t.completed).length; }
+          const rawLogo = sub.image || (isImageAvatar(sub.icon) ? sub.icon : undefined);
+          const shouldEncodeLogo = Boolean(rawLogo && (chosenSet.has(sub.id) || sub.id === activeSubj?.id || chosenSet.size === 0));
+          const logoImage = shouldEncodeLogo ? await prepareWidgetImageDataUrl(rawLogo, 80, 0.82) : undefined;
+          return {
+            id: sub.id,
+            name: sub.name,
+            shortName: sub.shortName,
+            icon: !isImageAvatar(sub.icon) ? sub.icon : undefined,
+            logoImage,
+            iconShape: sub.iconShape,
+            color: sub.color,
+            percent: tot > 0 ? Math.round((done / tot) * 100) : 0,
+            completedTopics: done,
+            totalTopics: tot,
+            totalMinutes: Math.round(subjMinutesMap.get(sub.id)?.total ?? 0),
+            activeUnitId: unit?.id,
+            activeUnitName: unit ? unit.name.replace(/^Unit\s+\d+\s*:\s*/i, '') : undefined,
+            activeUnitPercent: uTot > 0 ? Math.round((uDone / uTot) * 100) : 0,
+            lastTopicId: last?.topicId,
+            lastTopicName: last?.topicName,
+            lastKind: last?.kind,
+            lastDate: last?.date,
+          };
+        }),
+      );
+
+      if (cancelled) return;
+      const activeSubjectData = (activeSubj && widgetSubjects.find(x => x.id === activeSubj.id)) || widgetSubjects[0];
+
+      updateNativeWidgets({
+        todayMinutes: todayMins,
+        totalMinutes: totalStudyMinutesAllTime,
+        todayTopics,
+        targetTopics,
+        streakDays: stats.streak,
+        syllabusPercent: stats.pct,
+        activeTimer: timerState.active,
+        timerDisplay: timerState.active ? (timerState.appMode === 'stopwatch' ? '⏱ Running' : '⏳ Running') : '25:00',
+        appTheme: appThemeIsDark ? 'dark' : 'light',
+        userProfile: {
+          name: widgetUserName,
+          avatarEmoji: !isImageAvatar(widgetUserAvatar) ? widgetUserAvatar : undefined,
+          avatarPhoto,
+        },
+        widgetConfig: {
+          ...widgetConfig,
+          customBgImage: undefined,
+          customBgData,
+        },
+        activeSubject: activeSubjectData,
+        subjects: widgetSubjects,
+        widgetSubjectIds: (settings.widgetSubjectIds || []).filter(id => appState.subjects.some(x => x.id === id)).slice(0, 5),
+        examTarget: examData,
+      });
+    })();
+
+    return () => { cancelled = true; };
+  }, [
+    appState.subjects,
+    appState.dailyLogs,
+    appState.semesterConfig?.exams,
+    dbSessions,
+    stats.streak,
+    stats.pct,
+    totalStudyMinutesAllTime,
+    settings.studyGoals,
+    settings.widgetSubjectIds,
+    timerState.active,
+    timerState.appMode,
+    widgetUserName,
+    widgetUserAvatar,
+    appThemeIsDark,
+    widgetConfig,
+  ]);
 
   // "Start focus" from a reminder notification.
   const timerActionsRef = useRef(timerActions);
@@ -2323,18 +2361,24 @@ function AppInner() {
         open={widgetModalOpen}
         onClose={() => setWidgetModalOpen(false)}
         todayMinutes={todayStudyMinutes}
+        totalMinutes={totalStudyMinutesAllTime}
         todayTopicsDone={todayTopicsDone}
         targetTopics={settings.studyGoals?.dailyTopics || 5}
         streakDays={stats.streak}
         syllabusPercent={stats.pct}
         timerDisplay={timerState.active ? (timerState.appMode === 'stopwatch' ? '⏱ Running' : '⏳ Running') : '25:00'}
         subjects={appState.subjects}
+        dailyLogs={appState.dailyLogs}
+        dbSessions={dbSessions}
         exams={appState.semesterConfig?.exams || []}
         widgetSubjectIds={settings.widgetSubjectIds || []}
         onWidgetSubjectsChange={ids => handleUpdateSettings({ widgetSubjectIds: ids })}
         initialTab={widgetTab}
         highlightSubjectId={widgetHighlightId}
         onOpenUnit={openUnitFromWidget}
+        userName={user.name}
+        userAvatar={user.avatar}
+        appTheme={appThemeIsDark ? 'dark' : 'light'}
       />
 
       <BottomSheet open={pomodoroOpen} onClose={() => { setPomodoroOpen(false); setPomodoroPreFill(null); }} title="⏱️ Focus Timer">

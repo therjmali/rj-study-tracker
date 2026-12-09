@@ -1,58 +1,93 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import SubjectWidgetPicker from './SubjectWidgetPicker';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Smartphone, Plus, Check, Clock, LayoutGrid, ChevronRight, HelpCircle, BookOpen, Calendar } from 'lucide-react';
+import {
+  Smartphone, Plus, Check, Clock, LayoutGrid, ChevronRight, HelpCircle,
+  BookOpen, Calendar, Palette, RotateCcw, Image as ImageIcon, Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { requestPinWidget, isPinWidgetSupported, WidgetType } from '../../platform/widgetSync';
-import { formatStudyTime } from '../../lib/utils';
-import type { Subject, ExamConfig } from '../../types';
+import { formatStudyTime, getSubjectMinutesMap } from '../../lib/utils';
+import { isImageAvatar } from '../../lib/avatar';
+import {
+  DEFAULT_WIDGET_CONFIG,
+  WIDGET_THEME_PRESETS,
+  fileToWidgetBgDataUrl,
+  resolveWidgetThemePreview,
+  useWidgetConfig,
+  type WidgetBgMode,
+  type WidgetSizePreset,
+} from '../../lib/widgetConfig';
+import type { Subject, ExamConfig, DailyLog, DbStudySession } from '../../types';
 
 interface Props {
   open: boolean;
   onClose: () => void;
   todayMinutes: number;
+  totalMinutes?: number;
   todayTopicsDone: number;
   targetTopics: number;
   streakDays: number;
   syllabusPercent: number;
   timerDisplay?: string;
   subjects?: Subject[];
+  dailyLogs?: DailyLog[];
+  dbSessions?: DbStudySession[];
   exams?: ExamConfig[];
   onOpenUnit?: (subjectId: string, unitId?: string, topicId?: string) => void;
-  /** Subjects the Subject widget shows (saved in settings). */
   widgetSubjectIds?: string[];
   onWidgetSubjectsChange?: (ids: string[]) => void;
-  /** Open on this tab (e.g. 'subject' when coming from a subject's or folder's menu). */
   initialTab?: 'study' | 'subject' | 'exam' | 'focus';
-  /** Emphasise this subject in the picker. */
   highlightSubjectId?: string;
+  userName?: string;
+  userAvatar?: string;
+  appTheme?: 'light' | 'dark';
 }
+
+const CUSTOM_COLOR_SWATCHES = ['#1B1F27', '#000000', '#FFFFFF', '#0E223D', '#0E2920', '#21163A', '#2B1618', '#FAF3E6'];
+const ACCENT_SWATCHES = ['', '#38BDF8', '#34D399', '#A855F7', '#FB923C', '#EC4899', '#EAB308'];
 
 export default function WidgetManagerModal({
   open,
   onClose,
   todayMinutes,
+  totalMinutes = 0,
   todayTopicsDone,
   targetTopics,
   streakDays,
   syllabusPercent,
   timerDisplay = '25:00',
   subjects = [],
+  dailyLogs,
+  dbSessions,
   exams = [],
   onOpenUnit,
   widgetSubjectIds = [],
   onWidgetSubjectsChange,
   initialTab,
   highlightSubjectId,
+  userName = 'Student',
+  userAvatar = '',
+  appTheme = 'dark',
 }: Props) {
   const [activeTab, setActiveTab] = useState<'study' | 'subject' | 'exam' | 'focus'>(initialTab ?? 'study');
   useEffect(() => { if (open) setActiveTab(initialTab ?? 'study'); }, [open, initialTab]);
   const [showManualGuide, setShowManualGuide] = useState(false);
+  const [showStudio, setShowStudio] = useState(true);
   const [pinnedWidgets, setPinnedWidgets] = useState<Record<string, boolean>>({});
+  const [widgetConfig, updateWidgetConfig] = useWidgetConfig();
+  const bgFileRef = useRef<HTMLInputElement>(null);
+
+  const subjectMinutesMap = useMemo(() => {
+    const rawMap = getSubjectMinutesMap(subjects, dailyLogs, dbSessions);
+    const out = new Map<string, number>();
+    rawMap.forEach((v, k) => out.set(k, Math.round(v.total)));
+    return out;
+  }, [subjects, dailyLogs, dbSessions]);
 
   if (!open) return null;
 
-  // Calculate upcoming exam
+  const themePreview = resolveWidgetThemePreview(widgetConfig, appTheme);
   const today = new Date().toLocaleDateString('en-CA');
   const now = new Date(today).getTime();
   const upcomingExam = exams
@@ -70,7 +105,7 @@ export default function WidgetManagerModal({
         setPinnedWidgets(prev => ({ ...prev, [type]: true }));
         const names: Record<WidgetType, string> = {
           study: 'Study Progress & Streak',
-          subject: 'Subject Mastery & Live Unit',
+          subject: 'Subject Mastery & Total Time',
           exam: 'Exam Countdown & Pace',
           focus: 'Quick Focus Timer',
         };
@@ -78,13 +113,64 @@ export default function WidgetManagerModal({
         return;
       }
     }
-
-    // Fallback: prompt manual launcher add
     setShowManualGuide(true);
     toast.info('To add widget: Long-press your home screen → Widgets → RJ Tracker Pro');
   };
 
+  const handleBgUpload = async (file?: File) => {
+    if (!file) return;
+    try {
+      const dataUrl = await fileToWidgetBgDataUrl(file);
+      updateWidgetConfig({ bgMode: 'image', customBgImage: dataUrl });
+      toast.success('Widget background image applied!');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Could not load image');
+    }
+  };
+
   const topicPct = Math.min(100, Math.round((todayTopicsDone / (targetTopics || 5)) * 100));
+  const useCustomBgImg = widgetConfig.bgMode === 'image' && !!widgetConfig.customBgImage;
+  const cardBgStyle = {
+    borderRadius: `${widgetConfig.cornerRadius}px`,
+    border: widgetConfig.showBorder ? `1px solid ${themePreview.border}` : 'none',
+    background: `linear-gradient(135deg, ${themePreview.bgStart}, ${themePreview.bgEnd})`,
+    opacity: widgetConfig.bgOpacity / 100,
+    boxShadow: '0 14px 30px rgba(0,0,0,0.32)',
+  } as const;
+  const pillStyle = {
+    backgroundColor: themePreview.light ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)',
+    border: `1px solid ${themePreview.light ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.12)'}`,
+  } as const;
+
+  const isCompact = widgetConfig.size === 'compact';
+  const isLarge = widgetConfig.size === 'large';
+  const padClass = isCompact ? 'p-3' : isLarge ? 'p-4 sm:p-5' : 'p-4';
+  const heroTextSize = isCompact ? 'text-lg' : isLarge ? 'text-2xl' : 'text-xl';
+  const goalTextSize = isCompact ? 'text-xs' : isLarge ? 'text-base' : 'text-sm';
+  const isPhotoAvatar = widgetConfig.headerIdentity === 'avatar' && isImageAvatar(userAvatar);
+  const avatarInitials = (userName || 'RJ').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'RJ';
+  const widgetTitle = widgetConfig.headerTitle.trim() || 'RJ TRACKER PRO';
+
+  const AvatarBadge = ({ sizeCls = 'w-6 h-6' }: { sizeCls?: string }) => (
+    <div
+      className={`${sizeCls} rounded-full overflow-hidden shrink-0 flex items-center justify-center font-black text-[10px] border-2`}
+      style={{
+        borderColor: themePreview.primaryStat,
+        background: isPhotoAvatar ? undefined : `linear-gradient(135deg, ${themePreview.primaryStat}, ${themePreview.goalStat})`,
+        color: '#ffffff',
+      }}
+    >
+      {widgetConfig.headerIdentity === 'app-logo' ? (
+        <span className="text-[11px]">🎓</span>
+      ) : isPhotoAvatar ? (
+        <img src={userAvatar} alt="" className="w-full h-full object-cover" />
+      ) : !isImageAvatar(userAvatar) && userAvatar ? (
+        <span className="text-xs leading-none">{userAvatar}</span>
+      ) : (
+        <span>{avatarInitials}</span>
+      )}
+    </div>
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -106,106 +192,108 @@ export default function WidgetManagerModal({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight flex items-center gap-1.5">
-                Android Home Screen Widgets
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary uppercase">v18.3</span>
+                Android Widget Studio
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/20 text-primary uppercase">PRO</span>
               </h2>
-              <p className="text-xs text-muted-foreground font-medium">Glanceable study stats, live subjects &amp; instant focus launcher</p>
+              <p className="text-xs text-muted-foreground font-medium">Custom themes, sizes, backgrounds, profile avatar &amp; total time</p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="w-8 h-8 rounded-full bg-muted/30 hover:bg-muted/50 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
           >
             ✕
           </button>
         </div>
 
-        {/* 4 Widget Category Selector Tabs */}
+        {/* 4 Widget Category Tabs */}
         <div className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-muted/25 border border-border/15 text-[11px] font-bold">
-          <button
-            onClick={() => setActiveTab('study')}
-            className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 ${
-              activeTab === 'study' ? 'bg-primary text-primary-foreground shadow-md font-black' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            <span className="truncate">Progress</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('subject')}
-            className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 ${
-              activeTab === 'subject' ? 'bg-primary text-primary-foreground shadow-md font-black' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span className="truncate">Subject</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('exam')}
-            className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 ${
-              activeTab === 'exam' ? 'bg-primary text-primary-foreground shadow-md font-black' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span className="truncate">Exams</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('focus')}
-            className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 ${
-              activeTab === 'focus' ? 'bg-primary text-primary-foreground shadow-md font-black' : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span className="truncate">Focus</span>
-          </button>
+          {([
+            ['study', LayoutGrid, 'Main'],
+            ['subject', BookOpen, 'Subject'],
+            ['exam', Calendar, 'Exams'],
+            ['focus', Clock, 'Focus'],
+          ] as const).map(([key, Icon, label]) => (
+            <button
+              key={key}
+              onClick={() => setActiveTab(key)}
+              className={`py-2 px-1 rounded-xl transition-all flex flex-col items-center gap-1 ${
+                activeTab === key ? 'bg-primary text-primary-foreground shadow-md font-black' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span className="truncate">{label}</span>
+            </button>
+          ))}
         </div>
 
-        {/* Widget 1: Daily Study Progress & Goals (4x2) */}
+        {/* Tab 1: Main Study Progress Widget */}
         {activeTab === 'study' && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                <LayoutGrid className="w-3.5 h-3.5 text-primary" /> Daily Progress &amp; Goals (4×2)
+                <LayoutGrid className="w-3.5 h-3.5 text-primary" /> Daily Progress &amp; Streak (4×2)
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground">Standard</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground capitalize">
+                {widgetConfig.size} · {themePreview.name}
+              </span>
             </div>
 
-            {/* Realistic Widget Render */}
-            <div
-              className="rounded-3xl p-4 border border-white/15 shadow-xl relative overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, #1A1F26 0%, #151920 100%)',
-                boxShadow: '0 12px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1)',
-              }}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-5 h-5 rounded-full bg-primary/30 flex items-center justify-center text-[10px]">⚡</div>
-                  <span className="text-[11px] font-black text-white uppercase tracking-wider">RJ TRACKER PRO</span>
+            <div className={`relative overflow-hidden ${padClass}`} style={cardBgStyle}>
+              {useCustomBgImg && (
+                <img src={widgetConfig.customBgImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none" />
+              )}
+              <div className="relative z-10 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AvatarBadge />
+                    <span className="text-[11px] font-black uppercase tracking-wider truncate" style={{ color: themePreview.titleText }}>
+                      {widgetTitle}
+                    </span>
+                  </div>
+                  {widgetConfig.showStreak && (
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0" style={{ ...pillStyle, color: themePreview.streakText }}>
+                      🔥 {streakDays}d
+                    </span>
+                  )}
                 </div>
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#242B35] border border-[#3B4654] text-[#FB923C]">
-                  🔥 {streakDays}d
-                </span>
-              </div>
 
-              <div className="grid grid-cols-2 gap-3 mt-3 pt-1">
+                <div className="grid grid-cols-2 gap-3 pt-0.5">
+                  <div>
+                    <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: themePreview.mutedText }}>TODAY&apos;S STUDY</p>
+                    <p className={`${heroTextSize} font-black font-mono mt-0.5 leading-tight`} style={{ color: themePreview.primaryStat }}>
+                      {formatStudyTime(todayMinutes)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[9px] font-bold uppercase tracking-wider" style={{ color: themePreview.mutedText }}>DAILY GOAL</p>
+                    <p className={`${goalTextSize} font-black font-mono mt-0.5 leading-tight`} style={{ color: themePreview.goalStat }}>
+                      {todayTopicsDone} / {targetTopics || 5} Topics
+                    </p>
+                  </div>
+                </div>
+
                 <div>
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">TODAY'S STUDY</p>
-                  <p className="text-xl font-black font-mono text-[#38BDF8] mt-0.5">{formatStudyTime(todayMinutes)}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">DAILY GOAL</p>
-                  <p className="text-sm font-black font-mono text-[#34D399] mt-0.5">{todayTopicsDone} / {targetTopics || 5} Topics</p>
-                </div>
-              </div>
-
-              <div className="mt-3">
-                <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                  <div className="h-full rounded-full bg-gradient-to-r from-[#E0764F] to-[#B4452B]" style={{ width: `${topicPct}%` }} />
-                </div>
-                <div className="flex items-center justify-between text-[9px] text-slate-500 mt-1 font-semibold">
-                  <span>{syllabusPercent}% Syllabus Complete</span>
-                  <span className="text-[#E0764F] font-bold">Tap to open ⚡</span>
+                  {widgetConfig.showProgressBar && (
+                    <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: themePreview.light ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.1)' }}>
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${topicPct}%`,
+                          background: `linear-gradient(90deg, ${themePreview.primaryStat}, ${themePreview.goalStat})`,
+                        }}
+                      />
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-[9px] mt-1.5 font-bold" style={{ color: themePreview.mutedText }}>
+                    <span className="truncate">
+                      {widgetConfig.showTotalTime ? `⏱ Total ${formatStudyTime(totalMinutes)} · ` : ''}{syllabusPercent}% Syllabus
+                    </span>
+                    {widgetConfig.showCtaFooter && (
+                      <span className="shrink-0 ml-2" style={{ color: themePreview.ctaText }}>Tap to open ⚡</span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -220,7 +308,7 @@ export default function WidgetManagerModal({
           </motion.div>
         )}
 
-        {/* Widget 2: Subject widget — choose which subjects, live preview, tap → resume where you last worked */}
+        {/* Tab 2: Subject Widget */}
         {activeTab === 'subject' && (
           <SubjectWidgetPicker
             subjects={subjects}
@@ -230,10 +318,14 @@ export default function WidgetManagerModal({
             onPin={() => handleAddWidget('subject')}
             pinned={!!pinnedWidgets['subject']}
             highlightId={highlightSubjectId}
+            subjectMinutesMap={subjectMinutesMap}
+            totalMinutes={totalMinutes}
+            widgetConfig={widgetConfig}
+            themePreview={themePreview}
           />
         )}
 
-        {/* Widget 3: Exam Countdown & Target Pace (4x1) */}
+        {/* Tab 3: Exam Countdown Widget */}
         {activeTab === 'exam' && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
             <div className="flex items-center justify-between">
@@ -243,37 +335,37 @@ export default function WidgetManagerModal({
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground">Target Tracker</span>
             </div>
 
-            {/* Realistic Exam Widget Render */}
-            <div
-              className="rounded-3xl p-4 border border-white/15 shadow-xl relative overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, #1A1F26 0%, #151920 100%)',
-                boxShadow: '0 12px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1)',
-              }}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <div className="w-4 h-4 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center text-[9px] font-bold">🎯</div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">EXAM COUNTDOWN</span>
+            <div className={`relative overflow-hidden ${padClass}`} style={cardBgStyle}>
+              {useCustomBgImg && (
+                <img src={widgetConfig.customBgImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none" />
+              )}
+              <div className="relative z-10">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <AvatarBadge sizeCls="w-5 h-5" />
+                    <span className="text-[10px] font-black uppercase tracking-wider truncate" style={{ color: themePreview.mutedText }}>EXAM COUNTDOWN</span>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ ...pillStyle, color: themePreview.mutedText }}>
+                    {upcomingExam?.date || 'Target Date'}
+                  </span>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#242B35] border border-[#3B4654] text-slate-300">
-                  {upcomingExam?.date || 'Target Date'}
-                </span>
-              </div>
 
-              <div className="flex items-center justify-between mt-2 pt-0.5">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-black text-white truncate">{upcomingExam?.label || 'Final Semester Exams'}</p>
-                  <p className="text-[10px] font-bold text-[#38BDF8] mt-0.5">
-                    {examDaysLeft > 0 ? `⚡ Target: ${examTargetPace} topics / day` : '⚡ Exam Today!'}
-                  </p>
+                <div className="flex items-center justify-between mt-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-black truncate" style={{ color: themePreview.titleText }}>{upcomingExam?.label || 'Final Semester Exams'}</p>
+                    <p className="text-[10px] font-bold mt-0.5" style={{ color: themePreview.primaryStat }}>
+                      {examDaysLeft > 0 ? `⚡ Target: ${examTargetPace} topics / day` : '⚡ Exam Today!'}
+                    </p>
+                  </div>
+                  <div className="px-3 py-1.5 rounded-2xl text-sm font-black shrink-0 ml-2 border" style={{ ...pillStyle, color: themePreview.streakText, borderColor: themePreview.ctaText }}>
+                    {examDaysLeft > 0 ? `${examDaysLeft} Days` : 'TODAY!'}
+                  </div>
                 </div>
-                <div className="px-3 py-1.5 rounded-2xl bg-[#241B18] border border-[#E0764F] text-[#FB923C] text-sm font-black shrink-0 ml-2">
-                  {examDaysLeft > 0 ? `${examDaysLeft} Days` : 'TODAY!'}
-                </div>
-              </div>
 
-              <p className="text-[8px] text-slate-500 mt-2 font-medium">Tap to view exam schedule &amp; target pace 🎯</p>
+                {widgetConfig.showCtaFooter && (
+                  <p className="text-[8.5px] mt-2 font-medium" style={{ color: themePreview.mutedText }}>Tap to view exam schedule &amp; target pace 🎯</p>
+                )}
+              </div>
             </div>
 
             <button
@@ -286,7 +378,7 @@ export default function WidgetManagerModal({
           </motion.div>
         )}
 
-        {/* Widget 4: Quick Focus Timer (2x2) */}
+        {/* Tab 4: Focus Widget */}
         {activeTab === 'focus' && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
             <div className="flex items-center justify-between">
@@ -296,24 +388,24 @@ export default function WidgetManagerModal({
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted/40 text-muted-foreground">Compact</span>
             </div>
 
-            {/* Compact Widget Render */}
-            <div
-              className="max-w-[200px] mx-auto rounded-3xl p-3.5 border border-white/15 shadow-xl text-center space-y-2"
-              style={{
-                background: 'linear-gradient(135deg, #1A1F26 0%, #151920 100%)',
-                boxShadow: '0 12px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1)',
-              }}
-            >
-              <div className="flex items-center justify-between text-[10px] font-bold">
-                <span className="text-[#E0764F]">⚡ FOCUS</span>
-                <span className="text-[#FB923C]">🔥 {streakDays}d</span>
-              </div>
-              <div>
-                <p className="text-2xl font-black font-mono text-white tracking-tight">{timerDisplay}</p>
-                <p className="text-[10px] text-slate-400 font-medium">Focus Ready</p>
-              </div>
-              <div className="h-7 rounded-xl bg-[#B4452B] text-white text-[10px] font-bold flex items-center justify-center gap-1 shadow-sm">
-                ⏱️ Start Study
+            <div className="max-w-[210px] mx-auto relative overflow-hidden p-3.5 text-center space-y-2" style={cardBgStyle}>
+              {useCustomBgImg && (
+                <img src={widgetConfig.customBgImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none" />
+              )}
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center justify-between text-[10px] font-bold">
+                  <span style={{ color: themePreview.ctaText }}>⚡ FOCUS</span>
+                  {widgetConfig.showStreak && <span style={{ color: themePreview.streakText }}>🔥 {streakDays}d</span>}
+                </div>
+                <div>
+                  <p className="text-2xl font-black font-mono tracking-tight" style={{ color: themePreview.titleText }}>{timerDisplay}</p>
+                  <p className="text-[10px] font-medium" style={{ color: themePreview.mutedText }}>
+                    {widgetConfig.showTotalTime && totalMinutes > 0 ? `⏱ Total ${formatStudyTime(totalMinutes)}` : 'Focus Ready'}
+                  </p>
+                </div>
+                <div className="h-7 rounded-xl bg-[#B4452B] text-white text-[10px] font-bold flex items-center justify-center gap-1 shadow-sm">
+                  ⏱️ Start Study
+                </div>
               </div>
             </div>
 
@@ -327,8 +419,291 @@ export default function WidgetManagerModal({
           </motion.div>
         )}
 
+        {/* Widget Customization Studio */}
+        <div className="pt-2 border-t border-border/15 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setShowStudio(v => !v)}
+              className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-foreground"
+            >
+              <Palette className="w-4 h-4 text-primary" />
+              Customize Theme, Size &amp; Background
+              <ChevronRight className={`w-4 h-4 text-muted-foreground transition-transform ${showStudio ? 'rotate-90' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => { updateWidgetConfig({ ...DEFAULT_WIDGET_CONFIG }); toast.success('Widget customization reset'); }}
+              className="text-[10px] font-bold text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
+            >
+              <RotateCcw className="w-3 h-3" /> Reset
+            </button>
+          </div>
+
+          {showStudio && (
+            <div className="space-y-3 rounded-2xl bg-muted/15 border border-border/15 p-3">
+              {/* Theme Swatches */}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">Theme Skin</p>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                  {WIDGET_THEME_PRESETS.map(p => {
+                    const active = widgetConfig.theme === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => updateWidgetConfig({ theme: p.id, bgMode: widgetConfig.bgMode === 'image' ? 'image' : 'theme' })}
+                        className={`rounded-xl p-1.5 border text-left transition-all flex items-center gap-1.5 ${
+                          active ? 'border-primary ring-1 ring-primary bg-primary/10' : 'border-border/20 bg-card/40 hover:bg-card/70'
+                        }`}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full shrink-0 border border-white/20"
+                          style={{ background: `linear-gradient(135deg, ${p.bgStart}, ${p.bgEnd})` }}
+                        />
+                        <span className="text-[10px] font-bold text-foreground truncate">{p.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Size + Identity + Subject Logo Shape */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Text &amp; Padding Size</p>
+                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-muted/30">
+                    {(['compact', 'standard', 'large'] as WidgetSizePreset[]).map(sz => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => updateWidgetConfig({ size: sz })}
+                        className={`py-1 rounded-lg text-[10px] font-bold capitalize transition-all ${
+                          widgetConfig.size === sz ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Main Widget Icon</p>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-muted/30">
+                    <button
+                      type="button"
+                      onClick={() => updateWidgetConfig({ headerIdentity: 'avatar' })}
+                      className={`py-1 rounded-lg text-[10px] font-bold transition-all ${
+                        widgetConfig.headerIdentity === 'avatar' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Profile Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateWidgetConfig({ headerIdentity: 'app-logo' })}
+                      className={`py-1 rounded-lg text-[10px] font-bold transition-all ${
+                        widgetConfig.headerIdentity === 'app-logo' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      App Logo
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Background Type */}
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Background Style</p>
+                <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-muted/30 mb-2">
+                  {([
+                    ['theme', 'Theme'],
+                    ['custom-color', 'Solid'],
+                    ['gradient', 'Gradient'],
+                    ['image', 'Photo'],
+                  ] as [WidgetBgMode, string][]).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => {
+                        if (mode === 'image' && !widgetConfig.customBgImage) {
+                          bgFileRef.current?.click();
+                        } else {
+                          updateWidgetConfig({ bgMode: mode });
+                        }
+                      }}
+                      className={`py-1 rounded-lg text-[10px] font-bold transition-all ${
+                        widgetConfig.bgMode === mode ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {(widgetConfig.bgMode === 'custom-color' || widgetConfig.bgMode === 'gradient') && (
+                  <div className="flex items-center flex-wrap gap-1.5">
+                    {CUSTOM_COLOR_SWATCHES.map(hex => (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => updateWidgetConfig({ customBgColor: hex })}
+                        className={`w-6 h-6 rounded-full border ${widgetConfig.customBgColor.toUpperCase() === hex ? 'ring-2 ring-primary border-white' : 'border-border/40'}`}
+                        style={{ backgroundColor: hex }}
+                        aria-label={`Color ${hex}`}
+                      />
+                    ))}
+                    <input
+                      type="color"
+                      value={widgetConfig.customBgColor}
+                      onChange={e => updateWidgetConfig({ customBgColor: e.target.value })}
+                      className="w-7 h-6 rounded cursor-pointer border border-border/30 bg-transparent"
+                      title="Custom start color"
+                    />
+                    {widgetConfig.bgMode === 'gradient' && (
+                      <input
+                        type="color"
+                        value={widgetConfig.customGradientEnd}
+                        onChange={e => updateWidgetConfig({ customGradientEnd: e.target.value })}
+                        className="w-7 h-6 rounded cursor-pointer border border-border/30 bg-transparent"
+                        title="Gradient end color"
+                      />
+                    )}
+                  </div>
+                )}
+
+                <input
+                  ref={bgFileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={e => handleBgUpload(e.target.files?.[0])}
+                />
+                {widgetConfig.bgMode === 'image' && (
+                  <div className="flex items-center gap-2 mt-1">
+                    <button
+                      type="button"
+                      onClick={() => bgFileRef.current?.click()}
+                      className="h-8 px-3 rounded-xl bg-primary/15 text-primary text-[10px] font-bold inline-flex items-center gap-1.5"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      {widgetConfig.customBgImage ? 'Change Photo' : 'Pick Wallpaper Photo'}
+                    </button>
+                    {widgetConfig.customBgImage && (
+                      <button
+                        type="button"
+                        onClick={() => updateWidgetConfig({ customBgImage: '', bgMode: 'theme' })}
+                        className="h-8 px-2.5 rounded-xl bg-destructive/15 text-destructive text-[10px] font-bold inline-flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Remove
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Opacity & Corner Radius */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="flex justify-between text-[10px] font-bold text-muted-foreground mb-1">
+                    <span>Opacity</span><span>{widgetConfig.bgOpacity}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={25}
+                    max={100}
+                    value={widgetConfig.bgOpacity}
+                    onChange={e => updateWidgetConfig({ bgOpacity: Number(e.target.value) })}
+                    className="w-full accent-primary h-1.5"
+                  />
+                </div>
+                <div>
+                  <div className="flex justify-between text-[10px] font-bold text-muted-foreground mb-1">
+                    <span>Corners</span><span>{widgetConfig.cornerRadius}dp</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={10}
+                    max={32}
+                    value={widgetConfig.cornerRadius}
+                    onChange={e => updateWidgetConfig({ cornerRadius: Number(e.target.value) })}
+                    className="w-full accent-primary h-1.5"
+                  />
+                </div>
+              </div>
+
+              {/* Accent & Title */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Highlight Accent</p>
+                  <div className="flex items-center gap-1.5">
+                    {ACCENT_SWATCHES.map((hex, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => updateWidgetConfig({ accentColor: hex })}
+                        className={`w-5 h-5 rounded-full border flex items-center justify-center text-[8px] font-bold ${
+                          widgetConfig.accentColor === hex ? 'ring-2 ring-primary border-white' : 'border-border/40'
+                        }`}
+                        style={{ backgroundColor: hex || 'transparent' }}
+                        title={hex || 'Theme default'}
+                      >
+                        {!hex && 'Auto'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Custom Header Label</p>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={widgetConfig.headerTitle}
+                    onChange={e => updateWidgetConfig({ headerTitle: e.target.value })}
+                    placeholder="RJ TRACKER PRO"
+                    className="w-full h-7 rounded-xl bg-background/60 border border-border/30 px-2.5 text-[11px] font-semibold text-foreground"
+                  />
+                </div>
+              </div>
+
+              {/* Element Toggles */}
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {([
+                  ['showTotalTime', '⏱ Total Time'],
+                  ['showStreak', '🔥 Streak'],
+                  ['showProgressBar', 'Progress Bar'],
+                  ['showCtaFooter', 'Tap Hint'],
+                  ['showBorder', 'Border'],
+                ] as const).map(([key, label]) => {
+                  const active = Boolean(widgetConfig[key]);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => updateWidgetConfig({ [key]: !active })}
+                      className={`px-2.5 py-1 rounded-xl text-[10px] font-bold border transition-all ${
+                        active ? 'bg-primary/15 border-primary/40 text-primary' : 'bg-muted/20 border-border/20 text-muted-foreground'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}{label}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => updateWidgetConfig({ subjectLogoShape: widgetConfig.subjectLogoShape === 'circle' ? 'rounded' : 'circle' })}
+                  className="px-2.5 py-1 rounded-xl text-[10px] font-bold border bg-muted/20 border-border/20 text-foreground"
+                >
+                  Logo: {widgetConfig.subjectLogoShape === 'circle' ? 'Circle' : 'Rounded'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* Manual launcher guide */}
-        <div className="pt-2 border-t border-border/15">
+        <div className="pt-1">
           <button
             onClick={() => setShowManualGuide(!showManualGuide)}
             className="w-full flex items-center justify-between p-3 rounded-2xl bg-muted/20 border border-border/15 text-left text-xs text-muted-foreground hover:text-foreground transition-colors"
@@ -349,7 +724,7 @@ export default function WidgetManagerModal({
               >
                 <div className="flex items-start gap-2">
                   <span className="w-5 h-5 rounded-full bg-primary/15 text-primary text-[11px] font-black flex items-center justify-center shrink-0">1</span>
-                  <p>Long-press any empty area on your Android phone's home screen launcher.</p>
+                  <p>Long-press any empty area on your Android phone&apos;s home screen launcher.</p>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="w-5 h-5 rounded-full bg-primary/15 text-primary text-[11px] font-black flex items-center justify-center shrink-0">2</span>

@@ -7,6 +7,7 @@ import { APP_VERSION } from '../../types';
 import { getStats } from '../../lib/gamification';
 import { formatStudyTime, getUnifiedTotalMinutes, getEffectiveDayMinutes, getLocalDateStr } from '../../lib/utils';
 import { completionsOn } from '../../lib/topicActivity';
+import { isDarkCanvas } from '../../hooks/useTheme';
 import SettingsHub from '../settings/SettingsHub';
 import ProfileEditorSheet, { COVER_GRADIENTS } from './ProfileEditorSheet';
 import StatusStrip from '../data/StatusStrip';
@@ -194,15 +195,21 @@ export default function ProfilePage(props: Props) {
         open={widgetModalOpen}
         onClose={() => setWidgetModalOpen(false)}
         todayMinutes={getEffectiveDayMinutes(subjects, dailyLogs, getLocalDateStr(), dbSessions)}
+        totalMinutes={Math.round(getUnifiedTotalMinutes(subjects, dbSessions, dailyLogs))}
         todayTopicsDone={subjects.reduce((a, s) => a + s.units.reduce((b, u) => b + u.subTopics.reduce((c, t) => c + completionsOn(t, getLocalDateStr()), 0), 0), 0)}
         targetTopics={settings.studyGoals?.dailyTopics || 5}
         streakDays={stats.streak}
         syllabusPercent={pct}
         subjects={subjects}
+        dailyLogs={dailyLogs}
+        dbSessions={dbSessions}
         exams={exams}
         onOpenUnit={onOpenUnit}
         widgetSubjectIds={settings.widgetSubjectIds || []}
         onWidgetSubjectsChange={ids => onUpdateSettings({ ...settings, widgetSubjectIds: ids })}
+        userName={user.name}
+        userAvatar={user.avatar}
+        appTheme={isDarkCanvas(settings.themeMode ?? 'bitchord', settings.glassTone ?? 'auto') ? 'dark' : 'light'}
       />
 
       {/* Full-screen photo viewer */}
