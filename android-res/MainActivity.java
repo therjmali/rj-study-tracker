@@ -7,6 +7,7 @@ import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
+import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ShortcutInfo;
@@ -44,6 +45,8 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import org.json.JSONObject;
+
 import java.lang.ref.WeakReference;
 import java.util.List;
 
@@ -230,6 +233,13 @@ public class MainActivity extends BridgeActivity {
     }
   };
 
+  /** Called by {@link WidgetPinReceiver}: the launcher confirmed that the user added a widget. */
+  static void notifyWidgetPinned(String kind) {
+    MainActivity a = current.get();
+    if (a == null) return;
+    a.js("window.dispatchEvent(new CustomEvent('rj:widget-pinned',{detail:{kind:" + JSONObject.quote(kind == null ? "" : kind) + "}}))");
+  }
+
   private void js(final String script) {
     if (getBridge() == null || getBridge().getWebView() == null) return;
     final WebView wv = getBridge().getWebView();
@@ -404,10 +414,55 @@ public class MainActivity extends BridgeActivity {
           providerClass = StudyWidgetProvider.class;
         }
         ComponentName provider = new ComponentName(MainActivity.this, providerClass);
-        return mgr.requestPinAppWidget(provider, null, null);
+        String kindName = "study";
+        if (providerClass == FocusWidgetProvider.class) kindName = "focus";
+        else if (providerClass == SubjectWidgetProvider.class) kindName = "subject";
+        else if (providerClass == ExamWidgetProvider.class) kindName = "exam";
+        PendingIntent success = null;
+        try {
+          Intent cb = new Intent(MainActivity.this, WidgetPinReceiver.class).putExtra("kind", kindName);
+          success = PendingIntent.getBroadcast(MainActivity.this, 9100 + Math.abs(kindName.hashCode() % 50), cb,
+              PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        } catch (Throwable ignored) {}
+        return mgr.requestPinAppWidget(provider, null, success);
       } catch (Throwable t) {
         return false;
       }
+    }
+
+    /**
+     * Renders the REAL widget (same RemoteViews as the home screen) and returns it asynchronously as a PNG:
+     * window event "rj:widget-preview" {id, ok, dataUrl, w, h, error}. Request: {id, kind, wDp, hDp, cfg}.
+     */
+    @JavascriptInterface
+    public void renderWidgetPreview(String reqJson) {
+      try {
+        WidgetEngine.renderPreviewAsync(MainActivity.this, reqJson, new WidgetEngine.PreviewCallback() {
+          @Override public void onResult(String reqId, boolean ok, String dataUrl, int wPx, int hPx, String error) {
+            String detail = "{id:" + JSONObject.quote(reqId == null ? "" : reqId) + ",ok:" + ok + ",w:" + wPx + ",h:" + hPx
+                + (ok ? ",dataUrl:" + JSONObject.quote(dataUrl) : ",error:" + JSONObject.quote(error == null ? "" : error)) + "}";
+            js("window.dispatchEvent(new CustomEvent('rj:widget-preview',{detail:" + detail + "}))");
+          }
+        });
+      } catch (Throwable ignored) {}
+    }
+
+    /** JSON: installed widgets with their real size, last render mode and last error (Widget health). */
+    @JavascriptInterface
+    public String getWidgetStatus() {
+      try {
+        return WidgetEngine.statusJson(MainActivity.this);
+      } catch (Throwable t) {
+        return "{}";
+      }
+    }
+
+    /** Re-renders every installed widget from the stored data right now. */
+    @JavascriptInterface
+    public void refreshWidgets() {
+      try {
+        WidgetEngine.updateAllAsync(MainActivity.this);
+      } catch (Throwable ignored) {}
     }
 
     /** window.RJNative.setBars("#ecdfc8", true) */

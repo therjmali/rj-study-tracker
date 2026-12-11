@@ -1,6 +1,6 @@
 {
   "name": "rj-study-tracker",
-  "version": "22.9.0",
+  "version": "22.10.0",
   "private": true,
   "description": "RJ Tracker Pro — a private, offline-first study tracker for nursing exam preparation (B.Sc. Nursing, NORCET).",
   "type": "module",
@@ -12,6 +12,7 @@
     "dev:server": "node server/index.mjs",
     "test:server": "node --test server/test/api.test.mjs server/test/merge3.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:widgets": "node scripts/check-widget-layouts.mjs",
     "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/check-csp.mjs",
     "build:fast": "vite build",
     "preview": "vite preview",

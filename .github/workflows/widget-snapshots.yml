@@ -1,0 +1,71 @@
+name: Widget snapshots
+
+# Renders EVERY widget (all kinds × sizes × themes/options) on a real Android emulator through the same
+# RemoteViews path the launcher uses. Fails if any widget layout cannot be inflated or comes out blank, and
+# publishes the PNGs to the `widget-snapshots` branch so the real look can be reviewed without a phone.
+# Run it from Actions → Widget snapshots → Run workflow (or push a branch named verify/*).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['verify/**']
+
+permissions:
+  contents: write
+
+jobs:
+  snapshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+
+      - run: npm ci
+
+      - name: Widget layout guard
+        run: npm run check:widgets
+
+      - name: Build web bundle
+        run: VITE_BASE=/ npm run build
+
+      - name: Prepare Android project
+        run: |
+          VERSION_NAME=$(node -p "require('./package.json').version")
+          scripts/android-prepare.sh "$VERSION_NAME" "${{ github.run_number }}"
+
+      - name: Add the instrumented render test
+        run: |
+          mkdir -p android/app/src/androidTest/java/app/rjtracker/pro
+          cp android-res/androidTest/WidgetRenderInstrumentedTest.java android/app/src/androidTest/java/app/rjtracker/pro/
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Render every widget on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash scripts/widget-snapshots.sh
+
+      - name: Publish snapshots (widget-snapshots branch)
+        if: always()
+        run: |
+          [ -d snapshots ] || exit 0
+          cd snapshots
+          git init -q
+          git checkout -q -b widget-snapshots
+          git add -A
+          git -c user.name="github-actions" -c user.email="actions@users.noreply.github.com" commit -qm "Widget snapshots for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" widget-snapshots

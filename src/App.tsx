@@ -28,7 +28,7 @@ import { countDueTopics } from './lib/srs';
 import type { AppTab, Subject, DailyLog, AppState, HistoryEntry, UserSettings, ExamConfig, TrashItem, StoreState, Folder, Reminder, StudentMode, DbStudySession } from './types';
 import { getLocalDateStr, normalizeSubjectId, getLastActiveUnit, getEffectiveDayMinutes, getUnifiedTotalMinutes, getSubjectMinutesMap } from './lib/utils';
 import { isImageAvatar } from './lib/avatar';
-import { useWidgetConfig, prepareWidgetImageDataUrl } from './lib/widgetConfig';
+import { useWidgetStore, buildNativeWidgetConfigs, prepareWidgetImageDataUrl, prepareWidgetLogo } from './lib/widgetConfig';
 import { DEFAULT_SETTINGS } from './types';
 import { getDueReminders, getTodayStr } from './lib/reminderUtils';
 import { getAppName } from './lib/brandConfig';
@@ -1397,7 +1397,7 @@ function AppInner() {
     : null;
   useEffect(() => { registerBackupContext(() => backupCtxRef.current); }, []);
 
-  const [widgetConfig] = useWidgetConfig();
+  const { store: widgetStore } = useWidgetStore();
   const appThemeIsDark = isDarkCanvas(settings.themeMode ?? 'bitchord', settings.glassTone ?? 'auto');
   const totalStudyMinutesAllTime = useMemo(
     () => Math.round(getUnifiedTotalMinutes(appState.subjects, dbSessions, appState.dailyLogs)),
@@ -1422,6 +1422,7 @@ function AppInner() {
     const subjMinutesMap = getSubjectMinutesMap(appState.subjects, appState.dailyLogs, dbSessions);
 
     let examData: import('./platform/widgetSync').ExamWidgetData | undefined;
+    let upcomingExams: import('./platform/widgetSync').ExamListItem[] = [];
     const exams = appState.semesterConfig?.exams || [];
     if (exams.length > 0) {
       const now = new Date(today).getTime();
@@ -1429,6 +1430,12 @@ function AppInner() {
         .map(x => ({ ...x, time: new Date(x.date).getTime() }))
         .filter(x => !isNaN(x.time) && x.time >= now)
         .sort((a, b) => a.time - b.time)[0];
+      upcomingExams = exams
+        .map(x => ({ id: x.id, title: x.label, date: x.date, time: new Date(x.date).getTime() }))
+        .filter(x => !isNaN(x.time) && x.time >= now)
+        .sort((a, b) => a.time - b.time)
+        .slice(0, 12)
+        .map(({ id, title, date }) => ({ id, title, date }));
       if (upcoming) {
         const diffDays = Math.ceil((upcoming.time - now) / (1000 * 60 * 60 * 24));
         examData = {
@@ -1440,14 +1447,19 @@ function AppInner() {
       }
     }
 
-    (async () => {
-      const [avatarPhoto, customBgData] = await Promise.all([
-        prepareWidgetImageDataUrl(widgetUserAvatar, 96, 0.84),
-        widgetConfig.bgMode === 'image' ? prepareWidgetImageDataUrl(widgetConfig.customBgImage, 340, 0.8) : Promise.resolve(undefined),
-      ]);
+    // Debounced: dragging a slider in Widget Studio changes the config many times a second.
+    const timer = setTimeout(() => { void (async () => {
+      const avatarPhoto = await prepareWidgetImageDataUrl(widgetUserAvatar, 96, 0.84);
 
       const chosenSet = new Set((settings.widgetSubjectIds || []).slice(0, 5));
       const activeSubj = appState.subjects.find(s => s.units.some(u => u.subTopics.some(t => !t.completed))) || appState.subjects[0];
+      // Logos: every subject the widgets may show (chosen + active + the first 20 that have one) — each widget
+      // instance can pick its own subjects in the Android picker, so not only the app-level selection.
+      const logoSubjectIds = new Set<string>([...chosenSet, ...(activeSubj ? [activeSubj.id] : [])]);
+      for (const sub of appState.subjects) {
+        if (logoSubjectIds.size >= 26) break;
+        if (sub.image || isImageAvatar(sub.icon)) logoSubjectIds.add(sub.id);
+      }
 
       const widgetSubjects: import('./platform/widgetSync').ActiveSubjectWidgetData[] = await Promise.all(
         appState.subjects.map(async sub => {
@@ -1458,14 +1470,16 @@ function AppInner() {
           let uDone = 0, uTot = 0;
           if (unit) { uTot = unit.subTopics.length; uDone = unit.subTopics.filter(t => t.completed).length; }
           const rawLogo = sub.image || (isImageAvatar(sub.icon) ? sub.icon : undefined);
-          const shouldEncodeLogo = Boolean(rawLogo && (chosenSet.has(sub.id) || sub.id === activeSubj?.id || chosenSet.size === 0));
-          const logoImage = shouldEncodeLogo ? await prepareWidgetImageDataUrl(rawLogo, 80, 0.82) : undefined;
+          const prepared = rawLogo && logoSubjectIds.has(sub.id) ? await prepareWidgetLogo(rawLogo, 80) : {};
+          const logoImage = prepared.dataUrl;
+          const logoUrl = prepared.url;
           return {
             id: sub.id,
             name: sub.name,
             shortName: sub.shortName,
             icon: !isImageAvatar(sub.icon) ? sub.icon : undefined,
             logoImage,
+            logoUrl,
             iconShape: sub.iconShape,
             color: sub.color,
             percent: tot > 0 ? Math.round((done / tot) * 100) : 0,
@@ -1501,19 +1515,17 @@ function AppInner() {
           avatarEmoji: !isImageAvatar(widgetUserAvatar) ? widgetUserAvatar : undefined,
           avatarPhoto,
         },
-        widgetConfig: {
-          ...widgetConfig,
-          customBgImage: undefined,
-          customBgData,
-        },
+        payloadDate: today,
+        widgetConfigs: buildNativeWidgetConfigs(widgetStore),
         activeSubject: activeSubjectData,
         subjects: widgetSubjects,
         widgetSubjectIds: (settings.widgetSubjectIds || []).filter(id => appState.subjects.some(x => x.id === id)).slice(0, 5),
         examTarget: examData,
+        exams: upcomingExams,
       });
-    })();
+    })(); }, 220);
 
-    return () => { cancelled = true; };
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [
     appState.subjects,
     appState.dailyLogs,
@@ -1529,7 +1541,7 @@ function AppInner() {
     widgetUserName,
     widgetUserAvatar,
     appThemeIsDark,
-    widgetConfig,
+    widgetStore,
   ]);
 
   // "Start focus" from a reminder notification.

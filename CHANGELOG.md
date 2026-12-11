@@ -1,5 +1,23 @@
 # Changelog
 
+## 22.10.0 — Widget Studio 2.0: Blank Main Widget Fixed, Live “Real Widget” Preview, Per-Widget Styling & Custom Subject Logos
+
+**🛠️ Fixes (root causes, not patches)**
+- **Main widget showed a white box with a spinner:** `rj_widget_study.xml` (and the Exam & Focus layouts) used `<Space>`, which Android's `RemoteViews` refuses to inflate — so the launcher never drew the widget. All four layouts were rebuilt with allowed views only, and a **build-time guard** (`scripts/check-widget-layouts.mjs`, part of `npm test` and the APK pipeline) now fails the build if a disallowed view or a missing id/drawable ever sneaks in again.
+- **“Non-sense” corners and a different look than the preview:** the background was drawn at a guessed aspect ratio (`MIN_WIDTH × MIN_HEIGHT`) and then stretched to the real widget size, with a second dark rounded background hiding underneath. Backgrounds are now rendered at the widget's **real pixel size** (portrait `MIN_WIDTH × MAX_HEIGHT`, landscape `MAX_WIDTH × MIN_HEIGHT`, Android 12+ size list), with anti-aliased corners, and the stray root background is gone.
+- **Subject logo showed a 🎥 emoji instead of the real logo:** the web view can *display* a remote logo but not read it back (CSP/CORS), and only app-selected subjects were encoded at all. Logos are now prepared for **every subject a widget can show**; images the web view cannot read are downloaded and cached by Android itself.
+- **Preview dimmed the text when “opacity” was lowered** (the real widget never did) — fixed by making the preview the real widget (see below).
+- **Stale “Today” after midnight:** widgets now refresh themselves just after midnight, after clock/time-zone changes and right after an app update, and zero yesterday's “today” figures even if the app has not been opened.
+- **Never blank again:** if the full widget cannot be delivered, Android falls back to a lighter one, then to a plain text widget — and **Widget health** (Studio) shows exactly which mode each widget is in and why.
+
+**✨ New**
+- **Live preview = the real widget.** Studio now asks Android to render the very same `RemoteViews` the home screen uses and shows that image (size chips 4×1 … 4×4, light/dark/scenic backdrops). Web/PWA keeps an approximate preview.
+- **Per-widget styling:** Main, Subject, Exam and Focus each have their own settings, plus **“Use this style on all widgets”** and **Reset**. Existing shared settings are migrated automatically.
+- **More options, all wired end-to-end:** 12 theme skins (new Midnight, Rose, Mint), text colour (auto/light/dark for photo or see-through backgrounds), fine text size 80–140 %, corner radius 0–40 dp, opacity 0–100 %, border width, gradient direction, photo background with dimming, accent colour picker, header icon/title, content toggles, tap action (Today / Home / Timer / Exams), Subject rows & sort order, per-subject time & last topic, Exam picker + weeks/days countdown, Focus button label.
+- **Subject widget logos:** per subject choose **Subject logo**, **Emoji**, **Initials** or **Upload your own picture** (widget-only), plus logo shape (rounded/circle/square) and size.
+- **Real pin confirmation:** the button now says “Waiting for you to confirm…” and flips to “Added ✓” only when the launcher actually adds the widget.
+- **Responsive layouts:** each widget adapts from 1 row to 4 rows (labels, bars, footers and rows appear only when they fit); Android 12+ widget picker shows a static preview.
+
 ## 22.9.0 — Ultra-Premium Adaptive Widgets: Zero Overlap, Studio Themes, Sizes, Profile Photo & Subject Logos
 
 **📱 Complete Widget Engine & Studio Overhaul**

@@ -1,85 +1,85 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Main widget: Daily progress & streak.
+     RemoteViews allows ONLY FrameLayout / LinearLayout / RelativeLayout / GridLayout and a few widgets
+     (TextView, ImageView, ProgressBar, ...). <Space> and <View> are NOT allowed — a layout that uses them
+     fails to inflate in the launcher and the widget stays blank. Flexible gaps are empty FrameLayouts. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/rj_widget_study_root"
+    android:id="@+id/rjw_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/rj_widget_bg">
+    android:layout_height="match_parent">
 
     <ImageView
-        android:id="@+id/rj_widget_bg_img"
+        android:id="@+id/rjw_bg"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="fitXY" />
 
     <LinearLayout
-        android:id="@+id/rj_widget_study_content"
+        android:id="@+id/rjw_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="13dp">
+        android:padding="12dp">
 
-        <!-- Header: User Profile Photo / Avatar + Title + Streak Badge -->
         <LinearLayout
-            android:id="@+id/rj_widget_header"
+            android:id="@+id/rjw_s_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
-                android:id="@+id/rj_widget_avatar"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:id="@+id/rjw_s_avatar"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_marginEnd="8dp"
                 android:contentDescription="Profile"
-                android:scaleType="fitCenter"
-                android:src="@mipmap/ic_launcher_round" />
+                android:scaleType="fitCenter" />
 
             <TextView
-                android:id="@+id/rj_widget_title"
+                android:id="@+id/rjw_s_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:letterSpacing="0.06"
-                android:singleLine="true"
+                android:maxLines="1"
                 android:text="RJ TRACKER PRO"
                 android:textColor="#F1F5F9"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/rj_widget_streak_badge"
+                android:id="@+id/rjw_s_streak"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/rj_widget_pill"
+                android:includeFontPadding="false"
+                android:maxLines="1"
                 android:paddingStart="8dp"
                 android:paddingTop="3dp"
                 android:paddingEnd="8dp"
                 android:paddingBottom="3dp"
-                android:singleLine="true"
                 android:text="🔥 0d"
                 android:textColor="#FB923C"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <Space
-            android:id="@+id/rj_widget_spacer_top"
-            android:layout_width="1dp"
+        <FrameLayout
+            android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <!-- Stats Row: Today Study + Daily Goal (never overlapped by bottom row) -->
         <LinearLayout
-            android:id="@+id/rj_widget_stats_row"
+            android:id="@+id/rjw_s_stats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:baselineAligned="false"
-            android:gravity="center_vertical"
+            android:gravity="bottom"
             android:orientation="horizontal">
 
             <LinearLayout
@@ -89,27 +89,29 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/rj_widget_primary_label"
+                    android:id="@+id/rjw_s_label_today"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:letterSpacing="0.05"
-                    android:singleLine="true"
+                    android:maxLines="1"
                     android:text="TODAY'S STUDY"
                     android:textColor="#94A3B8"
                     android:textSize="9sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/rj_widget_study_time"
+                    android:id="@+id/rjw_s_time"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:ellipsize="end"
-                    android:singleLine="true"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
                     android:text="0h 00m"
                     android:textColor="#38BDF8"
-                    android:textSize="19sp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -122,26 +124,28 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/rj_widget_goal_label"
+                    android:id="@+id/rjw_s_label_goal"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:gravity="end"
+                    android:includeFontPadding="false"
                     android:letterSpacing="0.05"
-                    android:singleLine="true"
+                    android:maxLines="1"
                     android:text="DAILY GOAL"
                     android:textColor="#94A3B8"
                     android:textSize="9sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/rj_widget_topics_text"
+                    android:id="@+id/rjw_s_goal"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:ellipsize="end"
                     android:gravity="end"
-                    android:singleLine="true"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
                     android:text="0 / 5 Topics"
                     android:textColor="#34D399"
                     android:textSize="14sp"
@@ -149,53 +153,52 @@
             </LinearLayout>
         </LinearLayout>
 
-        <Space
-            android:id="@+id/rj_widget_spacer_bottom"
-            android:layout_width="1dp"
+        <FrameLayout
+            android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <!-- Bottom Progress Bar & Total Time / Syllabus Status -->
         <LinearLayout
-            android:id="@+id/rj_widget_bottom_block"
+            android:id="@+id/rjw_s_bottom"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:orientation="vertical">
 
             <ImageView
-                android:id="@+id/rj_widget_progress_img"
+                android:id="@+id/rjw_s_bar"
                 android:layout_width="match_parent"
-                android:layout_height="5dp"
+                android:layout_height="6dp"
                 android:importantForAccessibility="no"
                 android:scaleType="fitXY" />
 
             <LinearLayout
-                android:id="@+id/rj_widget_footer_row"
+                android:id="@+id/rjw_s_footer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="5dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/rj_widget_syllabus_text"
+                    android:id="@+id/rjw_s_syllabus"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:ellipsize="end"
-                    android:singleLine="true"
-                    android:text="⏱ Total 0m · 0% Complete"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="⏱ Total 0m · 0% Syllabus"
                     android:textColor="#94A3B8"
                     android:textSize="9sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/rj_widget_cta"
+                    android:id="@+id/rjw_s_cta"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:singleLine="true"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
                     android:text="Tap to open ⚡"
                     android:textColor="#E0764F"
                     android:textSize="9sp"

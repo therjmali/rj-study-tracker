@@ -8,6 +8,7 @@
     android:minResizeHeight="70dp"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/rj_widget_focus"
+    android:initialLayout="@layout/rj_widget_loading"
+    android:previewLayout="@layout/rj_widget_preview_focus"
     android:widgetCategory="home_screen"
     android:description="@string/rj_widget_focus_desc" />

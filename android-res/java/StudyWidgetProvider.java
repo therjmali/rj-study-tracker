@@ -1,30 +1,25 @@
 package app.rjtracker.pro;
 
-import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Bundle;
-import android.text.TextUtils;
-import android.view.View;
-import android.widget.RemoteViews;
 
-import org.json.JSONObject;
-
+/**
+ * Study widget provider. All rendering lives in {@link WidgetEngine}; this class only schedules the work off the
+ * main thread (goAsync) and keeps the midnight refresh alarm armed.
+ */
 public class StudyWidgetProvider extends AppWidgetProvider {
 
   @Override
   public void onUpdate(final Context context, final AppWidgetManager appWidgetManager, final int[] appWidgetIds) {
     final PendingResult pr = goAsync();
-    WidgetRenderer.updateOnBackground(context, new Runnable() {
+    WidgetRenderer.EXEC.execute(new Runnable() {
       @Override
       public void run() {
         try {
-          for (int appWidgetId : appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId);
-          }
+          for (int id : appWidgetIds) WidgetEngine.updateInstance(context, appWidgetManager, id, WidgetEngine.K_STUDY);
+        } catch (Throwable ignored) {
         } finally {
           if (pr != null) pr.finish();
         }
@@ -35,11 +30,12 @@ public class StudyWidgetProvider extends AppWidgetProvider {
   @Override
   public void onAppWidgetOptionsChanged(final Context context, final AppWidgetManager appWidgetManager, final int appWidgetId, Bundle newOptions) {
     final PendingResult pr = goAsync();
-    WidgetRenderer.updateOnBackground(context, new Runnable() {
+    WidgetRenderer.EXEC.execute(new Runnable() {
       @Override
       public void run() {
         try {
-          updateAppWidget(context, appWidgetManager, appWidgetId);
+          WidgetEngine.updateInstance(context, appWidgetManager, appWidgetId, WidgetEngine.K_STUDY);
+        } catch (Throwable ignored) {
         } finally {
           if (pr != null) pr.finish();
         }
@@ -47,119 +43,13 @@ public class StudyWidgetProvider extends AppWidgetProvider {
     });
   }
 
-  public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
-    try {
-      RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.rj_widget_study);
-      JSONObject obj = WidgetRenderer.readData(context);
-      WidgetRenderer.Config cfg = WidgetRenderer.readConfig(obj);
-      WidgetRenderer.Theme theme = WidgetRenderer.resolveTheme(context, obj, cfg);
-      WidgetRenderer.WidgetBounds bounds = WidgetRenderer.measureBounds(appWidgetManager, appWidgetId, 260, 120, cfg);
-
-      String studyTime = "0h 00m";
-      String topicsStr = "0 / 5 Topics";
-      int topicsPercent = 0;
-      int streak = 0;
-      int syllabusPercent = 0;
-      int totalMins = 0;
-
-      if (obj != null) {
-        int todayMins = Math.max(0, obj.optInt("todayMinutes", 0));
-        studyTime = WidgetRenderer.formatDurationShort(todayMins);
-
-        int topicsDone = Math.max(0, obj.optInt("todayTopics", 0));
-        int targetTopics = obj.optInt("targetTopics", 5);
-        if (targetTopics <= 0) targetTopics = 5;
-        topicsStr = topicsDone + " / " + targetTopics + " Topics";
-        topicsPercent = Math.min(100, Math.round((topicsDone * 100.0f) / targetTopics));
-
-        streak = Math.max(0, obj.optInt("streakDays", 0));
-        syllabusPercent = Math.min(100, Math.max(0, obj.optInt("syllabusPercent", 0)));
-        totalMins = Math.max(0, obj.optInt("totalMinutes", todayMins));
-      }
-
-      // Theme background & avatar
-      WidgetRenderer.applyBackgroundBitmap(context, views, R.id.rj_widget_bg_img, bounds, cfg, theme, "study");
-      WidgetRenderer.applyUserAvatar(context, views, R.id.rj_widget_avatar, obj, cfg, theme);
-
-      String title = !TextUtils.isEmpty(cfg.headerTitle) ? cfg.headerTitle.trim() : "RJ TRACKER PRO";
-      views.setTextViewText(R.id.rj_widget_title, title);
-      views.setTextColor(R.id.rj_widget_title, theme.titleText);
-
-      views.setViewVisibility(R.id.rj_widget_streak_badge, cfg.showStreak ? View.VISIBLE : View.GONE);
-      if (cfg.showStreak) {
-        views.setTextViewText(R.id.rj_widget_streak_badge, "🔥 " + streak + "d");
-        views.setTextColor(R.id.rj_widget_streak_badge, theme.streakText);
-        WidgetRenderer.setPillBackground(views, R.id.rj_widget_streak_badge, theme.light, false);
-      }
-
-      views.setTextColor(R.id.rj_widget_primary_label, theme.mutedText);
-      views.setTextColor(R.id.rj_widget_goal_label, theme.mutedText);
-
-      views.setTextViewText(R.id.rj_widget_study_time, studyTime);
-      views.setTextColor(R.id.rj_widget_study_time, theme.primaryStat);
-
-      views.setTextViewText(R.id.rj_widget_topics_text, topicsStr);
-      views.setTextColor(R.id.rj_widget_topics_text, theme.goalStat);
-
-      String statusLine = cfg.showTotalTime
-          ? ("⏱ Total " + WidgetRenderer.formatDurationShort(totalMins) + " · " + syllabusPercent + "% Syllabus")
-          : (syllabusPercent + "% Syllabus Complete");
-      views.setTextViewText(R.id.rj_widget_syllabus_text, statusLine);
-      views.setTextColor(R.id.rj_widget_syllabus_text, theme.mutedText);
-      views.setTextColor(R.id.rj_widget_cta, theme.ctaText);
-
-      boolean showBottom = !bounds.tightHeight || bounds.heightDp >= 82;
-      boolean showBar = cfg.showProgressBar && showBottom;
-      views.setViewVisibility(R.id.rj_widget_progress_img, showBar ? View.VISIBLE : View.GONE);
-      if (showBar) {
-        WidgetRenderer.applyProgressBarBitmap(views, R.id.rj_widget_progress_img, topicsPercent, theme);
-      }
-
-      boolean showFooter = bounds.heightDp >= 78 && (cfg.showCtaFooter || cfg.showTotalTime);
-      views.setViewVisibility(R.id.rj_widget_footer_row, showFooter ? View.VISIBLE : View.GONE);
-      views.setViewVisibility(R.id.rj_widget_cta, (cfg.showCtaFooter && bounds.widthDp >= 200) ? View.VISIBLE : View.GONE);
-      views.setViewVisibility(R.id.rj_widget_bottom_block, (showBar || showFooter) ? View.VISIBLE : View.GONE);
-
-      // Responsive padding & typography scaling
-      int padH = WidgetRenderer.dpToPx(context, bounds.tightHeight ? 11 : (bounds.spacious ? 15 : 13));
-      int padV = WidgetRenderer.dpToPx(context, bounds.tightHeight ? 8 : (bounds.spacious ? 13 : 11));
-      views.setViewPadding(R.id.rj_widget_study_content, padH, padV, padH, padV);
-
-      float s = bounds.scale;
-      WidgetRenderer.setSp(views, R.id.rj_widget_title, Math.max(9.5f, 11f * s));
-      WidgetRenderer.setSp(views, R.id.rj_widget_streak_badge, Math.max(9f, 10.5f * s));
-      WidgetRenderer.setSp(views, R.id.rj_widget_primary_label, Math.max(8f, 9f * s));
-      WidgetRenderer.setSp(views, R.id.rj_widget_goal_label, Math.max(8f, 9f * s));
-      WidgetRenderer.setSp(views, R.id.rj_widget_study_time, Math.max(15f, 19.5f * s));
-      WidgetRenderer.setSp(views, R.id.rj_widget_topics_text, Math.max(11.5f, 13.5f * s));
-      WidgetRenderer.setSp(views, R.id.rj_widget_syllabus_text, Math.max(8f, 9f * s));
-      WidgetRenderer.setSp(views, R.id.rj_widget_cta, Math.max(8f, 9f * s));
-
-      Intent intent = new Intent(context, MainActivity.class);
-      intent.putExtra("rj_action", "open-stats-today");
-      intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-      PendingIntent pendingIntent = PendingIntent.getActivity(
-          context,
-          0,
-          intent,
-          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-      );
-      views.setOnClickPendingIntent(R.id.rj_widget_study_root, pendingIntent);
-
-      appWidgetManager.updateAppWidget(appWidgetId, views);
-    } catch (Throwable ignored) {}
+  @Override
+  public void onEnabled(Context context) {
+    WidgetRefreshReceiver.schedule(context);
   }
 
-  public static void updateAll(Context context) {
-    try {
-      AppWidgetManager mgr = AppWidgetManager.getInstance(context);
-      ComponentName cn = new ComponentName(context, StudyWidgetProvider.class);
-      int[] ids = mgr.getAppWidgetIds(cn);
-      if (ids != null && ids.length > 0) {
-        for (int id : ids) {
-          updateAppWidget(context, mgr, id);
-        }
-      }
-    } catch (Throwable ignored) {}
+  @Override
+  public void onDeleted(Context context, int[] appWidgetIds) {
+    WidgetRenderer.forgetDiag(context, appWidgetIds);
   }
 }

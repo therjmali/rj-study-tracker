@@ -1,30 +1,25 @@
 package app.rjtracker.pro;
 
-import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
-import android.graphics.Color;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.RemoteViews;
 
-import org.json.JSONObject;
-
+/**
+ * Focus widget provider. All rendering lives in {@link WidgetEngine}; this class only schedules the work off the
+ * main thread (goAsync) and keeps the midnight refresh alarm armed.
+ */
 public class FocusWidgetProvider extends AppWidgetProvider {
 
   @Override
   public void onUpdate(final Context context, final AppWidgetManager appWidgetManager, final int[] appWidgetIds) {
     final PendingResult pr = goAsync();
-    WidgetRenderer.updateOnBackground(context, new Runnable() {
+    WidgetRenderer.EXEC.execute(new Runnable() {
       @Override
       public void run() {
         try {
-          for (int appWidgetId : appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId);
-          }
+          for (int id : appWidgetIds) WidgetEngine.updateInstance(context, appWidgetManager, id, WidgetEngine.K_FOCUS);
+        } catch (Throwable ignored) {
         } finally {
           if (pr != null) pr.finish();
         }
@@ -35,11 +30,12 @@ public class FocusWidgetProvider extends AppWidgetProvider {
   @Override
   public void onAppWidgetOptionsChanged(final Context context, final AppWidgetManager appWidgetManager, final int appWidgetId, Bundle newOptions) {
     final PendingResult pr = goAsync();
-    WidgetRenderer.updateOnBackground(context, new Runnable() {
+    WidgetRenderer.EXEC.execute(new Runnable() {
       @Override
       public void run() {
         try {
-          updateAppWidget(context, appWidgetManager, appWidgetId);
+          WidgetEngine.updateInstance(context, appWidgetManager, appWidgetId, WidgetEngine.K_FOCUS);
+        } catch (Throwable ignored) {
         } finally {
           if (pr != null) pr.finish();
         }
@@ -47,76 +43,13 @@ public class FocusWidgetProvider extends AppWidgetProvider {
     });
   }
 
-  public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
-    try {
-      RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.rj_widget_focus);
-      JSONObject obj = WidgetRenderer.readData(context);
-      WidgetRenderer.Config cfg = WidgetRenderer.readConfig(obj);
-      WidgetRenderer.Theme theme = WidgetRenderer.resolveTheme(context, obj, cfg);
-      WidgetRenderer.WidgetBounds bounds = WidgetRenderer.measureBounds(appWidgetManager, appWidgetId, 145, 115, cfg);
-
-      String timerDisplay = "25:00";
-      String timerStatus = "Focus Ready";
-      int streak = 0;
-
-      if (obj != null) {
-        streak = Math.max(0, obj.optInt("streakDays", 0));
-        boolean isRunning = obj.optBoolean("activeTimer", false);
-        String td = obj.optString("timerDisplay", "");
-        if (!td.isEmpty()) timerDisplay = td;
-        int totalMins = Math.max(0, obj.optInt("totalMinutes", 0));
-        if (isRunning) timerStatus = "● In Progress";
-        else if (cfg.showTotalTime && totalMins > 0) timerStatus = "⏱ Total " + WidgetRenderer.formatDurationShort(totalMins);
-      }
-
-      WidgetRenderer.applyBackgroundBitmap(context, views, R.id.rj_widget_bg_img, bounds, cfg, theme, "focus");
-
-      int pad = WidgetRenderer.dpToPx(context, bounds.tightHeight ? 8 : (bounds.spacious ? 13 : 11));
-      views.setViewPadding(R.id.rj_widget_focus_content, pad, pad, pad, pad);
-
-      views.setTextColor(R.id.rj_widget_focus_label, theme.ctaText);
-      views.setViewVisibility(R.id.rj_widget_focus_streak, cfg.showStreak ? View.VISIBLE : View.GONE);
-      views.setTextViewText(R.id.rj_widget_focus_streak, "🔥 " + streak + "d");
-      views.setTextColor(R.id.rj_widget_focus_streak, theme.streakText);
-
-      views.setTextViewText(R.id.rj_widget_focus_timer, timerDisplay);
-      views.setTextColor(R.id.rj_widget_focus_timer, theme.titleText);
-
-      views.setTextViewText(R.id.rj_widget_focus_status, timerStatus);
-      views.setTextColor(R.id.rj_widget_focus_status, theme.mutedText);
-      views.setTextColor(R.id.rj_widget_focus_btn, Color.WHITE);
-      views.setViewVisibility(R.id.rj_widget_focus_btn, bounds.heightDp >= 82 ? View.VISIBLE : View.GONE);
-
-      float s = bounds.scale;
-      WidgetRenderer.setSp(views, R.id.rj_widget_focus_timer, Math.max(16f, 21f * s));
-      WidgetRenderer.setSp(views, R.id.rj_widget_focus_status, Math.max(8f, 9.5f * s));
-      WidgetRenderer.setSp(views, R.id.rj_widget_focus_btn, Math.max(9f, 10.5f * s));
-
-      Intent intent = new Intent(context, MainActivity.class);
-      intent.putExtra("rj_action", "timer-open");
-      intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-      PendingIntent pendingIntent = PendingIntent.getActivity(
-          context,
-          1,
-          intent,
-          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-      );
-      views.setOnClickPendingIntent(R.id.rj_widget_focus_root, pendingIntent);
-
-      appWidgetManager.updateAppWidget(appWidgetId, views);
-    } catch (Throwable ignored) {}
+  @Override
+  public void onEnabled(Context context) {
+    WidgetRefreshReceiver.schedule(context);
   }
 
-  public static void updateAll(Context context) {
-    try {
-      AppWidgetManager mgr = AppWidgetManager.getInstance(context);
-      ComponentName cn = new ComponentName(context, FocusWidgetProvider.class);
-      int[] ids = mgr.getAppWidgetIds(cn);
-      if (ids != null && ids.length > 0) {
-        for (int id : ids) {
-          updateAppWidget(context, mgr, id);
-        }
-      }
-    } catch (Throwable ignored) {}
+  @Override
+  public void onDeleted(Context context, int[] appWidgetIds) {
+    WidgetRenderer.forgetDiag(context, appWidgetIds);
   }
 }
