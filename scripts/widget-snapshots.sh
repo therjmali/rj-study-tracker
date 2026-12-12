@@ -3,8 +3,9 @@
 # Invoked from the "Widget snapshots" workflow. Exit code = the test's exit code, but artifacts are always pulled.
 set +e
 mkdir -p snapshots
-( cd android && ./gradlew --no-daemon connectedDebugAndroidTest 2>&1 | tee ../gradle-test.log )
-code=${PIPESTATUS[0]}
+( cd android && ./gradlew --no-daemon connectedDebugAndroidTest > ../gradle-test.log 2>&1 )
+code=$?
+tail -60 gradle-test.log
 adb pull /data/local/tmp/widget-shots/. snapshots/ 2>&1 | tail -2
 ls snapshots | wc -l
 adb logcat -d -s RJWidget:V AndroidRuntime:E 2>&1 | tail -300 > snapshots/logcat.txt

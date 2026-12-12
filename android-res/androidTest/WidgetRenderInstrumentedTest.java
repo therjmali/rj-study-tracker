@@ -294,7 +294,10 @@ public class WidgetRenderInstrumentedTest {
   }
 
   private String inspect(final Context c, final String kind, final int wDp, final int hDp, final String cfgJson, final String name, final boolean save) throws Exception {
-    final JSONObject root = WidgetRenderer.readData(ctx);
+    return inspect(c, kind, wDp, hDp, cfgJson, name, save, WidgetRenderer.readData(ctx));
+  }
+
+  private String inspect(final Context c, final String kind, final int wDp, final int hDp, final String cfgJson, final String name, final boolean save, final JSONObject root) throws Exception {
     final WidgetRenderer.Config cfg = WidgetRenderer.parseConfig(new JSONObject(cfgJson));
     final WidgetRenderer.Bounds b = WidgetRenderer.forSize(c, wDp, hDp, cfg);
     final RemoteViews rv = WidgetEngine.build(c, kind, b, cfg, root, 0, false);
@@ -373,6 +376,19 @@ public class WidgetRenderInstrumentedTest {
               count++;
             }
           }
+        }
+      }
+    }
+    // One subject selected (the common case): the row must grow to use the space instead of leaving it empty.
+    JSONObject one = WidgetRenderer.merge(WidgetRenderer.readData(ctx), new JSONObject().put("widgetSubjectIds", new JSONArray().put("s1")));
+    for (float fs : fonts) {
+      Context c = scaled(fs, 0);
+      for (int w : new int[] {170, 194, 250, 338, 400}) {
+        for (int h : new int[] {66, 72, 90, 110, 140, 171, 220, 273, 340}) {
+          String name = "one_" + w + "x" + h + "_fs" + (int) (fs * 10);
+          boolean keep = fs > 1.05f && (w == 338 || w == 194) && (h == 72 || h == 171 || h == 273);
+          all.append(inspect(c, "subject", w, h, "{}", name, keep, one));
+          count++;
         }
       }
     }

@@ -555,6 +555,7 @@ final class WidgetRenderer {
         float r2 = Math.max(0f, radius - half);
         c.drawRoundRect(inset, r2, r2, s);
       }
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable t2) {
@@ -624,6 +625,7 @@ final class WidgetRenderer {
         text.setTextSize(size * (isEmoji ? 0.48f : (glyph.length() > 1 ? 0.36f : 0.42f)));
         drawCenteredText(canvas, text, glyph, cx, cy);
       }
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable t2) {
@@ -735,6 +737,7 @@ final class WidgetRenderer {
         text.setTextSize(size * (looksLikeEmoji ? 0.47f : (glyph.length() > 1 ? 0.33f : 0.40f)));
         drawCenteredText(canvas, text, glyph, box / 2f, box / 2f);
       }
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable ignored) {
@@ -763,6 +766,7 @@ final class WidgetRenderer {
         fp.setShader(new LinearGradient(0f, 0f, fillW, 0f, start, end, Shader.TileMode.CLAMP));
         canvas.drawRoundRect(new RectF(0f, 0f, fillW, h), r, r, fp);
       }
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable ignored) {
@@ -784,6 +788,7 @@ final class WidgetRenderer {
       p.setColor(color);
       float r = Math.min(radiusPx, Math.min(w, h) / 2f);
       canvas.drawRoundRect(new RectF(0f, 0f, w, h), r, r, p);
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable ignored) {

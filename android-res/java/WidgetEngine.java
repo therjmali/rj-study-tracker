@@ -200,6 +200,9 @@ final class WidgetEngine {
     return 1f;
   }
 
+  /** Launchers round widget sizes; plan against a slightly smaller box so nothing is ever clipped at the edge. */
+  private static final float SAFE_DP = 3f;
+
   private static boolean growable(Config cfg) {
     // Auto-grow into spare room only while the student has not picked a custom text size.
     return cfg.fontScale == 100 && "standard".equalsIgnoreCase(cfg.size);
@@ -231,21 +234,21 @@ final class WidgetEngine {
     float spTitle, spStreak, spLabel, spTime, spGoal, spFoot;
   }
 
-  private static StudyPlan tryStudy(WidgetFit f, Bounds b, Config cfg, int tier, float s, boolean wantAvatar, String timeText,
+  private static StudyPlan tryStudy(WidgetFit f, Bounds b, Config cfg, int tier, float s, float hb, boolean wantAvatar, String timeText,
                                     String goalFull, String goalShort, String streakText, String[] titles, String[] footerLefts) {
     StudyPlan p = new StudyPlan();
     p.tier = tier;
     p.s = s;
     p.padH = b.wDp < 200 ? 10 : 14;
     p.padV = tier >= 3 ? 5 : (tier == 2 ? 6 : (b.hDp < 140 ? 8 : 12));
-    float availW = b.wPx - 2f * f.dp(p.padH);
-    float availH = b.hPx - 2f * f.dp(p.padV);
+    float availW = b.wPx - 2f * f.dp(p.padH) - f.dp(SAFE_DP);
+    float availH = b.hPx - 2f * f.dp(p.padV) - f.dp(SAFE_DP);
 
     p.spTitle = WidgetFit.sz(11f, s, 9f);
     p.spStreak = WidgetFit.sz(11f, s, 9f);
     p.spLabel = WidgetFit.sz(9f, s, 8f);
-    p.spTime = WidgetFit.sz(tier >= 2 ? 19f : 21f, s, 14f);
-    p.spGoal = WidgetFit.sz(14.5f, s, 11f);
+    p.spTime = WidgetFit.sz(tier >= 2 ? 19f : 21f, s, 14f) * hb;
+    p.spGoal = WidgetFit.sz(14.5f, s, 11f) * (1f + (hb - 1f) * 0.7f);
     p.spFoot = WidgetFit.sz(9f, s, 8f);
 
     // values row: "1h 23m" ... "2 / 3 Topics" (right column keeps its natural width)
@@ -315,10 +318,14 @@ final class WidgetEngine {
     float base = b.textScale;
     float top = growable(cfg) ? 1.2f : 1.0f;
     float[] floors = {0.88f, 0.82f, 0.76f, 0.70f};
+    float[] boosts = growable(cfg) ? new float[] {1.4f, 1.25f, 1.12f, 1.0f} : new float[] {1.0f};
     for (int tier = 0; tier <= 3; tier++) {
       for (float rel = top; rel >= floors[tier] - 0.001f; rel -= 0.03f) {
-        StudyPlan p = tryStudy(f, b, cfg, tier, base * rel, wantAvatar, timeText, goalFull, goalShort, streakText, titles, footerLefts);
-        if (p != null) return p;
+        // spare height goes into a bigger headline number (time / goal) rather than into empty gaps
+        for (float hb : boosts) {
+          StudyPlan p = tryStudy(f, b, cfg, tier, base * rel, hb, wantAvatar, timeText, goalFull, goalShort, streakText, titles, footerLefts);
+          if (p != null) return p;
+        }
       }
     }
     // Absurdly small widget: essentials only, smallest readable text.
@@ -594,17 +601,24 @@ final class WidgetEngine {
     p.header = header;
     p.padH = b.wDp < 200 ? 9 : 12;
     p.padV = header ? (b.hDp < 120 ? 7 : 9) : (b.hDp < 100 ? 4 : 6);
-    float availW = b.wPx - 2f * f.dp(p.padH);
-    float availH = b.hPx - 2f * f.dp(p.padV);
+    float availW = b.wPx - 2f * f.dp(p.padH) - f.dp(SAFE_DP);
+    float availH = b.hPx - 2f * f.dp(p.padV) - f.dp(SAFE_DP);
     p.logos = cfg.showLogos && st.logo > 0f;
     p.logoDp = p.logos ? st.logo * logoFactor(cfg) * Math.min(1.3f, s) : 0f;
+    if (p.logos) p.logoDp = Math.min(p.logoDp, (availW / f.density) * 0.27f);
     float logoPx = f.dp(p.logoDp);
     p.colW = availW - 2f * f.dp(st.padH) - (p.logos ? logoPx + f.dp(8) : 0f);
     if (p.colW < f.dp(64)) return null;
 
     float used = 0f;
     p.rows = new RowTexts[n];
+    float pctW = f.width("100%", WidgetFit.sz(st.pctSp, s, 10f), true, 0f);
+    float nameSp = WidgetFit.sz(st.nameSp, s, 10f);
     for (int i = 0; i < n; i++) {
+      // the name needs room to be recognisable (about 8 characters) before this row style is acceptable
+      float nameRoom = p.colW - pctW - f.dp(6);
+      float needRoom = Math.min(f.width(list.get(i).optString("name", ""), nameSp, true, 0f), f.dp(78));
+      if (nameRoom < needRoom) return null;
       p.rows[i] = rowTexts(f, cfg, list.get(i), st, s, p.colW, p.logos, logoPx);
       used += p.rows[i].h + f.dp(3);
     }
@@ -833,8 +847,8 @@ final class WidgetEngine {
     p.s = s;
     p.padH = b.wDp < 200 ? 10 : 14;
     p.padV = tier >= 2 ? 8 : (b.hDp < 110 ? 9 : 12);
-    float availW = b.wPx - 2f * f.dp(p.padH);
-    float availH = b.hPx - 2f * f.dp(p.padV);
+    float availW = b.wPx - 2f * f.dp(p.padH) - f.dp(SAFE_DP);
+    float availH = b.hPx - 2f * f.dp(p.padV) - f.dp(SAFE_DP);
     p.spLabel = WidgetFit.sz(10f, s, 8f);
     p.spDate = WidgetFit.sz(10f, s, 8f);
     p.spTitle = WidgetFit.sz(14f, s, 11f);
@@ -1030,8 +1044,8 @@ final class WidgetEngine {
     p.s = s;
     p.padH = b.wDp < 130 ? 8 : 11;
     p.padV = tier >= 2 ? 6 : (b.hDp < 110 ? 8 : 11);
-    float availW = b.wPx - 2f * f.dp(p.padH);
-    float availH = b.hPx - 2f * f.dp(p.padV);
+    float availW = b.wPx - 2f * f.dp(p.padH) - f.dp(SAFE_DP);
+    float availH = b.hPx - 2f * f.dp(p.padV) - f.dp(SAFE_DP);
     p.spLabel = WidgetFit.sz(10f, s, 8f);
     p.spTimer = WidgetFit.sz(24f, s, 15f);
     p.spStatus = WidgetFit.sz(10f, s, 8f);
