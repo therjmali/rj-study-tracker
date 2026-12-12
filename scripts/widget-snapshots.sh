@@ -3,7 +3,7 @@
 # Invoked from the "Widget snapshots" workflow. Exit code = the test's exit code, but artifacts are always pulled.
 set +e
 mkdir -p snapshots
-( cd android && ./gradlew --no-daemon connectedDebugAndroidTest > ../gradle-test.log 2>&1 )
+( cd android && ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=app.rjtracker.pro > ../gradle-test.log 2>&1 )
 code=$?
 tail -60 gradle-test.log
 adb pull /data/local/tmp/widget-shots/. snapshots/ 2>&1 | tail -2

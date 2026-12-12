@@ -512,8 +512,8 @@ final class WidgetEngine {
     }
   }
 
-  private static final RowStyle HERO = new RowStyle(56, 16, 16, 11, 6, 8, 10, true, true, 1.25f, 0.95f);
-  private static final RowStyle RICH = new RowStyle(44, 13, 13, 10, 5, 6, 8, true, true, 1.2f, 0.92f);
+  private static final RowStyle HERO = new RowStyle(56, 16, 16, 11, 6, 8, 10, true, true, 1.45f, 0.95f);
+  private static final RowStyle RICH = new RowStyle(44, 13, 13, 10, 5, 6, 8, true, true, 1.3f, 0.92f);
   private static final RowStyle STD = new RowStyle(36, 12, 12, 9, 4, 5, 7, true, false, 1.2f, 0.88f);
   private static final RowStyle COMPACT = new RowStyle(30, 12, 12, 9, 4, 4, 6, false, false, 1.15f, 0.85f);
   private static final RowStyle MICRO = new RowStyle(0, 11, 11, 9, 3, 3, 6, false, false, 1.0f, 0.8f);
@@ -522,6 +522,7 @@ final class WidgetEngine {
   private static final class RowTexts {
     String name, pct, meta1, meta2;
     int meta2Lines = 1;
+    int nameLines = 1;
     float h;
   }
 
@@ -549,7 +550,9 @@ final class WidgetEngine {
         s3 = unit;
       }
     }
-    float colH = f.lineHeight(nameSp, true);
+    float nameRoom = colW - f.width("100%", WidgetFit.sz(st.pctSp, s, 10f), true, 0f) - f.dp(6);
+    if (st == HERO || st == RICH) r.nameLines = f.lines(r.name, nameSp, true, nameRoom, 2);
+    float colH = f.lineHeight(nameSp, true) * r.nameLines;
     if (st.meta1) {
       float metaH = f.lineHeight(metaSp, false);
       if (st.meta2) {
@@ -585,7 +588,7 @@ final class WidgetEngine {
 
   private static final class SubjectPlan {
     RowStyle st;
-    float s, logoDp, spHeader, spMore, colW;
+    float s, logoDp, spHeader, spMore, colW, spare;
     int n, padH, padV;
     boolean header, more, logos;
     String title, summary, moreText;
@@ -604,7 +607,7 @@ final class WidgetEngine {
     float availW = b.wPx - 2f * f.dp(p.padH) - f.dp(SAFE_DP);
     float availH = b.hPx - 2f * f.dp(p.padV) - f.dp(SAFE_DP);
     p.logos = cfg.showLogos && st.logo > 0f;
-    p.logoDp = p.logos ? st.logo * logoFactor(cfg) * Math.min(1.3f, s) : 0f;
+    p.logoDp = p.logos ? st.logo * logoFactor(cfg) * Math.min(1.45f, s) : 0f;
     if (p.logos) p.logoDp = Math.min(p.logoDp, (availW / f.density) * 0.27f);
     float logoPx = f.dp(p.logoDp);
     p.colW = availW - 2f * f.dp(st.padH) - (p.logos ? logoPx + f.dp(8) : 0f);
@@ -617,7 +620,8 @@ final class WidgetEngine {
     for (int i = 0; i < n; i++) {
       // the name needs room to be recognisable (about 8 characters) before this row style is acceptable
       float nameRoom = p.colW - pctW - f.dp(6);
-      float needRoom = Math.min(f.width(list.get(i).optString("name", ""), nameSp, true, 0f), f.dp(78));
+      boolean wraps = st == HERO || st == RICH; // these styles can use a second line for the name
+      float needRoom = wraps ? f.dp(70) : Math.min(f.width(list.get(i).optString("name", ""), nameSp, true, 0f), f.dp(78));
       if (nameRoom < needRoom) return null;
       p.rows[i] = rowTexts(f, cfg, list.get(i), st, s, p.colW, p.logos, logoPx);
       used += p.rows[i].h + f.dp(3);
@@ -656,7 +660,9 @@ final class WidgetEngine {
         used += moreH;
       }
     }
-    return used <= availH ? p : null;
+    if (used > availH) return null;
+    p.spare = availH - used;
+    return p;
   }
 
   private static SubjectPlan planSubject(WidgetFit f, Bounds b, Config cfg, List<JSONObject> list, String[] titleVars, String[] summaryVars) {
@@ -750,7 +756,10 @@ final class WidgetEngine {
       RowTexts rt = p.rows[i];
       v.setViewVisibility(ROW[i], View.VISIBLE);
       WidgetRenderer.setRowBackground(v, ROW[i], t.light);
-      v.setViewPadding(ROW[i], dp(st.padH, d), dp(st.padV, d), dp(st.padH, d), dp(st.padV, d));
+      // spare height becomes comfortable card padding instead of an empty band around the list
+      float extra = Math.min(p.spare / p.n, rt.h * 0.5f);
+      int padTop = Math.round(dp(st.padV, d) + Math.max(0f, extra) / 2f);
+      v.setViewPadding(ROW[i], dp(st.padH, d), padTop, dp(st.padH, d), padTop);
 
       String id = s.optString("id", "");
       int pct = WidgetRenderer.clamp(s.optInt("percent", 0), 0, 100);
@@ -769,6 +778,7 @@ final class WidgetEngine {
       String name = rt.name;
       if (logo != null && !usedImage[0]) name = WidgetRenderer.stripLeadingDuplicateIcon(name, icon);
       setText(v, NAME[i], name, t.titleText, WidgetFit.sz(st.nameSp, p.s, 10f));
+      v.setInt(NAME[i], "setMaxLines", Math.max(1, rt.nameLines));
       setText(v, PCT[i], rt.pct, t.goalStat, WidgetFit.sz(st.pctSp, p.s, 10f));
 
       float metaSp = WidgetFit.sz(st.metaSp, p.s, 8f);

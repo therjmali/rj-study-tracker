@@ -320,6 +320,19 @@ public class WidgetRenderInstrumentedTest {
           } else if ("subject".equals(kind)) {
             View row = v.findViewById(R.id.rjw_j_row1);
             if (row == null || row.getVisibility() != View.VISIBLE) out.append(name).append(": no subject row visible\n");
+            else if (hDp >= 90) {
+              // "fill the space": the content block must cover most of the widget, not float in empty space
+              int[] rowIds = {R.id.rjw_j_row1, R.id.rjw_j_row2, R.id.rjw_j_row3, R.id.rjw_j_row4, R.id.rjw_j_row5};
+              float spanTop = absTop(row), spanBottom = 0f;
+              View header = v.findViewById(R.id.rjw_j_header);
+              if (header != null && header.getVisibility() == View.VISIBLE) spanTop = Math.min(spanTop, absTop(header));
+              for (int rid : rowIds) {
+                View r = v.findViewById(rid);
+                if (r != null && r.getVisibility() == View.VISIBLE) spanBottom = Math.max(spanBottom, absTop(r) + r.getHeight());
+              }
+              float empty = 1f - (spanBottom - spanTop) / b.hPx;
+              if (empty > 0.42f) out.append(name).append(": subject content leaves ").append(Math.round(empty * 100)).append("% of the widget empty\n");
+            }
           } else if ("exam".equals(kind)) {
             View t = v.findViewById(R.id.rjw_e_title), d = v.findViewById(R.id.rjw_e_days);
             if (t == null || t.getVisibility() != View.VISIBLE || d == null || d.getVisibility() != View.VISIBLE) out.append(name).append(": exam title / countdown hidden\n");
@@ -340,6 +353,17 @@ public class WidgetRenderInstrumentedTest {
     if (err.get() != null) return name + ": " + err.get() + "\n";
     if (shot.get() != null) save(name, shot.get());
     return out.toString();
+  }
+
+  private static float absTop(View v) {
+    float y = 0f;
+    View cur = v;
+    while (cur != null) {
+      y += cur.getTop();
+      Object parent = cur.getParent();
+      cur = parent instanceof View ? (View) parent : null;
+    }
+    return y;
   }
 
   private Context scaled(float fontScale, int densityDpi) {
