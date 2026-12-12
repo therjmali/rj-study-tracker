@@ -646,15 +646,13 @@ final class WidgetRenderer {
   }
 
   /** Square box (boxDp) containing the subject logo drawn at the chosen size/shape. */
-  static Bitmap subjectLogoBitmap(Context ctx, Config cfg, JSONObject subject, Theme t, int boxDp, float density, boolean lite, boolean[] usedImageOut) {
+  static Bitmap subjectLogoBitmap(Context ctx, Config cfg, JSONObject subject, Theme t, float sizeDp, float density, boolean lite, boolean[] usedImageOut) {
     try {
       String id = str(subject, "id", "");
       JSONObject ov = (cfg.logos != null && !id.isEmpty()) ? cfg.logos.optJSONObject(id) : null;
       String mode = str(ov, "mode", "auto");
-      float logoDp = "small".equalsIgnoreCase(cfg.logoSize) ? 28f : ("large".equalsIgnoreCase(cfg.logoSize) ? 38f : 34f);
-      if (logoDp > boxDp) logoDp = boxDp;
-      int box = Math.max(24, Math.round(boxDp * density));
-      int size = Math.max(20, Math.round(logoDp * density));
+      int size = Math.max(20, Math.round(sizeDp * density));
+      int box = size;
 
       int subjectColor = parseSubjectColor(str(subject, "color", ""), t.light);
       String shapePref = cfg.subjectLogoShape == null ? "rounded" : cfg.subjectLogoShape.toLowerCase(Locale.US);

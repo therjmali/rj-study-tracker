@@ -3,12 +3,16 @@ package app.rjtracker.pro;
 import static org.junit.Assert.assertEquals;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.os.ParcelFileDescriptor;
 import android.util.Base64;
+import android.text.Layout;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 import android.widget.FrameLayout;
 import android.widget.RemoteViews;
 
@@ -25,6 +29,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.Calendar;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -67,7 +74,7 @@ public class WidgetRenderInstrumentedTest {
     p.put("userProfile", new JSONObject().put("name", "Rana").put("avatarEmoji", "\uD83C\uDF93").put("avatarPhoto", AVATAR));
     JSONArray subs = new JSONArray();
     subs.put(subject("s1", "\uD83C\uDFA5Nursing Foundation NNL", "NF", null, LOGO_A, "#3B82F6", 47, 117, 247, 5720, "studied", "Urinary Catheterization Part-2 \u2014 #333 / \u2014", null));
-    subs.put(subject("s2", "Fundamental", "FN", "\uD83C\uDFE5", null, "#22C55E", 21, 166, 789, 710, "completed", "Stages of Death and Dying (Kubler-Ross)", null));
+    subs.put(subject("s2", "Fundamental of Nursing & Midwifery (Basic Concepts)", "FN", "\uD83C\uDFE5", null, "#22C55E", 21, 166, 789, 710, "completed", "Stages of Death and Dying (Kubler-Ross)", null));
     subs.put(subject("s3", "\uD83C\uDFA5Obstetrics & Gynecology NNL", "OG", null, LOGO_B, "#EF4444", 94, 724, 770, 4828, "revised", "Puberty \u2014 #1085 / #770", null));
     subs.put(subject("s4", "MSN", "MS", null, null, "#A855F7", 0, 0, 120, 0, null, null, "Immune System"));
     subs.put(subject("s5", "Pharmacology", "PH", null, null, "#F59E0B", 62, 74, 120, 1820, "studied", "Drug classification", null));
@@ -226,7 +233,6 @@ public class WidgetRenderInstrumentedTest {
     }
 
     try {
-      shell("rm -rf /data/local/tmp/widget-shots");
       shell("mkdir -p /data/local/tmp/widget-shots");
       shell("cp -r " + outDir.getAbsolutePath() + "/. /data/local/tmp/widget-shots/");
       shell("chmod -R a+rX /data/local/tmp/widget-shots");
@@ -235,4 +241,154 @@ public class WidgetRenderInstrumentedTest {
     }
     assertEquals("Widget render failures:\n" + failures, 0, failures.length());
   }
+
+  // ------------------------------------------------------------------------------------------
+  // Fit matrix: no cut text, nothing outside the widget, progress bar always there
+  // ------------------------------------------------------------------------------------------
+
+  private static final Set<String> MAY_ELLIPSIZE = new HashSet<String>(Arrays.asList(
+      "rjw_j_name1", "rjw_j_name2", "rjw_j_name3", "rjw_j_name4", "rjw_j_name5",
+      "rjw_j_meta1", "rjw_j_meta2", "rjw_j_meta3", "rjw_j_meta4", "rjw_j_meta5",
+      "rjw_j_meta2_1", "rjw_j_meta2_2", "rjw_j_meta2_3", "rjw_j_meta2_4", "rjw_j_meta2_5",
+      "rjw_e_title", "rjw_f_btn"));
+
+  private String idName(Context c, View v) {
+    try { return v.getId() == View.NO_ID ? "" : c.getResources().getResourceEntryName(v.getId()); } catch (Throwable t) { return ""; }
+  }
+
+  private void walk(Context c, View v, float ox, float oy, int rootW, int rootH, String name, StringBuilder out) {
+    if (v.getVisibility() != View.VISIBLE) return;
+    float left = ox + v.getLeft(), top = oy + v.getTop();
+    float right = left + v.getWidth(), bottom = top + v.getHeight();
+    String id = idName(c, v);
+    if (v.getWidth() > 0 && v.getHeight() > 0 && (right > rootW + 2 || bottom > rootH + 2 || left < -2 || top < -2)) {
+      out.append(name).append(": ").append(id).append(" sticks out of the widget\n");
+    }
+    if (v instanceof TextView) {
+      TextView tv = (TextView) v;
+      CharSequence text = tv.getText();
+      if (text != null && text.length() > 0) {
+        if (tv.getWidth() < 4) out.append(name).append(": ").append(id).append(" '").append(text).append("' has no room\n");
+        Layout l = tv.getLayout();
+        if (l != null && !MAY_ELLIPSIZE.contains(id)) {
+          for (int i = 0; i < l.getLineCount(); i++) {
+            if (l.getEllipsisCount(i) > 0) { out.append(name).append(": ").append(id).append(" is cut: '").append(text).append("'\n"); break; }
+          }
+        }
+      }
+    }
+    if (v instanceof ViewGroup) {
+      ViewGroup g = (ViewGroup) v;
+      float innerRight = right - g.getPaddingRight(), innerBottom = bottom - g.getPaddingBottom();
+      for (int i = 0; i < g.getChildCount(); i++) {
+        View ch = g.getChildAt(i);
+        if (ch.getVisibility() == View.VISIBLE && ch.getWidth() > 0 && ch.getHeight() > 0 && g.getId() != R.id.rjw_root) {
+          float cr = left + ch.getLeft() + ch.getWidth(), cb = top + ch.getTop() + ch.getHeight();
+          if (cb > innerBottom + 2 || cr > innerRight + 2) {
+            out.append(name).append(": ").append(idName(c, ch)).append(" overflows ").append(id).append('\n');
+          }
+        }
+        walk(c, ch, left, top, rootW, rootH, name, out);
+      }
+    }
+  }
+
+  private String inspect(final Context c, final String kind, final int wDp, final int hDp, final String cfgJson, final String name, final boolean save) throws Exception {
+    final JSONObject root = WidgetRenderer.readData(ctx);
+    final WidgetRenderer.Config cfg = WidgetRenderer.parseConfig(new JSONObject(cfgJson));
+    final WidgetRenderer.Bounds b = WidgetRenderer.forSize(c, wDp, hDp, cfg);
+    final RemoteViews rv = WidgetEngine.build(c, kind, b, cfg, root, 0, false);
+    final StringBuilder out = new StringBuilder();
+    final AtomicReference<Bitmap> shot = new AtomicReference<Bitmap>();
+    final AtomicReference<Throwable> err = new AtomicReference<Throwable>();
+    InstrumentationRegistry.getInstrumentation().runOnMainSync(new Runnable() {
+      @Override public void run() {
+        try {
+          View v = rv.apply(c, new FrameLayout(c));
+          v.measure(View.MeasureSpec.makeMeasureSpec(b.wPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(b.hPx, View.MeasureSpec.EXACTLY));
+          v.layout(0, 0, b.wPx, b.hPx);
+          walk(c, v, 0, 0, b.wPx, b.hPx, name, out);
+          // essentials must be visible
+          if ("study".equals(kind)) {
+            View bar = v.findViewById(R.id.rjw_s_bar);
+            if (cfg.showProgressBar && (bar == null || bar.getVisibility() != View.VISIBLE || bar.getHeight() <= 0)) out.append(name).append(": progress bar is hidden\n");
+            View time = v.findViewById(R.id.rjw_s_time), goal = v.findViewById(R.id.rjw_s_goal);
+            if (time == null || time.getVisibility() != View.VISIBLE || goal == null || goal.getVisibility() != View.VISIBLE) out.append(name).append(": study time / goal hidden\n");
+          } else if ("subject".equals(kind)) {
+            View row = v.findViewById(R.id.rjw_j_row1);
+            if (row == null || row.getVisibility() != View.VISIBLE) out.append(name).append(": no subject row visible\n");
+          } else if ("exam".equals(kind)) {
+            View t = v.findViewById(R.id.rjw_e_title), d = v.findViewById(R.id.rjw_e_days);
+            if (t == null || t.getVisibility() != View.VISIBLE || d == null || d.getVisibility() != View.VISIBLE) out.append(name).append(": exam title / countdown hidden\n");
+          } else if ("focus".equals(kind)) {
+            View t = v.findViewById(R.id.rjw_f_timer);
+            if (t == null || t.getVisibility() != View.VISIBLE) out.append(name).append(": focus timer hidden\n");
+          }
+          if (save) {
+            Bitmap bm = Bitmap.createBitmap(b.wPx, b.hPx, Bitmap.Config.ARGB_8888);
+            v.draw(new Canvas(bm));
+            shot.set(bm);
+          }
+        } catch (Throwable t) {
+          err.set(t);
+        }
+      }
+    });
+    if (err.get() != null) return name + ": " + err.get() + "\n";
+    if (shot.get() != null) save(name, shot.get());
+    return out.toString();
+  }
+
+  private Context scaled(float fontScale, int densityDpi) {
+    Configuration conf = new Configuration(ctx.getResources().getConfiguration());
+    conf.fontScale = fontScale;
+    if (densityDpi > 0) conf.densityDpi = densityDpi;
+    return ctx.createConfigurationContext(conf);
+  }
+
+  @Test
+  public void noTextIsCutAtAnySize() throws Exception {
+    ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+    outDir = new File(ctx.getExternalFilesDir(null), "widget-shots");
+    outDir.mkdirs();
+    ctx.getSharedPreferences(WidgetRenderer.PREFS, Context.MODE_PRIVATE).edit().putString(WidgetRenderer.KEY_DATA, payload()).commit();
+
+    String[] kinds = {"study", "subject", "exam", "focus"};
+    int[][] widths = {{150, 194, 250, 338, 400}, {170, 194, 250, 338, 400}, {170, 250, 338, 400}, {110, 140, 169, 254, 338}};
+    int[] heights = {66, 72, 90, 110, 140, 176, 220, 273, 340};
+    float[] fonts = {1.0f, 1.3f};
+    int[] dpis = {0, 320, 560}; // 0 = the emulator's own density
+    StringBuilder all = new StringBuilder();
+    int count = 0;
+    for (int k = 0; k < kinds.length; k++) {
+      for (float fs : fonts) {
+        for (int dpi : dpis) {
+          Context c = scaled(fs, dpi);
+          for (int w : widths[k]) {
+            for (int h : heights) {
+              String name = kinds[k] + "_" + w + "x" + h + "_fs" + (int) (fs * 10) + "_d" + dpi;
+              // keep a gallery of the sizes that matter on a real phone (338dp = 4 columns, 194dp = 2 columns)
+              boolean keep = dpi == 0 && (w == 338 || w == 194 || w == 169) && (h == 72 || h == 176 || h == 273) && fs > 1.05f;
+              all.append(inspect(c, kinds[k], w, h, "{}", name, keep));
+              count++;
+            }
+          }
+        }
+      }
+    }
+    String report = all.toString();
+    File f = new File(outDir, "fit-report.txt");
+    FileOutputStream fos = new FileOutputStream(f);
+    try { fos.write((count + " renders\n" + report).getBytes("UTF-8")); } finally { fos.close(); }
+    try {
+      shell("mkdir -p /data/local/tmp/widget-shots");
+      shell("cp -r " + outDir.getAbsolutePath() + "/. /data/local/tmp/widget-shots/");
+      shell("chmod -R a+rX /data/local/tmp/widget-shots");
+    } catch (Throwable t) {
+      report += "copy-out: " + t + "\n";
+    }
+    String shown = report.length() > 6000 ? report.substring(0, 6000) + "\n... (" + report.split("\n").length + " problems in total)" : report;
+    assertEquals("Fit problems (" + report.split("\n").length + " lines):\n" + shown, 0, report.length());
+  }
+
 }

@@ -437,7 +437,7 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface
     public void renderWidgetPreview(String reqJson) {
       try {
-        WidgetEngine.renderPreviewAsync(MainActivity.this, reqJson, new WidgetEngine.PreviewCallback() {
+        WidgetEngine.renderPreviewAsync(getApplicationContext(), reqJson, new WidgetEngine.PreviewCallback() {
           @Override public void onResult(String reqId, boolean ok, String dataUrl, int wPx, int hPx, String error) {
             String detail = "{id:" + JSONObject.quote(reqId == null ? "" : reqId) + ",ok:" + ok + ",w:" + wPx + ",h:" + hPx
                 + (ok ? ",dataUrl:" + JSONObject.quote(dataUrl) : ",error:" + JSONObject.quote(error == null ? "" : error)) + "}";
