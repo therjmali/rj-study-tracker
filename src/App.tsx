@@ -1470,7 +1470,7 @@ function AppInner() {
           let uDone = 0, uTot = 0;
           if (unit) { uTot = unit.subTopics.length; uDone = unit.subTopics.filter(t => t.completed).length; }
           const rawLogo = sub.image || (isImageAvatar(sub.icon) ? sub.icon : undefined);
-          const prepared = rawLogo && logoSubjectIds.has(sub.id) ? await prepareWidgetLogo(rawLogo, 80) : {};
+          const prepared = rawLogo && logoSubjectIds.has(sub.id) ? await prepareWidgetLogo(rawLogo, 120) : {};
           const logoImage = prepared.dataUrl;
           const logoUrl = prepared.url;
           return {

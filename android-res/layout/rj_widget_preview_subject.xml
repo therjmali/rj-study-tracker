@@ -18,6 +18,7 @@
             android:id="@+id/rjw_j_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="3dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -76,15 +77,15 @@
                 <ImageView
                     android:id="@+id/rjw_j_logo1"
                 android:src="@mipmap/ic_launcher_round"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -128,14 +129,26 @@
                         android:ellipsize="end"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="38/61 · ⏱ 24h 10m · ✓ Vital signs"
+                        android:text="38/61 · ⏱ 24h 10m"
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp" />
+
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_1"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="✓ Vital signs"
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
                     <ImageView
                         android:id="@+id/rjw_j_bar1"
+                android:background="@drawable/rj_widget_preview_bar"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="5dp"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />
@@ -156,15 +169,15 @@
                 <ImageView
                     android:id="@+id/rjw_j_logo2"
                 android:src="@mipmap/ic_launcher_round"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -208,14 +221,26 @@
                         android:ellipsize="end"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="29/60 · ⏱ 18h 05m · ▶ Respiratory system"
+                        android:text="29/60 · ⏱ 18h 05m"
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp" />
+
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="▶ Respiratory system"
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
                     <ImageView
                         android:id="@+id/rjw_j_bar2"
+                android:background="@drawable/rj_widget_preview_bar"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="5dp"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />
@@ -236,15 +261,15 @@
                 <ImageView
                     android:id="@+id/rjw_j_logo3"
                 android:src="@mipmap/ic_launcher_round"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -288,14 +313,26 @@
                         android:ellipsize="end"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="55/60 · ⏱ 31h 40m · ↻ Drug classes"
+                        android:text="55/60 · ⏱ 31h 40m"
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp" />
+
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_3"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="↻ Drug classes"
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
                     <ImageView
                         android:id="@+id/rjw_j_bar3"
+                android:background="@drawable/rj_widget_preview_bar"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="5dp"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />
@@ -316,15 +353,15 @@
 
                 <ImageView
                     android:id="@+id/rjw_j_logo4"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -372,10 +409,22 @@
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_4"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text=""
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp"
+                        android:visibility="gone" />
+
                     <ImageView
                         android:id="@+id/rjw_j_bar4"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />
@@ -396,15 +445,15 @@
 
                 <ImageView
                     android:id="@+id/rjw_j_logo5"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -452,10 +501,22 @@
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_5"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text=""
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp"
+                        android:visibility="gone" />
+
                     <ImageView
                         android:id="@+id/rjw_j_bar5"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />

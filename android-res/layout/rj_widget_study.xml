@@ -2,7 +2,8 @@
 <!-- Main widget: Daily progress & streak.
      RemoteViews allows ONLY FrameLayout / LinearLayout / RelativeLayout / GridLayout and a few widgets
      (TextView, ImageView, ProgressBar, ...). <Space> and <View> are NOT allowed — a layout that uses them
-     fails to inflate in the launcher and the widget stays blank. Flexible gaps are empty FrameLayouts. -->
+     fails to inflate in the launcher and the widget stays blank. Flexible gaps are empty FrameLayouts.
+     Sizes (avatar, bar) come from the bitmaps themselves (wrap_content) so the fit engine can scale them. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rjw_root"
     android:layout_width="match_parent"
@@ -31,8 +32,8 @@
 
             <ImageView
                 android:id="@+id/rjw_s_avatar"
-                android:layout_width="26dp"
-                android:layout_height="26dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:contentDescription="Profile"
                 android:scaleType="fitCenter" />
@@ -78,20 +79,19 @@
             android:id="@+id/rjw_s_stats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:baselineAligned="false"
-            android:gravity="bottom"
-            android:orientation="horizontal">
+            android:orientation="vertical">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/rjw_s_labels"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:orientation="horizontal">
 
                 <TextView
                     android:id="@+id/rjw_s_label_today"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:ellipsize="end"
                     android:includeFontPadding="false"
                     android:letterSpacing="0.05"
@@ -102,32 +102,10 @@
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/rjw_s_time"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="0h 00m"
-                    android:textColor="#38BDF8"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:gravity="end"
-                android:orientation="vertical">
-
-                <TextView
                     android:id="@+id/rjw_s_label_goal"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
+                    android:layout_marginStart="8dp"
                     android:gravity="end"
                     android:includeFontPadding="false"
                     android:letterSpacing="0.05"
@@ -136,13 +114,34 @@
                     android:textColor="#94A3B8"
                     android:textSize="9sp"
                     android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rjw_s_values"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/rjw_s_time"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="0h 00m"
+                    android:textColor="#38BDF8"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/rjw_s_goal"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:ellipsize="end"
+                    android:layout_marginStart="8dp"
                     android:gravity="end"
                     android:includeFontPadding="false"
                     android:maxLines="1"
@@ -167,7 +166,7 @@
             <ImageView
                 android:id="@+id/rjw_s_bar"
                 android:layout_width="match_parent"
-                android:layout_height="6dp"
+                android:layout_height="wrap_content"
                 android:importantForAccessibility="no"
                 android:scaleType="fitXY" />
 

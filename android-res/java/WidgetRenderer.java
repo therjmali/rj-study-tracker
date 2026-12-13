@@ -555,6 +555,7 @@ final class WidgetRenderer {
         float r2 = Math.max(0f, radius - half);
         c.drawRoundRect(inset, r2, r2, s);
       }
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable t2) {
@@ -624,6 +625,7 @@ final class WidgetRenderer {
         text.setTextSize(size * (isEmoji ? 0.48f : (glyph.length() > 1 ? 0.36f : 0.42f)));
         drawCenteredText(canvas, text, glyph, cx, cy);
       }
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable t2) {
@@ -646,15 +648,13 @@ final class WidgetRenderer {
   }
 
   /** Square box (boxDp) containing the subject logo drawn at the chosen size/shape. */
-  static Bitmap subjectLogoBitmap(Context ctx, Config cfg, JSONObject subject, Theme t, int boxDp, float density, boolean lite, boolean[] usedImageOut) {
+  static Bitmap subjectLogoBitmap(Context ctx, Config cfg, JSONObject subject, Theme t, float sizeDp, float density, boolean lite, boolean[] usedImageOut) {
     try {
       String id = str(subject, "id", "");
       JSONObject ov = (cfg.logos != null && !id.isEmpty()) ? cfg.logos.optJSONObject(id) : null;
       String mode = str(ov, "mode", "auto");
-      float logoDp = "small".equalsIgnoreCase(cfg.logoSize) ? 28f : ("large".equalsIgnoreCase(cfg.logoSize) ? 38f : 34f);
-      if (logoDp > boxDp) logoDp = boxDp;
-      int box = Math.max(24, Math.round(boxDp * density));
-      int size = Math.max(20, Math.round(logoDp * density));
+      int size = Math.max(20, Math.round(sizeDp * density));
+      int box = size;
 
       int subjectColor = parseSubjectColor(str(subject, "color", ""), t.light);
       String shapePref = cfg.subjectLogoShape == null ? "rounded" : cfg.subjectLogoShape.toLowerCase(Locale.US);
@@ -737,6 +737,7 @@ final class WidgetRenderer {
         text.setTextSize(size * (looksLikeEmoji ? 0.47f : (glyph.length() > 1 ? 0.33f : 0.40f)));
         drawCenteredText(canvas, text, glyph, box / 2f, box / 2f);
       }
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable ignored) {
@@ -765,6 +766,7 @@ final class WidgetRenderer {
         fp.setShader(new LinearGradient(0f, 0f, fillW, 0f, start, end, Shader.TileMode.CLAMP));
         canvas.drawRoundRect(new RectF(0f, 0f, fillW, h), r, r, fp);
       }
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable ignored) {
@@ -786,6 +788,7 @@ final class WidgetRenderer {
       p.setColor(color);
       float r = Math.min(radiusPx, Math.min(w, h) / 2f);
       canvas.drawRoundRect(new RectF(0f, 0f, w, h), r, r, p);
+      out.setDensity(Bitmap.DENSITY_NONE); // pixel-exact: never rescaled by a density mismatch
       BITMAP_CACHE.put(key, out);
       return out;
     } catch (Throwable ignored) {

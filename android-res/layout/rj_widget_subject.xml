@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Subject mastery widget. RemoteViews-safe: FrameLayout / LinearLayout / ImageView / TextView only
-     (no <Space>, no <View>). Rows 1..5 are shown/hidden from code depending on the widget height. -->
+     (no <Space>, no <View>). Rows 1..5 are shown/hidden and sized from code by the fit engine. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rjw_root"
     android:layout_width="match_parent"
@@ -24,6 +24,7 @@
             android:id="@+id/rjw_j_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="3dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -82,15 +83,15 @@
 
                 <ImageView
                     android:id="@+id/rjw_j_logo1"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -138,10 +139,22 @@
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_1"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text=""
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp"
+                        android:visibility="gone" />
+
                     <ImageView
                         android:id="@+id/rjw_j_bar1"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />
@@ -162,15 +175,15 @@
 
                 <ImageView
                     android:id="@+id/rjw_j_logo2"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -218,10 +231,22 @@
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text=""
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp"
+                        android:visibility="gone" />
+
                     <ImageView
                         android:id="@+id/rjw_j_bar2"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />
@@ -242,15 +267,15 @@
 
                 <ImageView
                     android:id="@+id/rjw_j_logo3"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -298,10 +323,22 @@
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_3"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text=""
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp"
+                        android:visibility="gone" />
+
                     <ImageView
                         android:id="@+id/rjw_j_bar3"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />
@@ -322,15 +359,15 @@
 
                 <ImageView
                     android:id="@+id/rjw_j_logo4"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -378,10 +415,22 @@
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_4"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text=""
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp"
+                        android:visibility="gone" />
+
                     <ImageView
                         android:id="@+id/rjw_j_bar4"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />
@@ -402,15 +451,15 @@
 
                 <ImageView
                     android:id="@+id/rjw_j_logo5"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="Subject logo"
                     android:scaleType="fitCenter" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -458,10 +507,22 @@
                         android:textColor="#94A3B8"
                         android:textSize="9sp" />
 
+                    <TextView
+                        android:id="@+id/rjw_j_meta2_5"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text=""
+                        android:textColor="#94A3B8"
+                        android:textSize="9sp"
+                        android:visibility="gone" />
+
                     <ImageView
                         android:id="@+id/rjw_j_bar5"
                         android:layout_width="match_parent"
-                        android:layout_height="4dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:importantForAccessibility="no"
                         android:scaleType="fitXY" />

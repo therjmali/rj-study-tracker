@@ -1,5 +1,17 @@
 # Changelog
 
+## 22.11.0 — Widgets that fit any size: no cut text, progress bar always visible, Subject widget fills its space
+
+**🛠️ Fixes**
+- **Text cut with “…” on smaller widgets** (“RJ TRA…”, “TODAY'S S…”, “0 / 3 T…”, “31% Sylla…”) and a **progress bar that disappeared** when a widget was resized down. Widgets now measure the real text on your phone (its font, your font-size setting) and pick what fits: shorter wording (“0 / 3 Topics” → “0 / 3”, “TODAY'S STUDY” → “TODAY”, a shorter footer), the title steps aside before anything is cut, and the **progress bar is kept at every size** — text shrinks and loses its optional parts first.
+- **Subject widget left big empty areas** around a single subject. One subject now gets a large card (big logo, full name on two lines, stats and last topic); several subjects use compact rows (logo + name + bar) that fill the whole widget; very narrow widgets move the percentage into the info line so the name keeps its room; “+N more” only appears when there is space.
+- Main widget: spare height now goes into a larger headline number instead of empty gaps; labels line up on one baseline.
+- Widget bitmaps are pixel-exact, so a different screen-density setting can no longer stretch or overflow them; layouts also keep a small safety margin for launchers that round widget sizes.
+- Exam and Focus widgets use the same fitting (countdown chip, date, pace line, status and button wording shorten instead of being cut). “1 topics / day” → “1 topic / day”.
+
+**✅ Quality gate**
+- The emulator job (**Actions → Widget snapshots**) now renders 1,100+ variants — every widget × sizes from 1 to 4 rows and 2 to 4 columns × normal/large system font × three screen densities — and **fails on any cut text, element outside the widget, missing progress bar or large empty area**. Its exit code is now reported correctly (it was being masked) and it runs only the app's own tests.
+
 ## 22.10.0 — Widget Studio 2.0: Blank Main Widget Fixed, Live “Real Widget” Preview, Per-Widget Styling & Custom Subject Logos
 
 **🛠️ Fixes (root causes, not patches)**
