@@ -16,7 +16,6 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -55,7 +54,8 @@ import java.util.List;
  *  - safe-area insets + theme-coloured system bars (edge-to-edge is enforced on modern Android)
  *  - live timer notification with quick actions, and a finish alarm that works with the screen off
  *  - saving backup files to Downloads or a folder the student picked, with retention
- *  - pinned home-screen shortcut with a custom icon
+ *  - one universal app icon (the student's picture) for the recent-apps card, notifications and widgets;
+ *    no extra home-screen shortcut is ever created
  */
 public class MainActivity extends BridgeActivity {
 
@@ -97,6 +97,7 @@ public class MainActivity extends BridgeActivity {
     });
 
     applyBars(DEFAULT_BG, true);
+    retireLegacyShortcut();
 
     android.content.SharedPreferences perfPrefs = getSharedPreferences("rj_perf", Context.MODE_PRIVATE);
     if (perfPrefs.getBoolean("perf_safe_fallback", false)) {
@@ -302,23 +303,44 @@ public class MainActivity extends BridgeActivity {
     }
   }
 
-  private ShortcutInfo buildShortcut(String label, Icon icon) {
-    Intent launch = new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN);
-    return new ShortcutInfo.Builder(this, SHORTCUT_ID)
-        .setShortLabel(label)
-        .setLongLabel(label)
-        .setIcon(icon)
-        .setIntent(launch)
-        .build();
+  /**
+   * Earlier versions pinned a second home-screen icon (id "rj-custom-icon") next to the real app icon.
+   * There is now ONE universal icon, so that shortcut is retired once per install. Android leaves a
+   * disabled pinned shortcut on the home screen until the user removes it, so it carries a message
+   * that says exactly that; nothing is ever pinned again.
+   */
+  private void retireLegacyShortcut() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return;
+    try {
+      android.content.SharedPreferences p = getSharedPreferences("rj_native", MODE_PRIVATE);
+      if (p.getBoolean("legacy_shortcut_retired", false)) return;
+      ShortcutManager sm = getSystemService(ShortcutManager.class);
+      if (sm == null) return;
+      for (ShortcutInfo info : sm.getPinnedShortcuts()) {
+        if (SHORTCUT_ID.equals(info.getId())) {
+          sm.disableShortcuts(
+              Collections.singletonList(SHORTCUT_ID),
+              "RJ Tracker now has one universal icon. Long-press this extra icon and remove it.");
+          break;
+        }
+      }
+      p.edit().putBoolean("legacy_shortcut_retired", true).apply();
+    } catch (Throwable ignored) { /* cosmetic clean-up only; retried on the next start */ }
   }
 
-  private boolean hasPinnedShortcut(ShortcutManager sm) {
-    try {
-      for (ShortcutInfo info : sm.getPinnedShortcuts()) {
-        if (SHORTCUT_ID.equals(info.getId())) return true;
+  private static byte[] readAll(File f) {
+    try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+      byte[] out = new byte[(int) f.length()];
+      int off = 0;
+      while (off < out.length) {
+        int n = in.read(out, off, out.length - off);
+        if (n < 0) break;
+        off += n;
       }
-    } catch (Exception ignored) { /* treat as not pinned */ }
-    return false;
+      return off == out.length ? out : null;
+    } catch (Throwable t) {
+      return null;
+    }
   }
 
   /** Recent-apps card icon. */
@@ -476,27 +498,12 @@ public class MainActivity extends BridgeActivity {
       }
     }
 
-    @JavascriptInterface
-    public boolean pinShortcut(String base64Png, String label) {
-      try {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
-        byte[] bytes = Base64.decode(base64Png, Base64.DEFAULT);
-        Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-        if (bmp == null) return false;
-        ShortcutManager sm = getSystemService(ShortcutManager.class);
-        if (sm == null || !sm.isRequestPinShortcutSupported()) return false;
-        // Stable id: pinning again (or later icon changes) updates the SAME home-screen icon in place.
-        return sm.requestPinShortcut(buildShortcut(label, Icon.createWithBitmap(bmp)), null);
-      } catch (Exception e) {
-        return false;
-      }
-    }
-
     /**
-     * Stores the custom icon and applies it everywhere Android allows: the pinned home-screen shortcut is
-     * updated in place, the recent-apps card and the timer notification use it. Android does not let an
-     * installed app replace its own launcher-drawer icon with an arbitrary picture.
-     * Returns "updated" | "needs-pin" | "unsupported" | "error".
+     * Stores the universal app icon and applies it everywhere the app owns an icon: the recent-apps card,
+     * the running-timer notification and the widgets' "App logo" header. It never pins a home-screen
+     * shortcut — Android does not let an installed app replace its own launcher-drawer icon, and a second
+     * shortcut would only put a different picture next to the real app icon.
+     * Returns "applied" | "unsupported" | "error".
      */
     @JavascriptInterface
     public String setCustomIcon(String base64Png, String label) {
@@ -504,21 +511,21 @@ public class MainActivity extends BridgeActivity {
         byte[] bytes = Base64.decode(base64Png, Base64.DEFAULT);
         Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
         if (bmp == null) return "error";
-        try (FileOutputStream fos = new FileOutputStream(NativeNotifier.iconFile(MainActivity.this))) {
-          fos.write(bytes);
+        File f = NativeNotifier.iconFile(MainActivity.this);
+        byte[] existing = f.exists() && f.length() == bytes.length ? readAll(f) : null;
+        boolean changed = existing == null || !java.util.Arrays.equals(existing, bytes);
+        if (changed) {
+          try (FileOutputStream fos = new FileOutputStream(f)) {
+            fos.write(bytes);
+          }
         }
         applyTaskIcon(label, bmp);
-        refreshTimerCard();
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return "unsupported";
-        ShortcutManager sm = getSystemService(ShortcutManager.class);
-        if (sm == null) return "unsupported";
-        if (hasPinnedShortcut(sm)) {
-          List<ShortcutInfo> one = new ArrayList<>();
-          one.add(buildShortcut(label, Icon.createWithBitmap(bmp)));
-          sm.updateShortcuts(one);
-          return "updated";
+        if (changed) {
+          // Only when the picture really changed: the app re-sends it on every start.
+          refreshTimerCard();
+          WidgetEngine.updateAllAsync(MainActivity.this);
         }
-        return sm.isRequestPinShortcutSupported() ? "needs-pin" : "unsupported";
+        return "applied";
       } catch (Throwable t) {
         return "error";
       }
@@ -531,14 +538,7 @@ public class MainActivity extends BridgeActivity {
         if (f.exists()) f.delete();
         applyTaskIcon("RJ Tracker", BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher));
         refreshTimerCard();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-          ShortcutManager sm = getSystemService(ShortcutManager.class);
-          if (sm != null && hasPinnedShortcut(sm)) {
-            List<ShortcutInfo> one = new ArrayList<>();
-            one.add(buildShortcut("RJ Tracker", Icon.createWithResource(MainActivity.this, R.mipmap.ic_launcher)));
-            sm.updateShortcuts(one);
-          }
-        }
+        WidgetEngine.updateAllAsync(MainActivity.this);
         return "cleared";
       } catch (Throwable t) {
         return "error";

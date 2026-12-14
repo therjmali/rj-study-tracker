@@ -573,7 +573,7 @@ final class WidgetRenderer {
       String emoji = str(profile, "avatarEmoji", "");
       String name = str(profile, "name", "");
       boolean appLogo = "app-logo".equalsIgnoreCase(cfg.headerIdentity);
-      String key = "av:" + size + ":" + (appLogo ? "logo" : (photo.isEmpty() ? emoji + "|" + name : photo.length() + ":" + photo.hashCode()))
+      String key = "av:" + size + ":" + (appLogo ? "logo" + NativeNotifier.iconFile(ctx).lastModified() : (photo.isEmpty() ? emoji + "|" + name : photo.length() + ":" + photo.hashCode()))
           + ":" + t.primaryStat + ":" + t.goalStat;
       Bitmap cached = BITMAP_CACHE.get(key);
       if (cached != null) return cached;
@@ -635,6 +635,9 @@ final class WidgetRenderer {
 
   private static Bitmap appLogoBitmap(Context ctx, int size) {
     try {
+      // The universal icon: the student's own picture when one is set, otherwise the built-in app icon.
+      Bitmap custom = NativeNotifier.loadCustomIcon(ctx, size);
+      if (custom != null) return custom;
       Drawable d = ctx.getResources().getDrawable(R.mipmap.ic_launcher_round, ctx.getTheme());
       if (d == null) return null;
       Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);

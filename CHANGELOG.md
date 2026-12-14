@@ -1,5 +1,18 @@
 # Changelog
 
+## 22.12.0 — One universal app icon: no extra home-screen shortcut
+
+**✨ Changed**
+- **Changing the app icon now updates ONE universal icon.** Your picture is applied at once to the app header, browser tab / installed-app (PWA) icon, the recent-apps card, the running-timer notification and the widgets' “App logo” header. The app **no longer creates a second home-screen shortcut** with a different picture next to the real app icon: the “Add custom icon to home screen” button and the automatic “Add to home screen” prompt after saving are gone.
+- Widgets whose header is set to **App logo** now show your picture (previously always the built-in logo), and refresh the moment you change or restore the icon.
+- The picture is re-sent to Android on every start; it is now rewritten (and the notification / widgets refreshed) only when it really changed.
+
+**🧹 Clean-up**
+- The extra shortcut created by earlier versions is **retired once** after updating: it turns into a greyed-out icon with a message — long-press it and choose **Remove** to be left with the single app icon.
+
+**ℹ️ Android limit**
+- Android fixes the app-drawer (launcher) icon when the APK is installed, and no app can replace it with a picture chosen later. That one icon only changes with a new app version; everything the app itself draws follows your picture.
+
 ## 22.11.0 — Widgets that fit any size: no cut text, progress bar always visible, Subject widget fills its space
 
 **🛠️ Fixes**

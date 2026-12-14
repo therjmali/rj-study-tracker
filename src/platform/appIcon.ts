@@ -2,9 +2,10 @@
  * Custom app icon.
  *
  * The student can upload their own picture (JPG / PNG / WebP, max 2 MB). It is cropped to a
- * square, stored on-device and used for: the header logo, the browser tab / bookmark icon,
- * the installed-app (PWA) icon manifest and — inside the Android APK — a pinned home-screen
- * shortcut with the custom icon.
+ * square, stored on-device and becomes ONE universal icon, used for: the header logo, the browser
+ * tab / bookmark icon, the installed-app (PWA) icon manifest and — inside the Android APK — the
+ * recent-apps card and the timer notification. It never creates a second home-screen shortcut:
+ * there is exactly one app icon, and changing the picture updates every place that shows it.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -154,20 +155,12 @@ export function applyAppIcon(): void {
 }
 
 interface IconBridge {
-  pinShortcut?: (b64: string, label: string) => boolean;
   setCustomIcon?: (b64: string, label: string) => string;
   clearCustomIcon?: () => string;
 }
 const iconBridge = (): IconBridge | undefined => (window as unknown as { RJNative?: IconBridge }).RJNative;
 
-/** Ask Android to pin a home-screen shortcut that uses the custom icon. Returns false outside the APK. */
-export function pinIconShortcut(pngDataUrl: string, label = 'RJ Tracker'): boolean {
-  const bridge = iconBridge();
-  if (!bridge?.pinShortcut) return false;
-  try { return !!bridge.pinShortcut(pngDataUrl.split(',')[1] ?? '', label); } catch { return false; }
-}
-
-/** Launcher-style rounded 192 px PNG (what Android shortcuts and notifications use). */
+/** Launcher-style rounded 192 px PNG (what the Android recent-apps card and notifications use). */
 export function buildLauncherIcon(srcDataUrl: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -187,22 +180,23 @@ export function buildLauncherIcon(srcDataUrl: string): Promise<string> {
   });
 }
 
-export type NativeIconResult = 'unsupported' | 'updated' | 'needs-pin' | 'cleared' | 'error';
+export type NativeIconResult = 'unsupported' | 'applied' | 'cleared' | 'error';
 
 /**
- * Push the custom icon to the Android layer. Android never lets an app swap the launcher icon of an
- * installed app with an arbitrary picture, so the native side does everything the platform allows:
- * it updates the pinned home-screen shortcut IN PLACE (same shortcut id), the recent-apps icon and
- * the icon shown inside the timer notification. When no shortcut is pinned yet the result is
- * 'needs-pin' and the caller offers to pin one automatically.
+ * Push the universal icon to the Android layer: it is stored for native surfaces (recent-apps card,
+ * timer notification) and no home-screen shortcut is ever created. Android never lets an installed app
+ * swap its own launcher-drawer icon for an arbitrary picture, so the picture is applied to everything
+ * the app itself owns instead. Older APK builds answer 'updated' / 'needs-pin'; both mean "stored",
+ * and 'needs-pin' is deliberately ignored — the app no longer asks Android to pin anything.
  */
 export async function syncNativeIcon(dataUrl: string | null): Promise<NativeIconResult> {
   const b = iconBridge();
   if (!b?.setCustomIcon) return 'unsupported';
   try {
-    if (!dataUrl) return (b.clearCustomIcon?.() as NativeIconResult | undefined) ?? 'cleared';
+    if (!dataUrl) return b.clearCustomIcon?.() === 'error' ? 'error' : 'cleared';
     const png = await buildLauncherIcon(dataUrl);
-    return (b.setCustomIcon(png.split(',')[1] ?? '', 'RJ Tracker') as NativeIconResult) || 'error';
+    const r = b.setCustomIcon(png.split(',')[1] ?? '', 'RJ Tracker');
+    return r === 'error' || !r ? 'error' : r === 'unsupported' ? 'unsupported' : 'applied';
   } catch {
     return 'error';
   }
