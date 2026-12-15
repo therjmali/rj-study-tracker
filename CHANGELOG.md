@@ -1,5 +1,19 @@
 # Changelog
 
+## 22.13.0 — Change the real app icon: a gallery of 14 home-screen icons, no reinstall
+
+**✨ New**
+- **Home-screen icon gallery (Settings → App icon).** Pick Classic, Midnight, Forest, Ocean, Royal, Rose, Gold, Paper, Pulse, Vital, Nurse, Steth, Library or Tracker and the **actual app icon on your home screen and in the app drawer changes** — no new APK, no extra shortcut. It works the way Niagram and ReVanced's branding patches do: every design is built into the app as its own launcher entry and the app switches which one is active. Designs are Android adaptive icons (they follow your launcher's shape) and include a monochrome layer for Android 13+ themed icons.
+- The chosen design is also used **inside the app** — header, browser tab / installed-app icon, recent-apps card, timer notification and widgets' “App logo” — so everything always matches. The launch screen takes the icon's colours too.
+- Your own picture is still available (“Or use your own picture”) for use inside the app.
+
+**ℹ️ Good to know**
+- Android only allows an installed app's launcher icon to be one of the icons shipped inside it, so a brand-new picture can never become the launcher icon without a new build; that is why the gallery exists.
+- After a change your launcher may need a few seconds to refresh. Some launchers drop the icon from the home screen when the app's launcher entry changes (this update included): if that happens, add RJ Tracker again from the app drawer once.
+
+**🔧 Under the hood**
+- New build step (`scripts/launcher-icons.mjs`) generates the adaptive icons and launcher entries from one file, `src/platform/launcherIcons.json`, which the in-app picker also reads. The build fails if the manifest does not end up with exactly one enabled launcher entry. New tests guard against removing a shipped design, which would leave the app without a launcher icon.
+
 ## 22.12.0 — One universal app icon: no extra home-screen shortcut
 
 **✨ Changed**

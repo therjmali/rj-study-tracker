@@ -1,11 +1,14 @@
 /**
  * Custom app icon.
  *
- * The student can upload their own picture (JPG / PNG / WebP, max 2 MB). It is cropped to a
- * square, stored on-device and becomes ONE universal icon, used for: the header logo, the browser
- * tab / bookmark icon, the installed-app (PWA) icon manifest and — inside the Android APK — the
- * recent-apps card and the timer notification. It never creates a second home-screen shortcut:
- * there is exactly one app icon, and changing the picture updates every place that shows it.
+ * The app has ONE icon, shown everywhere the app draws it: the header logo, the browser tab /
+ * bookmark icon, the installed-app (PWA) icon manifest and — inside the Android APK — the recent-apps
+ * card, the timer notification and the widgets' "App logo". It comes from one of two places:
+ *   - a built-in design picked in the gallery (src/platform/launcherIcons.ts), which inside the APK
+ *     ALSO switches the real home-screen / app-drawer icon, or
+ *   - the student's own picture (JPG / PNG / WebP, max 2 MB, cropped to a square). Android cannot put an
+ *     arbitrary picture on the launcher icon, so a picture is used inside the app only.
+ * It never creates a second home-screen shortcut.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -15,7 +18,7 @@ export const ACCEPTED_ICON_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const KEY = 'rj-app-icon-v1';
 const EVENT = 'rj:app-icon-changed';
 
-export interface AppIconData { dataUrl: string; updatedAt: number }
+export interface AppIconData { dataUrl: string; updatedAt: number; /** id of the built-in design this came from, if any */ preset?: string }
 export interface CropState { zoom: number; x: number; y: number }
 
 export class IconError extends Error {}
@@ -45,8 +48,9 @@ export function useAppIcon(): AppIconData | null {
   );
 }
 
-export function saveAppIcon(dataUrl: string): void {
-  localStorage.setItem(KEY, JSON.stringify({ dataUrl, updatedAt: Date.now() } satisfies AppIconData));
+export function saveAppIcon(dataUrl: string, preset?: string): void {
+  const data: AppIconData = { dataUrl, updatedAt: Date.now(), ...(preset ? { preset } : {}) };
+  localStorage.setItem(KEY, JSON.stringify(data));
   window.dispatchEvent(new Event(EVENT));
   applyAppIcon();
 }

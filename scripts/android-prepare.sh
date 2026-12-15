@@ -89,6 +89,11 @@ grep -q 'android:allowBackup="false"' "$MANIFEST" || { echo "::error::allowBacku
 grep -q 'rj_data_extraction_rules' "$MANIFEST" || { echo "::error::data extraction rules are not attached"; exit 1; }
 [ -f android/app/src/main/res/xml/rj_data_extraction_rules.xml ] && [ -f android/app/src/main/res/xml/rj_backup_rules.xml ] || { echo "::error::backup rule files were not copied"; exit 1; }
 
+# Home-screen icon gallery: one adaptive icon + <activity-alias> per design in src/platform/launcherIcons.json, with the
+# LAUNCHER filter moved off MainActivity so exactly one icon (the enabled alias) shows. The app switches icons at runtime
+# with PackageManager (no reinstall). Fails the build if the manifest does not end up with exactly one enabled launcher entry.
+node scripts/launcher-icons.mjs android
+
 # Version
 GRADLE=android/app/build.gradle
 sed -i -E "s/versionCode [0-9]+/versionCode ${VERSION_CODE}/; s/versionName \"[^\"]*\"/versionName \"${VERSION_NAME}\"/" "$GRADLE"

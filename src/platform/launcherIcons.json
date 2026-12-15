@@ -1,0 +1,222 @@
+{
+  "_readme": "Single source of truth for the home-screen (launcher) icon gallery. scripts/launcher-icons.mjs turns it into Android adaptive-icon resources + <activity-alias> entries at build time; src/platform/launcherIcons.ts draws the same designs in the app. Glyphs live on a 108x108 canvas (the Android adaptive-icon canvas); keep artwork inside the central 66x66 circle. NEVER remove or rename an icon id once it has shipped: Android remembers which alias is enabled, and removing it would leave the app without a launcher entry. To retire a design set \"hidden\": true instead.",
+  "default": "classic",
+  "glyphs": {
+    "cap": {
+      "transform": {
+        "s": 0.1313,
+        "tx": 22.53,
+        "ty": 20.0
+      },
+      "paths": [
+        {
+          "d": "M256 118 74 204l182 86 150-71v100h28V204z"
+        },
+        {
+          "d": "M146 266v76c0 28 49 58 110 58s110-30 110-58v-76l-110 52z",
+          "alpha": 0.92
+        }
+      ]
+    },
+    "pulse": {
+      "transform": {
+        "s": 0.9,
+        "tx": 5.4,
+        "ty": 5.4
+      },
+      "paths": [
+        {
+          "d": "M27 56H39L45.5 43L54 70L62.5 38L69 56H81",
+          "stroke": 6
+        }
+      ]
+    },
+    "heart": {
+      "transform": {
+        "s": 0.9,
+        "tx": 5.4,
+        "ty": 5.4
+      },
+      "paths": [
+        {
+          "d": "M54 79C34 66 27 55 29 45C31 37 38 33 45 35C49 36.5 52 39.5 54 43C56 39.5 59 36.5 63 35C70 33 77 37 79 45C81 55 74 66 54 79Z"
+        }
+      ]
+    },
+    "cross": {
+      "transform": {
+        "s": 0.9,
+        "tx": 5.4,
+        "ty": 5.4
+      },
+      "paths": [
+        {
+          "d": "M45 29H63V45H79V63H63V79H45V63H29V45H45Z",
+          "stroke": 7,
+          "fill": true
+        }
+      ]
+    },
+    "steth": {
+      "transform": {
+        "s": 0.9,
+        "tx": 2.4,
+        "ty": 7.9
+      },
+      "paths": [
+        {
+          "d": "M36 31V45A14 14 0 0 0 64 45V31",
+          "stroke": 5.5
+        },
+        {
+          "d": "M50 59V66A12 12 0 0 0 74 66V63",
+          "stroke": 5.5
+        },
+        {
+          "d": "M32.2 28.5a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0Z"
+        },
+        {
+          "d": "M60.2 28.5a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0Z"
+        },
+        {
+          "d": "M66.8 63a7.2 7.2 0 1 0 14.4 0a7.2 7.2 0 1 0 -14.4 0Z"
+        }
+      ]
+    },
+    "book": {
+      "transform": {
+        "s": 0.9,
+        "tx": 5.4,
+        "ty": 5.4
+      },
+      "paths": [
+        {
+          "d": "M51 41C44.5 36 36 35 28 38V71C36 68.5 44.5 69 51 74Z"
+        },
+        {
+          "d": "M57 41C63.5 36 72 35 80 38V71C72 68.5 63.5 69 57 74Z"
+        }
+      ]
+    },
+    "check": {
+      "transform": {
+        "s": 0.9,
+        "tx": 5.4,
+        "ty": 5.4
+      },
+      "paths": [
+        {
+          "d": "M40 35H68A5 5 0 0 1 73 40V75A5 5 0 0 1 68 80H40A5 5 0 0 1 35 75V40A5 5 0 0 1 40 35Z",
+          "stroke": 4.5
+        },
+        {
+          "d": "M46 28H62V37A2 2 0 0 1 60 39H48A2 2 0 0 1 46 37Z"
+        },
+        {
+          "d": "M44.5 58L51.5 65L64 50",
+          "stroke": 5
+        }
+      ]
+    }
+  },
+  "icons": [
+    {
+      "id": "classic",
+      "label": "Classic",
+      "bg": "#B4452B",
+      "fg": "#F6ECDC",
+      "glyph": "cap"
+    },
+    {
+      "id": "midnight",
+      "label": "Midnight",
+      "bg": "#1B2336",
+      "fg": "#F3E6D0",
+      "glyph": "cap"
+    },
+    {
+      "id": "forest",
+      "label": "Forest",
+      "bg": "#2E6B4F",
+      "fg": "#F2EBD9",
+      "glyph": "cap"
+    },
+    {
+      "id": "ocean",
+      "label": "Ocean",
+      "bg": "#1F6FA8",
+      "fg": "#FFFFFF",
+      "glyph": "cap"
+    },
+    {
+      "id": "royal",
+      "label": "Royal",
+      "bg": "#5B3FA0",
+      "fg": "#F6EFFF",
+      "glyph": "cap"
+    },
+    {
+      "id": "rose",
+      "label": "Rose",
+      "bg": "#D6537A",
+      "fg": "#FFF1F5",
+      "glyph": "cap"
+    },
+    {
+      "id": "gold",
+      "label": "Gold",
+      "bg": "#F2B63D",
+      "fg": "#3A2A0C",
+      "glyph": "cap"
+    },
+    {
+      "id": "paper",
+      "label": "Paper",
+      "bg": "#F4ECDD",
+      "fg": "#B4452B",
+      "glyph": "cap"
+    },
+    {
+      "id": "pulse",
+      "label": "Pulse",
+      "bg": "#B4452B",
+      "fg": "#FFFFFF",
+      "glyph": "pulse"
+    },
+    {
+      "id": "vital",
+      "label": "Vital",
+      "bg": "#1B2336",
+      "fg": "#FF5D73",
+      "glyph": "heart"
+    },
+    {
+      "id": "nurse",
+      "label": "Nurse",
+      "bg": "#FFFFFF",
+      "fg": "#D13B3B",
+      "glyph": "cross"
+    },
+    {
+      "id": "steth",
+      "label": "Steth",
+      "bg": "#0F766E",
+      "fg": "#E6FFFA",
+      "glyph": "steth"
+    },
+    {
+      "id": "library",
+      "label": "Library",
+      "bg": "#7A4B2A",
+      "fg": "#F7E9D2",
+      "glyph": "book"
+    },
+    {
+      "id": "tracker",
+      "label": "Tracker",
+      "bg": "#E07B1F",
+      "fg": "#FFFFFF",
+      "glyph": "check"
+    }
+  ]
+}
