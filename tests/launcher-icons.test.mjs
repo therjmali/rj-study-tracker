@@ -5,11 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTs, closeLoader } from './_load.mjs';
 import {
-  ALIAS_PREFIX, aliasName, buildResources, loadIcons, patchManifest, validate, valuesXml,
+  ALIAS_PREFIX, aliasName, buildResources, loadIcons, patchManifest, splashFields, validate, valuesXml,
 } from '../scripts/launcher-icons.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mod = await loadTs('src/platform/launcherIcons.ts');
+const splash = await loadTs('src/platform/splashTheme.ts');
 after(closeLoader);
 
 const data = loadIcons();
@@ -113,7 +114,7 @@ test('every resource a generated file or alias refers to is defined (no build-ti
   const defined = new Set();
   for (const f of Object.keys(files)) {
     const [dir, file] = f.split('/');
-    if (dir === 'values') continue;
+    if (dir === 'values' || dir === 'raw') continue;
     defined.add(`${dir.startsWith('mipmap') ? 'mipmap' : 'drawable'}/${file.replace(/\.xml$/, '')}`);
   }
   for (const m of files['values/rj_launcher_icons.xml'].matchAll(/<(color|style) name="([^"]+)"/g)) defined.add(`${m[1]}/${m[2]}`);
@@ -123,7 +124,7 @@ test('every resource a generated file or alias refers to is defined (no build-ti
   for (const n of fs.readdirSync(path.join(root, 'android-res/mipmap-xxxhdpi'))) defined.add(`mipmap/${n.replace(/\.png$/, '')}`);
 
   const manifest = patchManifest(TEMPLATE, data);
-  const sources = [...Object.values(files), manifest];
+  const sources = [...Object.entries(files).filter(([f]) => !f.startsWith('raw/')).map(([, body]) => body), manifest];
   let checked = 0;
   for (const src of sources) {
     for (const m of src.matchAll(/@(drawable|mipmap|color|style)\/([A-Za-z0-9_.]+)/g)) {
@@ -149,7 +150,7 @@ test('themed (monochrome) layers are pure black so Android can tint them; foregr
 });
 
 test('light launch backgrounds get dark status-bar icons; dark ones do not', () => {
-  const v = valuesXml(nonDefault);
+  const v = valuesXml(nonDefault, splashFields(data));
   const style = id => v.match(new RegExp(`<style name="RJLaunch_${id}"[\\s\\S]*?</style>`))[0];
   assert.match(style('paper'), /windowLightStatusBar/);
   assert.match(style('nurse'), /windowLightStatusBar/);
@@ -230,4 +231,85 @@ test('the in-app artwork is built from the same data as the Android resources', 
     const { shapes } = mod.iconShapes(ic);
     assert.equal(shapes.length, data.glyphs[ic.glyph].paths.length);
   }
+});
+
+// ── launch screen follows the icon ───────────────────────────────────────────
+
+test('every colour-only launch style exists exactly once, and the app and the build agree on the palette', () => {
+  const v = buildResources(data)['values/rj_launcher_icons.xml'];
+  const built = splashFields(data);
+  assert.deepEqual([...splash.SPLASH_FIELDS].sort(), [...built].sort(), 'TS palette differs from the generated styles');
+  for (const hex of built) {
+    const re = new RegExp(`<style name="RJField_${hex.slice(1)}"`, 'g');
+    assert.equal((v.match(re) || []).length, 1, `RJField_${hex.slice(1)}`);
+    assert.equal(splash.fieldStyleName(hex), `RJField_${hex.slice(1)}`);
+  }
+  // each design's own background is a field, so a picture of that colour gets an exact match
+  for (const ic of data.icons) assert.ok(built.includes(ic.bg.toUpperCase()), `${ic.id} bg missing from fields`);
+  assert.ok(Object.keys(buildResources(data)).includes('drawable/rj_splash_blank.xml'));
+});
+
+test('the system splash style is chosen per icon: design -> its own style, picture -> nearest colour, default -> built-in', () => {
+  assert.equal(splash.splashStyleFor(null), '');
+  assert.equal(splash.splashStyleFor({}), '');
+  assert.equal(splash.splashStyleFor({ preset: data.default, bg: '#B4452B' }), '', 'default icon keeps the manifest splash');
+  assert.equal(splash.splashStyleFor({ preset: 'midnight', bg: '#1B2336' }), 'RJLaunch_midnight');
+  assert.equal(splash.splashStyleFor({ bg: '#1B2336' }), 'RJField_1B2336', 'exact colour -> exact field');
+  assert.equal(splash.splashStyleFor({ bg: '#fefefe' }), 'RJField_FFFFFF', 'near-white picture -> white field');
+  assert.equal(splash.splashStyleFor({ bg: '#101012' }), 'RJField_111111', 'near-black picture -> black field');
+  assert.equal(splash.splashStyleFor({ bg: 'red' }), '', 'garbage colour is ignored');
+  // a mid-green picture lands on a green field, not a red one
+  assert.match(splash.splashStyleFor({ bg: '#3C9A52' }), /^RJField_(43A047|2E6B4F)$/);
+});
+
+test('the Java side accepts exactly the style names the web layer and the build produce', () => {
+  const java = fs.readFileSync(path.join(root, 'android-res/MainActivity.java'), 'utf8');
+  const pat = java.match(/SPLASH_STYLE\s*=\s*java\.util\.regex\.Pattern\.compile\("([^"]+)"\)/)?.[1];
+  assert.ok(pat, 'SPLASH_STYLE pattern not found in MainActivity.java');
+  const re = new RegExp(pat);
+  const v = buildResources(data)['values/rj_launcher_icons.xml'];
+  const names = [...v.matchAll(/<style name="(RJLaunch_\w+|RJField_\w+)"/g)].map(m => m[1]);
+  assert.ok(names.length >= data.icons.length - 1 + splashFields(data).length);
+  for (const n of names) assert.match(n, re, `Java would reject ${n}`);
+  assert.match(java, /@JavascriptInterface\s+public String setSplashStyle\(/);
+  // and the keep-list protects every family of by-name resources from resource shrinking
+  const keep = buildResources(data)['raw/rj_keep.xml'];
+  for (const k of ['@style/RJLaunch_*', '@style/RJField_*', '@drawable/rj_splash_blank']) assert.ok(keep.includes(k), `keep.xml lacks ${k}`);
+});
+
+test("a picture's edge colour is measured from its border band, not its middle", () => {
+  const W = 12, H = 12, px = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, border = x < 2 || x >= W - 2 || y < 2 || y >= H - 2;
+    px.set(border ? [20, 120, 60, 255] : [250, 10, 10, 255], i);   // green frame, red middle
+  }
+  assert.equal(splash.bandAverage(px, W, H, 2), '#14783C');
+  const clear = new Uint8ClampedArray(W * H * 4); // fully transparent -> falls back to the brand colour
+  assert.equal(splash.bandAverage(clear, W, H, 2), '#B4452B');
+});
+
+test('the boot splash paints itself from the saved icon colour (light backgrounds get dark text)', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const script = html.match(/<script>\s*\/\/ The splash follows the app icon[\s\S]*?<\/script>/)?.[0].replace(/^<script>|<\/script>$/g, '');
+  assert.ok(script, 'boot splash script not found in index.html');
+  const run = saved => {
+    const vars = {}, mark = { innerHTML: 'svg', kids: [], appendChild(k) { this.kids.push(k); } };
+    const splashEl = { style: { setProperty: (k, v) => { vars[k] = v; } } };
+    const doc = { getElementById: id => (id === 'rj-splash-mark' ? mark : splashEl) };
+    class Img { set src(v) { this.url = v; } }
+    new Function('localStorage', 'document', 'Image', 'window', 'setTimeout', 'Date', script)(
+      { getItem: () => (saved === undefined ? null : JSON.stringify(saved)) }, doc, Img, {}, () => 0, Date);
+    return { vars, mark };
+  };
+  const dark = run({ dataUrl: 'data:image/png;base64,AAAA', bg: '#1B2336' });
+  assert.equal(dark.vars['--rj1'], 'rgb(27,35,54)');
+  assert.equal(dark.vars['--rjfg'], '#fbf3e6');
+  assert.equal(dark.mark.kids.length, 1, 'the picture is shown in the mark');
+  const light = run({ dataUrl: 'data:image/png;base64,AAAA', bg: '#FFFFFF' });
+  assert.equal(light.vars['--rjfg'], '#2b1a12');
+  assert.equal(light.vars['--rj1'], 'rgb(255,255,255)');
+  // no saved icon, a malformed colour, or a non-image payload: the default terracotta stays untouched
+  assert.deepEqual(run(undefined).vars, {});
+  assert.deepEqual(run({ dataUrl: 'data:image/png;base64,AAAA', bg: 'red' }).vars, {});
+  assert.equal(run({ dataUrl: 'javascript:alert(1)', bg: '#112233' }).mark.kids.length, 0);
 });

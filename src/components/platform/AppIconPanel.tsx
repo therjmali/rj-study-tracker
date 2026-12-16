@@ -11,6 +11,7 @@ import {
   DEFAULT_LAUNCHER_ICON, LAUNCHER_ICONS, applyLauncherIcon, canSwitchLauncherIcon, getNativeLauncherIcon,
   type LauncherIcon,
 } from '@/platform/launcherIcons';
+import { edgeColor } from '@/platform/splashTheme';
 import LauncherIconArt from './LauncherIconArt';
 
 const START: CropState = { zoom: 1, x: 0, y: 0 };
@@ -77,8 +78,9 @@ export default function AppIconPanel() {
 
   const apply = async () => {
     if (!bmp) return;
-    const url = renderIcon(bmp, crop, 512, 'square').toDataURL('image/png');
-    saveAppIcon(url);
+    const canvas = renderIcon(bmp, crop, 512, 'square');
+    const url = canvas.toDataURL('image/png');
+    saveAppIcon(url, undefined, edgeColor(canvas)); // the launch screens take their colour from the picture's edge
     setBmp(null);
     setFileName('');
     // Stored once and shown everywhere the app draws its own icon. No shortcut is ever added.

@@ -11,6 +11,7 @@
  * It never creates a second home-screen shortcut.
  */
 import { useSyncExternalStore } from 'react';
+import { applyNativeSplash, edgeColor, isHexColor } from './splashTheme';
 
 export const MAX_ICON_BYTES = 2 * 1024 * 1024;
 export const ACCEPTED_ICON_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -18,7 +19,14 @@ export const ACCEPTED_ICON_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const KEY = 'rj-app-icon-v1';
 const EVENT = 'rj:app-icon-changed';
 
-export interface AppIconData { dataUrl: string; updatedAt: number; /** id of the built-in design this came from, if any */ preset?: string }
+export interface AppIconData {
+  dataUrl: string;
+  updatedAt: number;
+  /** id of the built-in design this came from, if any */
+  preset?: string;
+  /** #RRGGBB the launch screens use as their background (the design's colour, or a picture's edge colour) */
+  bg?: string;
+}
 export interface CropState { zoom: number; x: number; y: number }
 
 export class IconError extends Error {}
@@ -36,6 +44,7 @@ export function getAppIcon(): AppIconData | null {
   try {
     const p = now ? JSON.parse(now) : null;
     cached = p && typeof p.dataUrl === 'string' && p.dataUrl.startsWith('data:image/') ? p : null;
+    if (cached && cached.bg !== undefined && !isHexColor(cached.bg)) cached = { ...cached, bg: undefined };
   } catch { cached = null; }
   return cached ?? null;
 }
@@ -48,17 +57,19 @@ export function useAppIcon(): AppIconData | null {
   );
 }
 
-export function saveAppIcon(dataUrl: string, preset?: string): void {
-  const data: AppIconData = { dataUrl, updatedAt: Date.now(), ...(preset ? { preset } : {}) };
+export function saveAppIcon(dataUrl: string, preset?: string, bg?: string): void {
+  const data: AppIconData = { dataUrl, updatedAt: Date.now(), ...(preset ? { preset } : {}), ...(isHexColor(bg) ? { bg: bg.toUpperCase() } : {}) };
   localStorage.setItem(KEY, JSON.stringify(data));
   window.dispatchEvent(new Event(EVENT));
   applyAppIcon();
+  applyNativeSplash(data); // the launch screen follows the icon, always
 }
 
 export function resetAppIcon(): void {
   try { localStorage.removeItem(KEY); } catch { /* ignore */ }
   window.dispatchEvent(new Event(EVENT));
   applyAppIcon();
+  applyNativeSplash(null);
 }
 
 /* ───────────────────────────── image processing ───────────────────────────── */
@@ -206,8 +217,28 @@ export async function syncNativeIcon(dataUrl: string | null): Promise<NativeIcon
   }
 }
 
-/** Boot-time sync so the native layer always has the current icon (even one saved before this feature). */
+/** An icon saved by an earlier version has no splash colour yet: measure it once and keep it. */
+function backfillIconBg(icon: AppIconData): void {
+  if (icon.bg) return;
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const now = getAppIcon();
+      if (!now || now.updatedAt !== icon.updatedAt) return; // changed while decoding
+      const bg = edgeColor(img);
+      localStorage.setItem(KEY, JSON.stringify({ ...now, bg }));
+      window.dispatchEvent(new Event(EVENT));
+      applyNativeSplash({ preset: now.preset, bg });
+    } catch { /* cosmetic */ }
+  };
+  img.src = icon.dataUrl;
+}
+
+/** Boot-time sync so the native layer always has the current icon and splash (even ones saved before those features). */
 export function syncNativeIconOnBoot(): void {
   const icon = getAppIcon();
-  if (icon) void syncNativeIcon(icon.dataUrl);
+  if (!icon) { applyNativeSplash(null); return; }
+  void syncNativeIcon(icon.dataUrl);
+  applyNativeSplash(icon);
+  backfillIconBg(icon);
 }

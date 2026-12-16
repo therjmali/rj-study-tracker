@@ -25,6 +25,7 @@ import { TimerProvider } from './contexts/TimerContext';
 import { DEFAULT_SEMESTER, generateDefaultLogs } from './data/syllabus';
 import { getStats, getLevel, getLevelProgress } from './lib/gamification';
 import { countDueTopics } from './lib/srs';
+import { useAppIcon } from './platform/appIcon';
 import type { AppTab, Subject, DailyLog, AppState, HistoryEntry, UserSettings, ExamConfig, TrashItem, StoreState, Folder, Reminder, StudentMode, DbStudySession } from './types';
 import { getLocalDateStr, normalizeSubjectId, getLastActiveUnit, getEffectiveDayMinutes, getUnifiedTotalMinutes, getSubjectMinutesMap } from './lib/utils';
 import { isImageAvatar } from './lib/avatar';
@@ -194,6 +195,7 @@ function SplashIcon({ mode }: { mode?: StudentMode | null }) {
 
 function SplashScreen({ mode }: { mode?: StudentMode | null }) {
   const [stageIdx, setStageIdx] = useState(0);
+  const appIcon = useAppIcon(); // the loading screen shows the student's chosen icon, not a generic one
 
   useEffect(() => {
     const timers = SPLASH_STAGES.map((_, i) =>
@@ -253,14 +255,17 @@ function SplashScreen({ mode }: { mode?: StudentMode | null }) {
             animate={{ scale: [1, 1.3, 1], opacity: [0.2, 0.4, 0.2] }}
             transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
             className="absolute inset-[-8px] rounded-2xl bg-primary/30 blur-2xl"
+            style={appIcon?.bg ? { background: `${appIcon.bg}4D` } : undefined}
           />
           <motion.div
             animate={{ boxShadow: ['0 0 20px hsl(var(--primary)/0.2)', '0 0 40px hsl(var(--primary)/0.4)', '0 0 20px hsl(var(--primary)/0.2)'] }}
             transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-            className="relative w-18 h-18 rounded-2xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center shadow-xl"
+            className="relative w-18 h-18 rounded-2xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center shadow-xl overflow-hidden"
             style={{ width: 72, height: 72 }}
           >
-            <SplashIcon mode={mode} />
+            {appIcon
+              ? <img src={appIcon.dataUrl} alt="" className="w-full h-full object-cover" />
+              : <SplashIcon mode={mode} />}
           </motion.div>
         </motion.div>
 

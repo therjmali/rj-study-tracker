@@ -111,7 +111,7 @@ export async function applyLauncherIcon(icon: LauncherIcon): Promise<LauncherApp
     }
 
     // Same artwork everywhere the app draws its own icon (header, tab, PWA manifest, recents, notifications, widgets).
-    if (png) saveAppIcon(png, icon.id); else resetAppIcon();
+    if (png) saveAppIcon(png, icon.id, icon.bg); else resetAppIcon();
     await syncNativeIcon(png);
     return switched ? 'applied' : 'in-app-only';
   } catch {

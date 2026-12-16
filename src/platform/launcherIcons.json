@@ -1,6 +1,22 @@
 {
-  "_readme": "Single source of truth for the home-screen (launcher) icon gallery. scripts/launcher-icons.mjs turns it into Android adaptive-icon resources + <activity-alias> entries at build time; src/platform/launcherIcons.ts draws the same designs in the app. Glyphs live on a 108x108 canvas (the Android adaptive-icon canvas); keep artwork inside the central 66x66 circle. NEVER remove or rename an icon id once it has shipped: Android remembers which alias is enabled, and removing it would leave the app without a launcher entry. To retire a design set \"hidden\": true instead.",
+  "_readme": "Single source of truth for the home-screen (launcher) icon gallery. scripts/launcher-icons.mjs turns it into Android adaptive-icon resources + <activity-alias> entries at build time; src/platform/launcherIcons.ts draws the same designs in the app. Glyphs live on a 108x108 canvas (the Android adaptive-icon canvas); keep artwork inside the central 66x66 circle. NEVER remove or rename an icon id once it has shipped: Android remembers which alias is enabled, and removing it would leave the app without a launcher entry. To retire a design set \"hidden\": true instead. \"fields\" are extra colour-only launch-screen styles: a picture from the gallery gets the field closest to its edge colour (every design's own background is a field too).",
   "default": "classic",
+  "fields": [
+    "#111111",
+    "#FFFFFF",
+    "#F5F5F4",
+    "#6B7280",
+    "#8B5E3C",
+    "#E53935",
+    "#FB8C00",
+    "#FDD835",
+    "#43A047",
+    "#00897B",
+    "#1E88E5",
+    "#3949AB",
+    "#8E24AA",
+    "#D81B60"
+  ],
   "glyphs": {
     "cap": {
       "transform": {

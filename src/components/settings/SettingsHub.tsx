@@ -145,7 +145,7 @@ const CATEGORIES: CategoryMeta[] = [
   {
     id: 'ai', group: 'app', icon: '✨', title: 'AI, Icon & Device', subtitle: 'AI tutor key, custom app icon, storage and offline status',
     items: [
-      { id: 'appIcon', icon: '🖼️', title: 'Custom App Icon', description: 'Upload your own icon (JPG/PNG/WebP, max 2 MB)', keywords: ['icon', 'logo', 'app icon', 'upload', 'image', 'launcher', 'home screen', 'custom'] },
+      { id: 'appIcon', icon: '🖼️', title: 'App Icon & Launch Screen', description: 'Pick a home-screen icon design or use your own picture', keywords: ['icon', 'logo', 'app icon', 'upload', 'image', 'launcher', 'home screen', 'custom', 'splash', 'launch screen', 'picture', 'gallery', 'theme'] },
       { id: 'aiDevice', icon: '🔑', title: 'AI Tutor & Device Storage', description: 'Add your own AI key, check storage protection and offline mode', keywords: ['ai', 'api', 'key', 'gemini', 'claude', 'openai', 'tutor', 'chat', 'mcq', 'storage', 'offline', 'persistent', 'device', 'model'] },
     ],
   },

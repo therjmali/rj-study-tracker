@@ -1,5 +1,23 @@
 # Changelog
 
+## 22.14.0 — The launch screen now follows your icon automatically
+
+**✨ Changed**
+- **Pick a home-screen design or set your own picture and the launch screen changes with it** — nothing else to do.
+  - The app's loading splash now takes the icon's own colour, shows the icon itself, and switches to dark text on light colours.
+  - The in-app loading screen shows your icon instead of a generic one.
+  - **Android 13+:** the system splash (the very first screen, drawn before the app starts) switches to the matching style from the next cold start. A built-in design gets its exact look; a gallery picture gets the colour closest to the picture's edge.
+- Icons you saved with an earlier version get their launch-screen colour measured automatically on the first start.
+- The settings card is now **App Icon & Launch Screen** (it still said “Custom App Icon — upload your own icon”, which suggested a picture could replace the home-screen icon).
+
+**ℹ️ Good to know**
+- A picture from your gallery is used **inside the app** (header, loading screens, notifications, widgets, recent apps). Android cannot turn a picture chosen later into the home-screen icon — only designs built into the app can be — and the very first Android screen cannot show a picture either (it is fixed when the app is built).
+- Android 12 and older keep the default first screen; everything the app draws itself still follows your icon.
+
+**🔧 Under the hood**
+- New `setSplashStyle` bridge → `SplashScreen.setSplashScreenTheme()`; the build now also generates colour-only launch styles for every design colour plus a few neutrals, and a keep-list so Android's resource shrinker cannot remove styles that are looked up by name.
+- New tests cover the style naming contract between the app, the build and the Java side, the colour-matching rules, and the boot-splash palette script.
+
 ## 22.13.0 — Change the real app icon: a gallery of 14 home-screen icons, no reinstall
 
 **✨ New**

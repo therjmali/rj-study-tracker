@@ -34,18 +34,18 @@
       #boot{position:fixed;inset:0;display:grid;place-items:center;font:600 15px/1.3 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.02em}
       #boot i{display:block;width:44px;height:44px;margin:0 auto 14px;border-radius:14px;background:linear-gradient(135deg,#fa2d48,#ff4f67);box-shadow:0 10px 30px rgba(250,45,72,.35);animation:rjp 1.4s ease-in-out infinite}
       @keyframes rjp{50%{transform:scale(.9);opacity:.75}}
-      /* ── Premium splash: same terracotta field as the native Android launch screen, so there is no flash between them. ── */
-      #rj-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:radial-gradient(120% 90% at 50% 18%,#cf5a3c 0%,#b4452b 45%,#7d2814 100%);color:#fbf3e6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;opacity:1;transition:opacity .45s ease,transform .45s ease;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+      /* ── Premium splash: same field as the native Android launch screen (terracotta by default, the app icon's colour once one is chosen), so there is no flash between them. ── */
+      #rj-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:radial-gradient(120% 90% at 50% 18%,var(--rj0,#cf5a3c) 0%,var(--rj1,#b4452b) 45%,var(--rj2,#7d2814) 100%);color:var(--rjfg,#fbf3e6);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;opacity:1;transition:opacity .45s ease,transform .45s ease;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
       #rj-splash.rj-out{opacity:0;transform:scale(1.04);pointer-events:none}
-      #rj-splash .rj-halo{position:absolute;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(255,226,190,.28) 0%,rgba(255,226,190,0) 68%);animation:rjHalo 3.2s ease-in-out infinite}
-      #rj-splash .rj-mark{position:relative;width:112px;height:112px;border-radius:30px;display:grid;place-items:center;background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.06));border:1px solid rgba(255,240,220,.35);box-shadow:0 18px 50px rgba(60,12,2,.45),inset 0 1px 0 rgba(255,255,255,.35);overflow:hidden;animation:rjPop .7s cubic-bezier(.2,.9,.25,1.2) both}
+      #rj-splash .rj-halo{position:absolute;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,var(--rjhalo,rgba(255,226,190,.28)) 0%,var(--rjhalo0,rgba(255,226,190,0)) 68%);animation:rjHalo 3.2s ease-in-out infinite}
+      #rj-splash .rj-mark{position:relative;width:112px;height:112px;border-radius:30px;display:grid;place-items:center;background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.06));border:1px solid var(--rjedge,rgba(255,240,220,.35));box-shadow:0 18px 50px rgba(60,12,2,.45),inset 0 1px 0 rgba(255,255,255,.35);overflow:hidden;animation:rjPop .7s cubic-bezier(.2,.9,.25,1.2) both}
       #rj-splash .rj-mark img{width:100%;height:100%;object-fit:cover;display:block}
       #rj-splash .rj-mark svg{width:64px;height:64px;filter:drop-shadow(0 3px 6px rgba(60,12,2,.35))}
       #rj-splash h1{position:relative;margin:26px 0 0;font-size:27px;font-weight:800;letter-spacing:.01em;animation:rjUp .7s .15s ease both}
       #rj-splash h1 span{font-weight:500;opacity:.8}
       #rj-splash p{position:relative;margin:8px 0 0;font-size:13.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.78;animation:rjUp .7s .28s ease both}
-      #rj-splash .rj-bar{position:absolute;bottom:calc(64px + env(safe-area-inset-bottom));width:132px;height:3px;border-radius:3px;background:rgba(255,240,220,.22);overflow:hidden}
-      #rj-splash .rj-bar::after{content:"";display:block;height:100%;width:46%;border-radius:3px;background:linear-gradient(90deg,transparent,#ffe9c9,transparent);animation:rjBar 1.25s ease-in-out infinite}
+      #rj-splash .rj-bar{position:absolute;bottom:calc(64px + env(safe-area-inset-bottom));width:132px;height:3px;border-radius:3px;background:var(--rjtrack,rgba(255,240,220,.22));overflow:hidden}
+      #rj-splash .rj-bar::after{content:"";display:block;height:100%;width:46%;border-radius:3px;background:linear-gradient(90deg,transparent,var(--rjbar,#ffe9c9),transparent);animation:rjBar 1.25s ease-in-out infinite}
       @keyframes rjPop{from{opacity:0;transform:scale(.72) translateY(8px)}to{opacity:1;transform:none}}
       @keyframes rjUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
       @keyframes rjHalo{50%{transform:scale(1.18);opacity:.65}}
@@ -69,8 +69,25 @@
       <div class="rj-bar"></div>
     </div>
     <script>
-      // Show the student's own app icon on the splash when they set one.
+      // The splash follows the app icon: the student's picture / chosen design, on that icon's colour.
       (function () {
+        // Palette for one background colour. Kept dependency-free: it runs before the app bundle exists.
+        function paint(hex, el) {
+          var c = [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); });
+          var lin = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+          var light = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] > 0.5;
+          function mix(t, to) { return 'rgb(' + c.map(function (v, k) { return Math.round(v + (to[k] - v) * t); }).join(',') + ')'; }
+          var s = el.style;
+          s.setProperty('--rj0', mix(0.12, [255, 255, 255]));
+          s.setProperty('--rj1', 'rgb(' + c.join(',') + ')');
+          s.setProperty('--rj2', mix(light ? 0.16 : 0.32, [0, 0, 0]));
+          s.setProperty('--rjfg', light ? '#2b1a12' : '#fbf3e6');
+          s.setProperty('--rjhalo', light ? 'rgba(0,0,0,.07)' : 'rgba(255,226,190,.28)');
+          s.setProperty('--rjhalo0', light ? 'rgba(0,0,0,0)' : 'rgba(255,226,190,0)');
+          s.setProperty('--rjedge', light ? 'rgba(0,0,0,.14)' : 'rgba(255,240,220,.35)');
+          s.setProperty('--rjtrack', light ? 'rgba(0,0,0,.12)' : 'rgba(255,240,220,.22)');
+          s.setProperty('--rjbar', light ? 'rgba(43,26,18,.6)' : '#ffe9c9');
+        }
         try {
           var raw = localStorage.getItem('rj-app-icon-v1');
           var d = raw && JSON.parse(raw);
@@ -78,6 +95,7 @@
             var m = document.getElementById('rj-splash-mark');
             m.innerHTML = '';
             var i = new Image(); i.alt = ''; i.src = d.dataUrl; m.appendChild(i);
+            if (typeof d.bg === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.bg)) paint(d.bg, document.getElementById('rj-splash'));
           }
         } catch (e) {}
         var t0 = Date.now();
