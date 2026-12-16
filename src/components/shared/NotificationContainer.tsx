@@ -1,11 +1,13 @@
 import { useState, useRef, useCallback } from 'react';
-import { motion, AnimatePresence, type PanInfo } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
 import { useNotifications, type AppNotification } from '../../contexts/NotificationContext';
 import { X } from 'lucide-react';
 
 function SwipeNotification({ notification, onDismiss }: { notification: AppNotification; onDismiss: () => void }) {
   const [isDragging, setIsDragging] = useState(false);
   const [exitDir, setExitDir] = useState<'left' | 'right' | 'up' | null>(null);
+  const x = useMotionValue(0);
+  const dragOpacity = useTransform(x, [-160, 0, 160], [0.25, 1, 0.25]);
   const scrollingRef = useRef(false);
   const startY = useRef(0);
 
@@ -23,16 +25,16 @@ function SwipeNotification({ notification, onDismiss }: { notification: AppNotif
     setIsDragging(false);
     const { offset, velocity } = info;
 
-    // Horizontal swipe
-    if (Math.abs(offset.x) > 80 || Math.abs(velocity.x) > 400) {
-      setExitDir(offset.x > 0 ? 'right' : 'left');
-      setTimeout(onDismiss, 250);
+    // Horizontal left/right swipe dismissal
+    if (Math.abs(offset.x) > 64 || Math.abs(velocity.x) > 320) {
+      setExitDir(offset.x >= 0 ? 'right' : 'left');
+      onDismiss();
       return;
     }
-    // Upward swipe
+    // Upward swipe dismissal
     if (offset.y < -60 || velocity.y < -400) {
       setExitDir('up');
-      setTimeout(onDismiss, 250);
+      onDismiss();
       return;
     }
   }, [onDismiss]);
@@ -63,6 +65,8 @@ function SwipeNotification({ notification, onDismiss }: { notification: AppNotif
         isDragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}
       style={{
+        x,
+        opacity: dragOpacity,
         background: 'hsl(var(--card) / 0.92)',
         boxShadow: '0 8px 32px hsl(var(--primary) / 0.12), 0 2px 8px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.06)',
       }}
@@ -89,14 +93,14 @@ function SwipeNotification({ notification, onDismiss }: { notification: AppNotif
           {notification.action.label}
         </motion.button>
       )}
-      {/* Close button — min 44×44 dp touch target for accessibility */}
+      {/* Close button — anchored in top-right corner with generous touch target */}
       <motion.button
-        whileTap={{ scale: 0.7 }}
+        whileTap={{ scale: 0.78 }}
         onClick={(e) => { e.stopPropagation(); onDismiss(); }}
-        className="shrink-0 w-[44px] h-[44px] rounded-full flex items-center justify-center hover:bg-muted/40 active:bg-muted/60 transition-colors -mr-1"
+        className="shrink-0 self-start -mt-2 -mr-1 w-8 h-8 rounded-full flex items-center justify-center hover:bg-muted/40 active:bg-muted/60 transition-colors"
         aria-label="Dismiss notification"
       >
-        <div className="w-6 h-6 rounded-full bg-muted/30 flex items-center justify-center">
+        <div className="w-6 h-6 rounded-full bg-muted/40 border border-border/50 flex items-center justify-center">
           <X className="w-3.5 h-3.5 text-muted-foreground" />
         </div>
       </motion.button>

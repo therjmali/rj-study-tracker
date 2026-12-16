@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useLayoutEffect } from 'react';
+import { useState, useMemo, useRef, useLayoutEffect, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowLeft } from 'lucide-react';
 import { isImageAvatar } from '@/lib/avatar';
@@ -42,6 +42,7 @@ interface Props {
   onOpenHelp?: () => void;
   dbSessions?: DbStudySession[];
   initialSection?: string;
+  externalJump?: { id: string; query?: string; n: number } | null;
 }
 
 const RANK_CONFIG = [
@@ -53,13 +54,17 @@ const RANK_CONFIG = [
 
 
 export default function ProfilePage(props: Props) {
-  const { user, onUpdateUser, subjects, dailyLogs, appState, settings, onUpdateSettings, onImport, onReset, onClearHistory, history, exams, onUpdateExams, onPomodoroComplete, trash, onRestoreTrash, onDeleteTrash, onEmptyTrash, onClose, onLogout, onOpenAi, onOpenUnit, reminders, onUpdateReminders, onOpenHelp, dbSessions, initialSection } = props;
+  const { user, onUpdateUser, subjects, dailyLogs, appState, settings, onUpdateSettings, onImport, onReset, onClearHistory, history, exams, onUpdateExams, onPomodoroComplete, trash, onRestoreTrash, onDeleteTrash, onEmptyTrash, onClose, onLogout, onOpenAi, onOpenUnit, reminders, onUpdateReminders, onOpenHelp, dbSessions, initialSection, externalJump } = props;
   const [editorOpen, setEditorOpen] = useState(false);
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   const [widgetModalOpen, setWidgetModalOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
-  const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
+  const [jump, setJump] = useState<{ id: string; query?: string; n: number } | null>(null);
+
+  useEffect(() => {
+    if (externalJump) setJump(externalJump);
+  }, [externalJump]);
 
   const isPhotoUrl = isImageAvatar(user.avatar);
 

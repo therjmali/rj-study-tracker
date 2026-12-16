@@ -31,6 +31,8 @@
                 android:scaleType="fitCenter" />
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_s_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -46,6 +48,8 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_s_streak"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -80,6 +84,8 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:id="@+id/rjw_s_label_today"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -94,6 +100,8 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:id="@+id/rjw_s_label_goal"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -117,6 +125,8 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:id="@+id/rjw_s_time"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -130,6 +140,8 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:id="@+id/rjw_s_goal"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -172,6 +184,8 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:id="@+id/rjw_s_syllabus"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -185,6 +199,8 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:id="@+id/rjw_s_cta"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

@@ -7,6 +7,15 @@ import type { Subject, DailyLog, User, AppState, UserSettings, HistoryEntry, Exa
 import { getStats } from '../../lib/gamification';
 import { normalizeText, tokenizeQuery, scoreTitle, fuzzyIncludesAll } from '../../lib/searchUtils';
 import HighlightText from '../shared/HighlightText';
+import { scrollAndHighlightMatches } from '../../lib/domHighlight';
+import {
+  SETTINGS_GROUPS,
+  SETTINGS_CATEGORIES,
+  type ItemId,
+  type ItemMeta,
+  type CategoryMeta,
+} from '../../lib/settingsSearchCatalog';
+export type { ItemId };
 import GamificationPanel from '../GamificationPanel';
 import ExamCountdown from '../ExamCountdown';
 import ReminderManager from '../reminders/ReminderManager';
@@ -62,111 +71,13 @@ export interface SettingsHubProps {
   onEditProfile?: () => void;
   /** When provided, the search box renders into this element (the sticky header) instead of inline. */
   searchSlot?: HTMLElement | null;
-  /** Ask the hub to open a setting from outside (status chips). Change `n` to re-trigger. */
-  jump?: { id: string; n: number } | null;
+  /** Ask the hub to open a setting from outside (status chips / global search). Change `n` to re-trigger. */
+  jump?: { id: string; query?: string; n: number } | null;
 }
 
-export type ItemId =
-  | 'analytics' | 'achievements'
-  | 'displayMode' | 'appSkin' | 'perfMode' | 'accent' | 'textLayout' | 'zoom'
-  | 'studentMode' | 'goals' | 'exams' | 'srs' | 'streakRules'
-  | 'pomodoroTool' | 'pomodoroPrefs'
-  | 'reminders'
-  | 'aiDevice'
-  | 'appIcon'
-  | 'notifications'
-  | 'autoBackup'
-  | 'cloudSync' | 'profile' | 'dataHub'
-  | 'appUpdate'
-  | 'shortcuts' | 'help';
+const GROUPS = SETTINGS_GROUPS;
+const CATEGORIES: CategoryMeta[] = SETTINGS_CATEGORIES;
 
-interface ItemMeta { id: ItemId; icon: string; title: string; description: string; keywords: string[] }
-type GroupId = 'account' | 'study' | 'app' | 'data';
-interface CategoryMeta { id: string; group: GroupId; icon: string; title: string; subtitle: string; items: ItemMeta[] }
-
-/** Parent headings that organise the category cards (category → setting is the child level) */
-const GROUPS: { id: GroupId; label: string }[] = [
-  { id: 'account', label: 'Account' },
-  { id: 'study', label: 'Study' },
-  { id: 'app', label: 'App & look' },
-  { id: 'data', label: 'Data & support' },
-];
-
-const CATEGORIES: CategoryMeta[] = [
-  {
-    id: 'account', group: 'account', icon: '👤', title: 'Profile & Cloud', subtitle: 'Your profile, password, log out, devices and sync',
-    items: [
-      { id: 'profile', icon: '✏️', title: 'Edit Profile', description: 'Change your name, photo and cover, update your password, or log out', keywords: ['profile', 'name', 'photo', 'avatar', 'picture', 'cover', 'email', 'password', 'account', 'logout', 'log out', 'sign out', 'signout', 'edit', 'personal', 'information', 'delete account'] },
-      { id: 'cloudSync', icon: '☁️', title: 'Account & Devices', description: 'Sign in, sync now, see every device, restore points and conflicts', keywords: ['cloud', 'sync', 'account', 'login', 'sign in', 'sign up', 'password', 'device', 'devices', 'multi device', 'restore point', 'backup', 'online', 'server', 'merge', 'conflict', 'email'] },
-    ],
-  },
-  {
-    id: 'insights', group: 'study', icon: '📊', title: 'Progress & Rewards', subtitle: 'Your stats, streaks, badges and XP',
-    items: [
-      { id: 'analytics', icon: '📈', title: 'Study Analytics', description: 'Lifetime stats, difficulty breakdown, calendar and subject progress', keywords: ['stats', 'statistics', 'progress', 'breakdown', 'chart', 'heatmap', 'lifetime', 'time'] },
-      { id: 'achievements', icon: '🏆', title: 'Achievements & Rewards', description: 'Badges, XP, levels, coins and the reward store', keywords: ['badge', 'xp', 'level', 'milestone', 'gamification', 'coins', 'store', 'streak'] },
-    ],
-  },
-  {
-    id: 'appearance', group: 'app', icon: '🎨', title: 'Appearance & Display', subtitle: 'Theme, accent colour, text size and layout',
-    items: [
-      { id: 'perfMode', icon: '⚡', title: 'Performance', description: 'Smooth mode for zero lag — Auto, Smooth or Full effects', keywords: ['performance', 'lag', 'smooth', 'fast', 'slow', 'blur', 'battery', 'fps', 'jank', 'speed'] },
-      { id: 'displayMode', icon: '🌗', title: 'Display Mode', description: 'BitChord, BitChord OLED, Vyxel, Parchment, Ink or Papyrus', keywords: ['theme', 'dark', 'light', 'mode', 'amoled', 'night', 'parchment', 'ink', 'papyrus', 'sepia', 'ancient', 'bitchord'] },
-      { id: 'appSkin', icon: '🌈', title: 'App Skin & Auto-Change', description: '7 full-app skins (Light & Dark) with auto-rotate on every open', keywords: ['skin', 'aurora', 'royal', 'emerald', 'sunset', 'ocean', 'mono', 'classic', 'auto', 'rotate', 'open', 'launch', 'palette', 'serif'] },
-      { id: 'accent', icon: '🎨', title: 'Accent Colour', description: 'The highlight colour used across the app', keywords: ['color', 'colour', 'accent', 'palette', 'tint', 'highlight'] },
-      { id: 'zoom', icon: '🔍', title: 'Zoom', description: 'Zoom the whole app in or out, with a live preview', keywords: ['zoom', 'scale', 'magnify', 'bigger', 'smaller', 'larger', 'enlarge', 'shrink', 'size', 'tablet', 'landscape', 'display', 'percent', 'fit', 'whole app', 'everything', 'preview', 'pinch', 'in', 'out'] },
-      { id: 'textLayout', icon: '🔤', title: 'Text Size & Layout', description: 'Unit, module and topic font sizes, presets and row density', keywords: ['text', 'font', 'size', 'bigger', 'smaller', 'large', 'small', 'universal', 'density', 'compact', 'spacious', 'spacing', 'readable', 'unit', 'module', 'topic', 'layout'] },
-    ],
-  },
-  {
-    id: 'study', group: 'study', icon: '🎓', title: 'Study Setup', subtitle: 'Your exam, goals, exam dates and revision plan',
-    items: [
-      { id: 'studentMode', icon: '🩺', title: 'Student Mode & Exam Labels', description: 'Nursing or Agriculture mode and the exam names shown in the app', keywords: ['mode', 'nursing', 'agriculture', 'student', 'agro', 'nurse', 'norcet', 'exam', 'label', 'branding'] },
-      { id: 'goals', icon: '🎯', title: 'Study Goals & Targets', description: 'Daily, weekly and monthly hours and topic targets', keywords: ['goal', 'target', 'daily', 'weekly', 'monthly', 'hours', 'topics', 'plan'] },
-      { id: 'exams', icon: '⏳', title: 'Exam Countdown', description: 'Add exam dates and track the days left', keywords: ['exam', 'countdown', 'date', 'deadline', 'days left', 'test'] },
-      { id: 'streakRules', icon: '🔥', title: 'Streak Rules', description: 'Minimum study time for a streak day and weekly rest days', keywords: ['streak', 'rest', 'day off', 'minimum', 'minutes', 'freeze', 'weekend', 'sunday'] },
-      { id: 'srs', icon: '🧠', title: 'Spaced Repetition', description: 'Revision intervals for easy, medium and hard topics', keywords: ['srs', 'spaced', 'repetition', 'interval', 'review', 'revision', 'memory', 'schedule'] },
-    ],
-  },
-  {
-    id: 'focus', group: 'study', icon: '⏱️', title: 'Focus & Productivity', subtitle: 'Focus Timer and session preferences',
-    items: [
-      { id: 'pomodoroTool', icon: '⏱️', title: 'Focus Timer', description: 'Countdown (with auto breaks) or Stopwatch — start a session right here', keywords: ['pomodoro', 'countdown', 'auto breaks', 'timer', 'focus', 'session', 'stopwatch', 'start', 'productivity'] },
-      { id: 'pomodoroPrefs', icon: '⚙️', title: 'Countdown & Break Preferences', description: 'Default length, auto-break lengths, auto-start and sound', keywords: ['pomodoro', 'timer', 'break', 'duration', 'minutes', 'sound', 'beep', 'auto start', 'focus'] },
-    ],
-  },
-  {
-    id: 'notifications', group: 'app', icon: '🔔', title: 'Reminders & Notifications', subtitle: 'Pop-up reminders, daily study alerts and timer alerts',
-    items: [
-      { id: 'reminders', icon: '⏰', title: 'Pop Reminders', description: 'Create, edit and schedule reminders and sticky notes', keywords: ['reminder', 'notification', 'alert', 'pop', 'bell', 'sticky', 'note', 'notify', 'schedule'] },
-      { id: 'notifications', icon: '🔔', title: 'Notifications', description: 'Daily study reminders and timer / stopwatch alerts with quick actions', keywords: ['notification', 'reminder', 'alert', 'timer', 'pomodoro', 'stopwatch', 'daily', 'time', 'push'] },
-    ],
-  },
-  {
-    id: 'ai', group: 'app', icon: '✨', title: 'AI, Icon & Device', subtitle: 'AI tutor key, custom app icon, storage and offline status',
-    items: [
-      { id: 'appIcon', icon: '🖼️', title: 'App Icon & Launch Screen', description: 'Pick a home-screen icon design or use your own picture', keywords: ['icon', 'logo', 'app icon', 'upload', 'image', 'launcher', 'home screen', 'custom', 'splash', 'launch screen', 'picture', 'gallery', 'theme'] },
-      { id: 'aiDevice', icon: '🔑', title: 'AI Tutor & Device Storage', description: 'Add your own AI key, check storage protection and offline mode', keywords: ['ai', 'api', 'key', 'gemini', 'claude', 'openai', 'tutor', 'chat', 'mcq', 'storage', 'offline', 'persistent', 'device', 'model'] },
-    ],
-  },
-  {
-    id: 'data', group: 'data', icon: '💾', title: 'Data & Backup', subtitle: 'Backups, automatic backup, restore, trash and reset',
-    items: [
-      { id: 'autoBackup', icon: '💾', title: 'Automatic Backups', description: 'Daily backup on first open, custom times, chosen folder', keywords: ['backup', 'auto', 'download', 'folder', 'daily', 'schedule', 'export', 'storage'] },
-      { id: 'dataHub', icon: '🗄️', title: 'Backup, Data & Trash', description: 'Download and verify everything, restore or reset, and recover deleted subjects — all in one place', keywords: ['data', 'download', 'export', 'backup', 'cloud copy', 'verify', 'self test', 'inventory', 'a-z', 'az', 'all data', 'all settings', 'checksum', 'integrity', 'compare', 'sync status', 'size', 'storage', 'import', 'restore', 'json', 'reset', 'clear', 'history', 'delete', 'merge', 'upload', 'file', 'recover', 'trash', 'bin', 'deleted', 'remove', 'empty'] },
-    ],
-  },
-  {
-    id: 'help', group: 'data', icon: '❓', title: 'Updates & Help', subtitle: 'App updates, guides and keyboard shortcuts',
-    items: [
-      { id: 'appUpdate', icon: '⬆️', title: 'Check for updates', description: 'See what is new, download and install the latest version in one tap', keywords: ['update', 'upgrade', 'version', 'install', 'apk', 'release', 'new'] },
-      { id: 'shortcuts', icon: '⌨️', title: 'Keyboard Shortcuts', description: 'Shortcuts for search, undo, redo and closing dialogs', keywords: ['keyboard', 'shortcut', 'hotkey', 'ctrl', 'undo', 'redo', 'key'] },
-      { id: 'help', icon: '📖', title: 'Help & Onboarding Guide', description: 'A tour of every feature in the app', keywords: ['help', 'guide', 'tutorial', 'onboarding', 'faq', 'tour', 'how to', 'support'] },
-    ],
-  },
-];
-
-/** Map the old section ids (used by deep-links like the level badge) onto the new structure */
 const LEGACY_SECTION: Record<string, { cat: string; item?: ItemId }> = {
   analytics: { cat: 'insights', item: 'analytics' },
   achievements: { cat: 'insights', item: 'achievements' },
@@ -230,15 +141,16 @@ export default function SettingsHub(props: SettingsHubProps) {
   useEffect(() => { setActiveIdx(0); }, [deferredQuery]);
 
   /* ── navigation ── */
-  const [scrollTarget, setScrollTarget] = useState<ItemId | null>(null);
+  const [scrollTarget, setScrollTarget] = useState<{ id: ItemId; query: string } | null>(null);
   const [dataTab, setDataTab] = useState<{ tab: DataHubTab; n: number }>({ tab: 'download', n: 0 });
   const toggleCat = useCallback((id: string) => setOpenCat(prev => (prev === id ? null : id)), []);
   const toggleItem = useCallback((id: ItemId) => setOpenItems(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; }), []);
 
-  const goTo = useCallback((it: { id: ItemId; catId: string }) => {
+  const goTo = useCallback((it: { id: ItemId; catId: string }, explicitQuery?: string) => {
+    const activeQ = (explicitQuery ?? query).trim();
     if (it.id === 'dataHub') {
       // Land on the tab that matches what was searched for ("trash", "restore", …)
-      const q = normalizeText(query);
+      const q = normalizeText(activeQ);
       const tab: DataHubTab = /trash|bin|delet|recover|empty/.test(q) ? 'trash' : /restor|import|reset|clear|merge|upload|json|file/.test(q) ? 'restore' : 'download';
       setDataTab(d => ({ tab, n: d.n + 1 }));
     }
@@ -246,29 +158,26 @@ export default function SettingsHub(props: SettingsHubProps) {
     setOpenItems(prev => new Set(prev).add(it.id));
     setQuery('');
     inputRef.current?.blur();
-    setScrollTarget(it.id);
+    setScrollTarget({ id: it.id, query: activeQ });
   }, [query]);
 
-  // After the target has rendered, scroll it into view and flash it once
+  // After the target has rendered, scroll it into view, pulse it, and highlight every matched word inside it
   useEffect(() => {
     if (!scrollTarget) return;
-    const raf = requestAnimationFrame(() => {
-      const el = document.getElementById(`setting-${scrollTarget}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        el.classList.remove('settings-flash'); void el.offsetWidth; el.classList.add('settings-flash');
-        window.setTimeout(() => el.classList.remove('settings-flash'), 1600);
-      }
-      setScrollTarget(null);
+    scrollAndHighlightMatches({
+      targetSelector: `#setting-${scrollTarget.id}`,
+      query: scrollTarget.query,
+      expandClosedAccordions: true,
     });
-    return () => cancelAnimationFrame(raf);
+    const t = window.setTimeout(() => setScrollTarget(null), 50);
+    return () => window.clearTimeout(t);
   }, [scrollTarget]);
 
-  // Status chips (and other outside callers) can open a setting directly
+  // Status chips (and Global Search) can open any setting sub-section directly with highlight
   useEffect(() => {
     if (!jump) return;
     const target = flat.find(i => i.id === jump.id);
-    if (target) goTo(target);
+    if (target) goTo(target, jump.query);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump?.n]);
 
@@ -278,7 +187,7 @@ export default function SettingsHub(props: SettingsHubProps) {
   }, [searching]);
 
   // Deep-link on first mount
-  useEffect(() => { if (initial?.item) setScrollTarget(initial.item); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { if (initial?.item) setScrollTarget({ id: initial.item, query: '' }); /* eslint-disable-next-line */ }, []);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, Math.max(results.length - 1, 0))); }

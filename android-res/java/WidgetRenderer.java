@@ -621,7 +621,7 @@ final class WidgetRenderer {
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setColor(Color.WHITE);
         text.setTextAlign(Paint.Align.CENTER);
-        text.setTypeface(Typeface.DEFAULT_BOLD);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         text.setTextSize(size * (isEmoji ? 0.48f : (glyph.length() > 1 ? 0.36f : 0.42f)));
         drawCenteredText(canvas, text, glyph, cx, cy);
       }
@@ -736,7 +736,7 @@ final class WidgetRenderer {
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setColor(t.light ? darkenIfBright(subjectColor) : lightenIfDark(subjectColor));
         text.setTextAlign(Paint.Align.CENTER);
-        text.setTypeface(Typeface.DEFAULT_BOLD);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         text.setTextSize(size * (looksLikeEmoji ? 0.47f : (glyph.length() > 1 ? 0.33f : 0.40f)));
         drawCenteredText(canvas, text, glyph, box / 2f, box / 2f);
       }

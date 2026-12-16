@@ -1,12 +1,13 @@
 import { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
-import { Search, X, CheckCircle2, Circle, Star, Hash, Timer, Filter, ChevronDown, ChevronRight, ExternalLink, ChevronsUpDown, ChevronsDownUp, Tag, FileText, BookOpen, ArrowRight, Layers } from 'lucide-react';
+import { Search, X, CheckCircle2, Circle, Star, Hash, Timer, Filter, ChevronDown, ChevronRight, ExternalLink, ChevronsUpDown, ChevronsDownUp, Tag, FileText, BookOpen, ArrowRight, Layers, SlidersHorizontal, Calendar } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import DeepSearchToggle from './DeepSearchToggle';
 import TopicStatusBadge from './TopicStatusBadge';
-import type { Subject, SubTopic, TopicNavRef } from '../../types';
+import type { DailyLog, Subject, SubTopic, TopicNavRef } from '../../types';
 import { formatDate, formatStudyTime, readableInk } from '../../lib/utils';
 import { normalizeText, tokenizeQuery, scoreTitle, fuzzyIncludesAll, splitForHighlight } from '../../lib/searchUtils';
+import { SETTINGS_CATEGORIES } from '../../lib/settingsSearchCatalog';
 
 /** Persisted search state — lives outside the component so it survives unmount/remount */
 export interface SearchSnapshot {
@@ -26,10 +27,13 @@ interface Props {
   open: boolean;
   onClose: () => void;
   subjects: Subject[];
+  dailyLogs?: DailyLog[];
   onToggleTopic: (subjectId: string, unitId: string, topicId: string) => void;
   onOpenPomodoro?: (subjectId: string, unitId?: string, topicId?: string) => void;
-  onOpenTopicDetail?: (topic: SubTopic, subjectId: string, unitId: string, navList?: TopicNavRef[]) => void;
-  onOpenUnitEditor?: (subjectId: string, unitId: string) => void;
+  onOpenTopicDetail?: (topic: SubTopic, subjectId: string, unitId: string, navList?: TopicNavRef[], searchQuery?: string) => void;
+  onOpenUnitEditor?: (subjectId: string, unitId: string, searchQuery?: string) => void;
+  onOpenSetting?: (itemId: string, searchQuery: string) => void;
+  onOpenDailyLogDate?: (date: string, searchQuery: string) => void;
   /** Restore previous query when reopening search via back button */
   initialQuery?: string;
   /** Called whenever the search query changes — used to preserve it for back navigation */
@@ -38,6 +42,7 @@ interface Props {
   restoreState?: boolean;
 }
 
+type SearchScope = 'all' | 'topics' | 'notes' | 'units' | 'settings' | 'logs';
 type MatchReason = 'name' | 'unit' | 'subject' | 'tag' | 'notes' | 'resource';
 
 interface SearchResult {
@@ -70,8 +75,9 @@ interface IndexEntry {
   idx: TopicIndex; unitN: string; subjectN: string; module: string;
 }
 
-export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, onOpenPomodoro, onOpenTopicDetail, onOpenUnitEditor, initialQuery, onQueryChange, restoreState }: Props) {
+export default function GlobalSearch({ open, onClose, subjects, dailyLogs = [], onToggleTopic, onOpenPomodoro, onOpenTopicDetail, onOpenUnitEditor, onOpenSetting, onOpenDailyLogDate, initialQuery, onQueryChange, restoreState }: Props) {
   const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<SearchScope>('all');
   const [subjectFilter, setSubjectFilter] = useState('');
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [deepSearch, setDeepSearch] = useState(false);
@@ -116,6 +122,7 @@ export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, o
         });
       } else {
         setQuery(initialQuery || '');
+        setScope('all');
         setSubjectFilter('');
         setCollapsedGroups(new Set());
       }
@@ -194,15 +201,79 @@ export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, o
     return { results: items.slice(0, 80), fuzzy: false };
   }, [tokens, index, deepSearch]);
 
+  const settingResults = useMemo(() => {
+    if (!tokens.length || !onOpenSetting) return [];
+    const out: Array<{ id: string; catId: string; catTitle: string; icon: string; title: string; description: string; score: number }> = [];
+    for (const cat of SETTINGS_CATEGORIES) {
+      for (const item of cat.items) {
+        const titleN = normalizeText(item.title);
+        const hay = normalizeText(`${item.title} ${item.description} ${item.keywords.join(' ')} ${cat.title} ${cat.subtitle}`);
+        if (tokens.every(t => hay.includes(t))) {
+          const score = scoreTitle(item.title, tokens) * 2 + (tokens.every(t => titleN.includes(t)) ? 120 : 0);
+          out.push({ id: item.id, catId: cat.id, catTitle: cat.title, icon: item.icon, title: item.title, description: item.description, score });
+        }
+      }
+    }
+    return out.sort((a, b) => b.score - a.score).slice(0, 12);
+  }, [tokens, onOpenSetting]);
+
+  const unitResults = useMemo(() => {
+    if (!tokens.length || !onOpenUnitEditor) return [];
+    const out: Array<{ subject: Subject; unitId: string; unitName: string; topicCount: number; doneCount: number; score: number }> = [];
+    for (const subject of filteredSubjects) {
+      for (const unit of subject.units) {
+        const hay = normalizeText(`${unit.name} ${subject.name} ${subject.shortName}`);
+        if (tokens.every(t => hay.includes(t))) {
+          const score = scoreTitle(unit.name, tokens) + (tokens.every(t => normalizeText(unit.name).includes(t)) ? 80 : 0);
+          out.push({
+            subject,
+            unitId: unit.id,
+            unitName: unit.name,
+            topicCount: unit.subTopics.length,
+            doneCount: unit.subTopics.filter(t => t.completed).length,
+            score,
+          });
+        }
+      }
+    }
+    return out.sort((a, b) => b.score - a.score).slice(0, 16);
+  }, [tokens, filteredSubjects, onOpenUnitEditor]);
+
+  const logResults = useMemo(() => {
+    if (!tokens.length || !onOpenDailyLogDate) return [];
+    const out: Array<{ date: string; note: string; hoursStudied: number }> = [];
+    for (const log of dailyLogs) {
+      if (!log.notes) continue;
+      const hay = normalizeText(`${log.date} ${log.notes}`);
+      if (tokens.every(t => hay.includes(t))) {
+        out.push({ date: log.date, note: log.notes, hoursStudied: log.hoursStudied || 0 });
+      }
+    }
+    return out.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
+  }, [tokens, dailyLogs, onOpenDailyLogDate]);
+
+  const noteTopicResults = useMemo(
+    () => results.filter(r => r.reasons.includes('notes') || r.reasons.includes('resource')),
+    [results],
+  );
+  const displayedTopicResults = scope === 'notes' ? noteTopicResults : (scope === 'all' || scope === 'topics' ? results : []);
+  const totalMatchCount =
+    (scope === 'all' ? results.length + settingResults.length + unitResults.length + logResults.length
+      : scope === 'topics' ? results.length
+      : scope === 'notes' ? noteTopicResults.length
+      : scope === 'units' ? unitResults.length
+      : scope === 'settings' ? settingResults.length
+      : logResults.length);
+
   const grouped = useMemo(() => {
     const map = new Map<string, SearchResult[]>();
-    results.forEach(item => {
+    displayedTopicResults.forEach(item => {
       const arr = map.get(item.subject.id) || [];
       arr.push(item);
       map.set(item.subject.id, arr);
     });
     return Array.from(map.entries());
-  }, [results]);
+  }, [displayedTopicResults]);
 
   const resultStats = useMemo(() => {
     let complete = 0, inProgress = 0, pending = 0;
@@ -248,7 +319,7 @@ export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, o
     return (
       <>
         {parts.map((p, i) => p.hit
-          ? <span key={i} className="bg-chart-4/30 text-chart-4 rounded px-0.5 font-bold ring-1 ring-chart-4/20">{p.text}</span>
+          ? <mark key={i} className="rj-search-hit">{p.text}</mark>
           : <span key={i}>{p.text}</span>)}
       </>
     );
@@ -270,7 +341,7 @@ export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, o
 
   const handleNavigateToUnit = (subjectId: string, unitId: string, unitName: string) => {
     if (onOpenUnitEditor) {
-      onOpenUnitEditor(subjectId, unitId);
+      onOpenUnitEditor(subjectId, unitId, query.trim());
       toast(`📂 Opening ${unitName}…`, { duration: 1500 });
     }
   };
@@ -278,7 +349,7 @@ export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, o
   const handleNavigateToSubject = (subjectId: string, subjectName: string) => {
     const subject = subjects.find(s => s.id === subjectId);
     if (onOpenUnitEditor && subject && subject.units.length > 0) {
-      onOpenUnitEditor(subjectId, subject.units[0].id);
+      onOpenUnitEditor(subjectId, subject.units[0].id, query.trim());
       toast(`📚 Opening ${subjectName}…`, { duration: 1500 });
     } else {
       // Subject has no units — just close search and navigate to syllabus
@@ -298,7 +369,7 @@ export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, o
         scrollTop: scrollContainerRef.current?.scrollTop ?? 0,
       };
       const navList: TopicNavRef[] = orderedResults.map(r => ({ subjectId: r.subject.id, unitId: r.unitId, topicId: r.topic.id }));
-      onOpenTopicDetail(item.topic, item.subject.id, item.unitId, navList);
+      onOpenTopicDetail(item.topic, item.subject.id, item.unitId, navList, query.trim());
     }
   };
 
@@ -425,18 +496,49 @@ export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, o
                 ref={inputRef}
                 value={query}
                 onChange={e => { setQuery(e.target.value); onQueryChange?.(e.target.value); }}
-                placeholder={deepSearch ? "Deep search: names, notes, resources..." : "Search topics, tags, units..."}
+                placeholder={deepSearch ? "Deep search: topics, notes, settings, logs..." : "Search entire app: topics, notes, settings, units..."}
                 className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
                 autoComplete="off"
               />
               <DeepSearchToggle enabled={deepSearch} onToggle={() => setDeepSearch(p => !p)} />
               {query && (
-                <span className="text-[10px] text-muted-foreground font-mono shrink-0">{results.length} found</span>
+                <span className="text-[10px] text-muted-foreground font-mono shrink-0">{totalMatchCount} found</span>
               )}
               <button onClick={onClose} className="shrink-0 w-7 h-7 rounded-full bg-muted/30 flex items-center justify-center hover:bg-muted/50 active:scale-90 transition-all">
                 <X className="w-4 h-4 text-muted-foreground" />
               </button>
             </div>
+
+            {/* Scope Category Pills (All | Topics | Notes | Units | Settings | Logs) */}
+            {query && (
+              <div className="flex items-center gap-1.5 px-4 py-2 border-b border-border/10 overflow-x-auto scrollbar-hide">
+                {([
+                  { id: 'all', label: 'All', count: results.length + settingResults.length + unitResults.length + logResults.length },
+                  { id: 'topics', label: 'Topics', count: results.length },
+                  { id: 'notes', label: 'Notes', count: noteTopicResults.length },
+                  { id: 'units', label: 'Units', count: unitResults.length },
+                  { id: 'settings', label: 'Settings', count: settingResults.length },
+                  { id: 'logs', label: 'Logs', count: logResults.length },
+                ] as const).map(pill => {
+                  const active = scope === pill.id;
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setScope(pill.id)}
+                      className={`shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all inline-flex items-center gap-1 ${
+                        active
+                          ? 'bg-foreground text-background border-foreground shadow-sm'
+                          : 'bg-muted/20 text-muted-foreground border-border/20 hover:bg-muted/35'
+                      }`}
+                    >
+                      <span>{pill.label}</span>
+                      <span className={`text-[9px] font-mono ${active ? 'opacity-80' : 'opacity-60'}`}>{pill.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Subject Filter Bar */}
             <div className="flex items-center gap-1.5 px-4 py-2 border-b border-border/10 overflow-x-auto scrollbar-hide">
@@ -475,22 +577,101 @@ export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, o
             {/* Results */}
             {query && (
               <div ref={scrollContainerRef} className={`max-h-[55vh] overflow-y-auto transition-opacity duration-100 ${isStale ? 'opacity-60' : 'opacity-100'}`}>
-                {grouped.length === 0 ? (
+                {totalMatchCount === 0 ? (
                   <div className="px-4 py-10 text-center">
-                    <p className="text-sm text-muted-foreground">No topics found for &ldquo;{query}&rdquo;</p>
+                    <p className="text-sm text-muted-foreground">No matches found for &ldquo;{query}&rdquo;</p>
                     <p className="text-[10px] text-muted-foreground/60 mt-1">Try a different search term{!deepSearch ? ' or enable Deep Search' : ''}</p>
                   </div>
                 ) : (
                   <>
-                    {fuzzy && (
+                    {/* Matching Settings Section */}
+                    {(scope === 'all' || scope === 'settings') && settingResults.length > 0 && onOpenSetting && (
+                      <div className="border-b border-border/15">
+                        <div className="px-4 py-1.5 bg-muted/10 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                          <SlidersHorizontal className="w-3 h-3 text-primary" />
+                          <span>Settings · {settingResults.length}</span>
+                        </div>
+                        {settingResults.map(sr => (
+                          <button
+                            key={sr.id}
+                            type="button"
+                            onClick={() => onOpenSetting(sr.id, query.trim())}
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-muted/20 transition-colors border-b border-border/5"
+                          >
+                            <span className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-base shrink-0">{sr.icon}</span>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-bold text-foreground truncate">{highlightMatch(sr.title, query)}</p>
+                              <p className="text-[10px] text-muted-foreground truncate">{highlightMatch(sr.description, query)}</p>
+                              <span className="inline-block text-[9px] font-semibold text-primary mt-0.5">Settings › {sr.catTitle}</span>
+                            </div>
+                            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Matching Units Section */}
+                    {(scope === 'all' || scope === 'units') && unitResults.length > 0 && onOpenUnitEditor && (
+                      <div className="border-b border-border/15">
+                        <div className="px-4 py-1.5 bg-muted/10 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                          <Hash className="w-3 h-3 text-accent" />
+                          <span>Units &amp; Folders · {unitResults.length}</span>
+                        </div>
+                        {unitResults.map(u => (
+                          <button
+                            key={u.unitId}
+                            type="button"
+                            onClick={() => handleNavigateToUnit(u.subject.id, u.unitId, u.unitName)}
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-muted/20 transition-colors border-b border-border/5"
+                          >
+                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: u.subject.color }} />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-bold text-foreground truncate">{highlightMatch(u.unitName, query)}</p>
+                              <p className="text-[10px] text-muted-foreground truncate">
+                                {highlightMatch(u.subject.name, query)} · {u.doneCount}/{u.topicCount} topics
+                              </p>
+                            </div>
+                            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Matching Daily Logs Section */}
+                    {(scope === 'all' || scope === 'logs') && logResults.length > 0 && onOpenDailyLogDate && (
+                      <div className="border-b border-border/15">
+                        <div className="px-4 py-1.5 bg-muted/10 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                          <Calendar className="w-3 h-3 text-secondary" />
+                          <span>Daily Study Logs · {logResults.length}</span>
+                        </div>
+                        {logResults.map(log => (
+                          <button
+                            key={log.date}
+                            type="button"
+                            onClick={() => onOpenDailyLogDate(log.date, query.trim())}
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-muted/20 transition-colors border-b border-border/5"
+                          >
+                            <span className="w-8 h-8 rounded-xl bg-secondary/10 border border-secondary/20 flex items-center justify-center text-xs font-bold text-secondary shrink-0">📅</span>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-bold text-foreground truncate">{highlightMatch(log.date, query)}</p>
+                              <p className="text-[10px] text-muted-foreground line-clamp-2">{highlightMatch(log.note, query)}</p>
+                            </div>
+                            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {displayedTopicResults.length > 0 && fuzzy && (
                       <div className="px-4 py-1.5 text-[10px] font-semibold text-chart-4 bg-chart-4/5 border-b border-border/10">
                         No exact match — showing close matches for &ldquo;{query.trim()}&rdquo;
                       </div>
                     )}
                     {/* View bar: grouping toggle (+ expand / collapse when grouped) */}
+                    {displayedTopicResults.length > 0 && (
                     <div className="flex items-center justify-between px-4 py-1.5 bg-muted/5 border-b border-border/8">
                       <span className="text-[9px] font-bold text-muted-foreground/50 uppercase tracking-widest">
-                        {results.length} result{results.length !== 1 ? 's' : ''}{groupBySubject ? ` · ${grouped.length} subject${grouped.length !== 1 ? 's' : ''}` : ''}
+                        {displayedTopicResults.length} topic{displayedTopicResults.length !== 1 ? 's' : ''}{groupBySubject ? ` · ${grouped.length} subject${grouped.length !== 1 ? 's' : ''}` : ''}
                       </span>
                       <div className="flex items-center gap-1">
                         {groupBySubject && grouped.length > 1 && (
@@ -511,9 +692,10 @@ export default function GlobalSearch({ open, onClose, subjects, onToggleTopic, o
                         </button>
                       </div>
                     </div>
+                    )}
 
                     {/* Flat list — only the matching topics, no folder / subject headers */}
-                    {!groupBySubject && results.map(item => renderRow(item, true))}
+                    {!groupBySubject && displayedTopicResults.map(item => renderRow(item, true))}
 
                     {groupBySubject && grouped.map(([subjectId, items]) => {
                       const subject = items[0].subject;

@@ -23,6 +23,8 @@
             android:orientation="horizontal">
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_j_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -38,6 +40,8 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_j_summary"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -96,6 +100,8 @@
                         android:orientation="horizontal">
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_name1"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
@@ -109,6 +115,8 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_pct1"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -122,6 +130,8 @@
                     </LinearLayout>
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta1"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -134,6 +144,8 @@
                         android:textSize="9sp" />
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta2_1"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -188,6 +200,8 @@
                         android:orientation="horizontal">
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_name2"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
@@ -201,6 +215,8 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_pct2"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -214,6 +230,8 @@
                     </LinearLayout>
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta2"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -226,6 +244,8 @@
                         android:textSize="9sp" />
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta2_2"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -280,6 +300,8 @@
                         android:orientation="horizontal">
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_name3"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
@@ -293,6 +315,8 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_pct3"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -306,6 +330,8 @@
                     </LinearLayout>
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta3"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -318,6 +344,8 @@
                         android:textSize="9sp" />
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta2_3"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -372,6 +400,8 @@
                         android:orientation="horizontal">
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_name4"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
@@ -385,6 +415,8 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_pct4"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -398,6 +430,8 @@
                     </LinearLayout>
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta4"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -410,6 +444,8 @@
                         android:textSize="9sp" />
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta2_4"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -464,6 +500,8 @@
                         android:orientation="horizontal">
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_name5"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
@@ -477,6 +515,8 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
                             android:id="@+id/rjw_j_pct5"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -490,6 +530,8 @@
                     </LinearLayout>
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta5"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -502,6 +544,8 @@
                         android:textSize="9sp" />
 
                     <TextView
+                        android:fontFamily="sans-serif"
+                        android:fontFeatureSettings="tnum"
                         android:id="@+id/rjw_j_meta2_5"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -524,6 +568,8 @@
             </LinearLayout>
 
             <TextView
+                android:fontFamily="sans-serif"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_j_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -536,6 +582,8 @@
         </LinearLayout>
 
         <TextView
+            android:fontFamily="sans-serif"
+            android:fontFeatureSettings="tnum"
             android:id="@+id/rjw_j_more"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

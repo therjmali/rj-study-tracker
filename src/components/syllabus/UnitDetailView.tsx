@@ -30,6 +30,7 @@ import { openUnitTime } from '../../lib/unitTime';
 import BulkUnitEditor from './BulkUnitEditor';
 import HighlightText from '../shared/HighlightText';
 import { topicMatchesSearch } from '../../lib/syllabusFilter';
+import { scrollAndHighlightMatches } from '../../lib/domHighlight';
 
 type DifficultyFilter = 'all' | 'Easy' | 'Medium' | 'Hard';
 
@@ -67,6 +68,7 @@ interface Props {
   allSubjects?: Subject[];
   onSwitchSubject?: (subjectId: string) => void;
   onUpdateUnit?: (updatedUnit: Unit) => void;
+  initialSearchQuery?: string;
 }
 
 const formatTimeSpent = formatStudyTime;
@@ -77,7 +79,7 @@ export default function UnitDetailView({
   onOpenTopicDetail, onAddTopic, onBulkToggle, onDeleteUnit, onRenameUnit,
   onNavigatePrev, onNavigateNext, hasPrev, hasNext,
   canUndo, canRedo, onUndo, onRedo, onReorderTopics, onNavigateToUnit, onOpenReport, onOpenPomodoro,
-  allSubjects, onSwitchSubject, onDeleteTopic, onUpdateUnit, onRenumberSubject,
+  allSubjects, onSwitchSubject, onDeleteTopic, onUpdateUnit, onRenumberSubject, initialSearchQuery,
 }: Props) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('all');
@@ -119,6 +121,22 @@ export default function UnitDetailView({
     }
     return () => clearTimeout(unitCopyTimer.current);
   }, [unitCopyStep]);
+
+  // When navigated from Global Search, reveal search filter, auto-expand matching sub-sections & scroll to highlighted words
+  useEffect(() => {
+    const q = (initialSearchQuery || '').trim();
+    if (!q) return;
+    setSearch(q);
+    setSearchVisible(true);
+    setDeepSearch(true);
+    setExpandAll(true);
+    const cancel = scrollAndHighlightMatches({
+      targetSelector: 'main, #root',
+      query: q,
+      expandClosedAccordions: true,
+    });
+    return cancel;
+  }, [initialSearchQuery, unit.id]);
 
   // Persist last active unit for this subject so resuming jumps to last noted activity
   useEffect(() => {

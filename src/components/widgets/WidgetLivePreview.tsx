@@ -319,6 +319,8 @@ function HtmlFallback({ kind, config, appTheme, data, wDp, hDp }: { kind: Widget
         borderRadius: config.cornerRadius, background: bg,
         border: config.showBorder ? `${config.borderWidth}px solid ${t.border}` : 'none',
         fontSize: `${scale}em`,
+        fontFamily: 'Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontVariantNumeric: 'tabular-nums',
       }}
     >
       {photo && <img src={config.customBgImage} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none" style={{ opacity: config.bgOpacity / 100 }} />}

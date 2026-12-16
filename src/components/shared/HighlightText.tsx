@@ -20,7 +20,7 @@ function HighlightTextInner({ text, query, className }: Props) {
   return (
     <>
       {parts.map((p, i) => p.hit
-        ? <mark key={i} className={className || 'bg-chart-4/30 text-inherit rounded-sm px-0.5 font-bold'}>{p.text}</mark>
+        ? <mark key={i} className={className || 'rj-search-hit rounded px-0.5 font-extrabold'}>{p.text}</mark>
         : <span key={i}>{p.text}</span>)}
     </>
   );

@@ -35,6 +35,8 @@
                 android:scaleType="fitCenter" />
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_e_label"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -50,6 +52,8 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_e_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -85,6 +89,8 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:id="@+id/rjw_e_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -97,6 +103,8 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:fontFamily="sans-serif"
+                    android:fontFeatureSettings="tnum"
                     android:id="@+id/rjw_e_pace"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -110,6 +118,8 @@
             </LinearLayout>
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_e_days"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -133,6 +143,8 @@
             android:layout_weight="1" />
 
         <TextView
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
             android:id="@+id/rjw_e_footer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

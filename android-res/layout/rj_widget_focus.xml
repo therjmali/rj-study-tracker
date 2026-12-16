@@ -27,6 +27,8 @@
             android:orientation="horizontal">
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_f_label"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -42,6 +44,8 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_f_streak"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -59,6 +63,8 @@
             android:layout_weight="1" />
 
         <TextView
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
             android:id="@+id/rjw_f_timer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -71,6 +77,8 @@
             android:textStyle="bold" />
 
         <TextView
+            android:fontFamily="sans-serif"
+            android:fontFeatureSettings="tnum"
             android:id="@+id/rjw_f_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -101,6 +109,8 @@
                 android:scaleType="fitXY" />
 
             <TextView
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:id="@+id/rjw_f_btn"
                 android:layout_width="match_parent"
                 android:layout_height="30dp"

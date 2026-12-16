@@ -1,5 +1,20 @@
 # Changelog
 
+## 22.15.0 — Global Word Search Highlighting, Right-Corner Swipable Toasts, Progress Range Graphs & Unified Widget Typography
+
+**🔍 App-Wide Search, Yellow Word Highlights & Sub-Section Auto-Scroll**
+- **Entire App & Settings Search (`GlobalSearch`, `SettingsHub`, `settingsSearchCatalog.ts`, `domHighlight.ts`):** Added scope filter pills (`All`, `Topics`, `Notes`, `Units`, `Settings`, `Logs`) to Global Search, unified settings search metadata across app and settings (including icon designs & launch screen), and upgraded matched-word highlights everywhere to high-contrast yellow markers (`#FDE047` light / warm gold dark).
+- **Auto-Scroll & Sub-Section Expansion (`TopicDetailSheet`, `UnitDetailView`, `SettingsHub`):** Tapping any search match automatically expands the target unit/module/note/setting accordion, scrolls smoothly dead-center onto the matched word inside that screen or sub-section, and illuminates every occurrence in yellow.
+
+**🔔 Right-Corner Toast Close & Left/Right Swipe Dismissal**
+- **Sonner & Custom Notification Banners (`sonner.tsx`, `NotificationContainer.tsx`, `index.css`):** Shifted the toast close `[×]` button from the top-left corner to the top-right corner with clean spacing across both apps and enabled smooth left & right horizontal swipe-to-dismiss on popup notifications and status toasts.
+
+**📊 Progress & Goals Shelf Graph Option Across All Ranges**
+- **Interactive Range Graph (`ProgressCard.tsx`):** Added an explicit **Graph** toggle alongside the Share button inside the Progress & Goals Shelf (`Today`, `Yesterday`, `1 week`, `30 days`, `Custom`, `Complete`), supporting both **Bar** and **Trend Line/Area** charts plus **Study Time / Topics** switching for every range including single-day breakdowns.
+
+**🔤 Unified Home-Screen Widget Typography**
+- **Identical Cross-App Widget Fonts (`rj_widget_*.xml`, `WidgetRenderer.java`, `WidgetLivePreview.tsx`):** Unified `android:fontFamily="sans-serif-medium"` / `"sans-serif"`, tabular numerals (`android:fontFeatureSettings="tnum"`), and sans-serif preview typography across widgets to match `RJ QUIZ PRO`.
+
 ## 22.14.0 — The launch screen now follows your icon automatically
 
 **✨ Changed**

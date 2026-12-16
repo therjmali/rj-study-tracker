@@ -55,7 +55,7 @@ interface Props {
   onOpenPomodoro?: (subjectId: string, unitId?: string, topicId?: string) => void;
   folders: Folder[];
   onUpdateFolders: (folders: Folder[]) => void;
-  navTarget?: { subjectId?: string; unitId?: string } | null;
+  navTarget?: { subjectId?: string; unitId?: string; searchQuery?: string } | null;
   onClearNavTarget?: () => void;
   /** Home-screen widget: subjects currently shown, and openers from a subject's / folder's menu. */
   widgetSubjectIds?: string[];
@@ -148,7 +148,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
   const [selectedTopics, setSelectedTopics] = useState<Set<string>>(new Set());
   const [importOpen, setImportOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [unitDetailData, setUnitDetailData] = useState<{ subjectId: string; unitId: string } | null>(null);
+  const [unitDetailData, setUnitDetailData] = useState<{ subjectId: string; unitId: string; searchQuery?: string } | null>(null);
 
   // Topic Timer state
 
@@ -250,11 +250,11 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
         setCurrentFolderId(null);
       }
       if (navTarget.unitId) {
-        setUnitDetailData({ subjectId: navTarget.subjectId, unitId: navTarget.unitId });
+        setUnitDetailData({ subjectId: navTarget.subjectId, unitId: navTarget.unitId, searchQuery: navTarget.searchQuery });
       } else {
         const lastUnit = getLastActiveUnit(targetSubject);
         if (lastUnit) {
-          setUnitDetailData({ subjectId: navTarget.subjectId, unitId: lastUnit.id });
+          setUnitDetailData({ subjectId: navTarget.subjectId, unitId: lastUnit.id, searchQuery: navTarget.searchQuery });
         } else {
           // Auto-expand the subject AND all its units (fallback when subject has no units)
           setExpandedSubjects(prev => new Set([...prev, navTarget.subjectId!]));
@@ -1205,6 +1205,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
                 ...s, units: s.units.map(u => u.id !== updatedUnit.id ? u : updatedUnit),
               }));
             }}
+            initialSearchQuery={unitDetailData.searchQuery}
             allSubjects={subjects}
             onSwitchSubject={(subjectId) => {
               const s = subjects.find(x => x.id === subjectId);

@@ -53,6 +53,7 @@ import AchievementPopup from './components/shared/AchievementPopup';
 import BottomSheet, { forceResetScrollLock } from './components/shared/BottomSheet';
 import AiFab from './components/layout/AiFab';
 import GlobalSearch, { clearSearchSnapshot } from './components/shared/GlobalSearch';
+import { scrollAndHighlightMatches } from './lib/domHighlight';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@project/components/ui/select';
 import { Input } from '@project/components/ui/input';
 import { Label } from '@project/components/ui/label';
@@ -363,7 +364,9 @@ function AppInner() {
   const [guestBannerDismissed, setGuestBannerDismissed] = useState(false);
   const [authScreenMode, setAuthScreenMode] = useState<AuthMode | null>(null);
   const [pomodoroPreFill, setPomodoroPreFill] = useState<{ subjectId?: string; unitId?: string; topicId?: string } | null>(null);
-  const [syllabusNavTarget, setSyllabusNavTarget] = useState<{ subjectId?: string; unitId?: string } | null>(null);
+  const [syllabusNavTarget, setSyllabusNavTarget] = useState<{ subjectId?: string; unitId?: string; searchQuery?: string } | null>(null);
+  const [topicHighlightQuery, setTopicHighlightQuery] = useState('');
+  const [profileSettingsJump, setProfileSettingsJump] = useState<{ id: string; query?: string; n: number } | null>(null);
 
   // ── Unified filter state (shared between Dashboard & Charts) ──
   const [diffFilter, setDiffFilter] = useState<'all' | 'Easy' | 'Medium' | 'Hard'>('all');
@@ -2151,7 +2154,7 @@ function AppInner() {
   if (!authUser && !guestMode) {
     return (
       <>
-        <Toaster position="top-center" />
+        <Toaster position="top-center" closeButton swipeDirections={['left', 'right']} />
         <Suspense fallback={<SplashScreen mode={studentModeKnown} />}>
           <AuthScreen
             mode={authScreenMode ?? 'signin'}
@@ -2300,7 +2303,7 @@ function AppInner() {
   return (
     <TimerProvider value={timerCtxValue}>
     <div className="min-h-screen bg-background overflow-x-hidden">
-      <Toaster position="top-center" closeButton toastOptions={{
+      <Toaster position="top-center" closeButton swipeDirections={['left', 'right']} toastOptions={{
         style: { background: 'hsl(var(--card))', color: 'hsl(var(--foreground))', border: '1px solid hsl(var(--border) / 0.5)', borderRadius: 14, fontSize: 13, boxShadow: '0 4px 16px hsl(var(--foreground) / 0.06), 0 1px 3px hsl(var(--foreground) / 0.04)' },
       }} />
 
@@ -2508,6 +2511,7 @@ function AppInner() {
           totalTopics={globalNav && globalNav.index >= 0 ? globalNav.total : undefined}
           availableSubjects={appState.subjects}
           onCreateSession={createStudySession}
+          searchHighlightQuery={topicHighlightQuery}
           onMoveToSubject={(newSubjectId, newUnitId) => {
             if (!globalTopicDetail) return;
             const { subjectId: oldSubjId, unitId: oldUnitId, topic: t } = liveGlobalDetail ?? globalTopicDetail;
@@ -2580,7 +2584,7 @@ function AppInner() {
         />
       </Suspense>
 
-      <GlobalSearch open={searchOpen} onClose={() => { savedSearchQuery.current = ''; clearSearchSnapshot(); try { sessionStorage.removeItem('nursetrack-search-query'); } catch {} setSearchOpen(false); }} subjects={appState.subjects} onToggleTopic={handleToggleTopicGlobal} onOpenPomodoro={handleOpenPomodoroForSubject} initialQuery={savedSearchQuery.current} onQueryChange={(q: string) => { savedSearchQuery.current = q; try { sessionStorage.setItem('nursetrack-search-query', q); } catch {} }} restoreState={searchRestoreOnClose} onOpenTopicDetail={(topic, subjectId, unitId, navList) => { setGlobalNavList(navList && navList.length > 1 ? navList : null); topicDetailSourceRef.current = 'search'; try { sessionStorage.setItem('nursetrack-topic-source', 'search'); } catch {} setSearchOpen(false); setSearchRestoreOnClose(false); setGlobalTopicDetail({ topic, subjectId, unitId }); }} onOpenUnitEditor={(subjectId, unitId) => { setSearchOpen(false); setSyllabusNavTarget({ subjectId, unitId }); setActiveTabRaw('syllabus'); navigate('/syllabus'); }} />
+      <GlobalSearch open={searchOpen} onClose={() => { savedSearchQuery.current = ''; clearSearchSnapshot(); try { sessionStorage.removeItem('nursetrack-search-query'); } catch {} setSearchOpen(false); }} subjects={appState.subjects} dailyLogs={appState.dailyLogs} onToggleTopic={handleToggleTopicGlobal} onOpenPomodoro={handleOpenPomodoroForSubject} initialQuery={savedSearchQuery.current} onQueryChange={(q: string) => { savedSearchQuery.current = q; try { sessionStorage.setItem('nursetrack-search-query', q); } catch {} }} restoreState={searchRestoreOnClose} onOpenTopicDetail={(topic, subjectId, unitId, navList, searchQuery) => { setTopicHighlightQuery(searchQuery || ''); setGlobalNavList(navList && navList.length > 1 ? navList : null); topicDetailSourceRef.current = 'search'; try { sessionStorage.setItem('nursetrack-topic-source', 'search'); } catch {} setSearchOpen(false); setSearchRestoreOnClose(false); setGlobalTopicDetail({ topic, subjectId, unitId }); }} onOpenUnitEditor={(subjectId, unitId, searchQuery) => { setSearchOpen(false); setSyllabusNavTarget({ subjectId, unitId, searchQuery }); setActiveTabRaw('syllabus'); navigate('/syllabus'); }} onOpenSetting={(itemId, q) => { setSearchOpen(false); setProfileOpen(true); setProfileSettingsJump(prev => ({ id: itemId, query: q, n: (prev?.n ?? 0) + 1 })); }} onOpenDailyLogDate={(date, q) => { setSearchOpen(false); setActiveDate(date); setSlideDir(null); startTransition(() => setActiveTab('charts')); scrollAndHighlightMatches({ targetSelector: 'main, #root', query: q, expandClosedAccordions: true }); }} />
       <MilestoneToast subjects={appState.subjects} dailyLogs={appState.dailyLogs} studyGoals={settings.studyGoals} dbSessions={Array.isArray(dbSessions) ? dbSessions as any : undefined} />
       <AchievementPopup achievement={achievementPopup} onDismiss={() => setAchievementPopup(null)} />
       <NotificationContainer />
@@ -2631,6 +2635,7 @@ function AppInner() {
               trash={trash} onRestoreTrash={restoreTrash} onDeleteTrash={deleteTrash} onEmptyTrash={emptyTrash}
               onClose={() => { setProfileOpen(false); setProfileInitialSection(undefined); }} onLogout={handleLogout}
               initialSection={profileInitialSection}
+              externalJump={profileSettingsJump}
               reminders={reminders} onUpdateReminders={setReminders}
               onOpenHelp={() => { setProfileOpen(false); setHelpOpen(true); }}
               onOpenAi={() => { setProfileOpen(false); handleBottomNavChange('gamification'); }}

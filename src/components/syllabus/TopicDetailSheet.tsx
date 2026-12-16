@@ -24,6 +24,8 @@ import { useSwipeNav, useSwipeHint } from '../../hooks/useSwipeNav';
 import { DifficultyDots, SectionRow, CompactStatus } from './topicSheet/CompactParts';
 import StudyTimeCard from './topicSheet/StudyTimeCard';
 import ResourceManager from './topicSheet/ResourceManager';
+import { scrollAndHighlightMatches } from '../../lib/domHighlight';
+import { normalizeText, tokenizeQuery } from '../../lib/searchUtils';
 
 interface Props {
   open: boolean;
@@ -55,6 +57,8 @@ interface Props {
   sheetZIndex?: number;
   /** Called to create a DB study session — used to create sessions at the moment time is logged */
   onCreateSession?: (session: { date: string; minutes: number; description: string; type: 'Topic' | 'Unit' | 'Other'; subjectId?: string; subjectName?: string; topicId?: string; unitId?: string; startTime?: string; endTime?: string; note?: string }) => void;
+  /** Search query used to open this sheet — auto-expands matched sub-section and highlights words */
+  searchHighlightQuery?: string;
 }
 
 const STATUS_CONFIG: { value: TopicStatus; label: string; emoji: string; desc: string }[] = [
@@ -102,7 +106,7 @@ function nowStartTime(mins: number, date?: string): string | undefined {
   return `${String(Math.floor(startMin / 60)).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`;
 }
 
-export default function TopicDetailSheet({ open, onClose, topic, onSave, onDelete, canUndo, canRedo, onUndo, onRedo, onOpenPomodoro, subjectId, unitId, subjectName, subjectShortName, unitName, onNavigatePrev, onNavigateNext, hasPrev, hasNext, topicIndex, totalTopics, availableSubjects = [], onMoveToSubject, onRenameTopic, onNavigateToTopic, sheetZIndex, onCreateSession }: Props) {
+export default function TopicDetailSheet({ open, onClose, topic, onSave, onDelete, canUndo, canRedo, onUndo, onRedo, onOpenPomodoro, subjectId, unitId, subjectName, subjectShortName, unitName, onNavigatePrev, onNavigateNext, hasPrev, hasNext, topicIndex, totalTopics, availableSubjects = [], onMoveToSubject, onRenameTopic, onNavigateToTopic, sheetZIndex, onCreateSession, searchHighlightQuery }: Props) {
   const [draft, setDraft] = useState<SubTopic | null>(null);
   // Warm the notes editor in the background while the sheet is open, so tapping Notes is instant
   useEffect(() => {
@@ -287,6 +291,29 @@ export default function TopicDetailSheet({ open, onClose, topic, onSave, onDelet
     }
   }, [draft, saveAndNavigate]);
 
+  // Auto-expand matched sub-sections (notes/resources) & yellow-highlight words when opened via search
+  useEffect(() => {
+    if (!open || !searchHighlightQuery || !draft) return;
+    const tokens = tokenizeQuery(searchHighlightQuery);
+    if (!tokens.length) return;
+    const notesHit = draft.notes && tokens.some(t => normalizeText(draft.notes!).includes(t));
+    const resHit = (draft.resourceLinks || []).some(r => tokens.some(t => normalizeText(`${r.title} ${r.url}`).includes(t)));
+    if (notesHit || resHit) {
+      setOpenSections(prev => {
+        const next = new Set(prev);
+        if (notesHit) next.add('notes');
+        if (resHit) next.add('resources');
+        return Array.from(next);
+      });
+    }
+    const cancel = scrollAndHighlightMatches({
+      targetSelector: '[data-topic-sheet-body]',
+      query: searchHighlightQuery,
+      expandClosedAccordions: true,
+    });
+    return cancel;
+  }, [open, searchHighlightQuery, draft?.id]);
+
   if (!draft) return null;
 
   const setField = <K extends keyof SubTopic>(k: K, v: SubTopic[K]) => setDraft(d => d ? { ...d, [k]: v } : d);
@@ -429,6 +456,7 @@ export default function TopicDetailSheet({ open, onClose, topic, onSave, onDelet
   return (
     <>
     <BottomSheet open={open} onClose={() => { clearTimeout(autoSaveTimer.current); if (draft && JSON.stringify(draft) !== lastSavedRef.current) { onSave(draft); lastSavedRef.current = JSON.stringify(draft); } onClose(); }} zIndex={sheetZIndex ?? 55}>
+      <div data-topic-sheet-body="">
       {/* ═══════════════════════════════════════════════════
           PREMIUM TOP BAR — Progress + Navigation
          ═══════════════════════════════════════════════════ */}
@@ -690,6 +718,7 @@ export default function TopicDetailSheet({ open, onClose, topic, onSave, onDelet
         <div className="h-4" />
       </motion.div>
       </AnimatePresence>
+      </div>
     </BottomSheet>
 
     {/* Revision window — R1–R4 status + per-round study-time log */}

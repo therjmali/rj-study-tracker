@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Flame, Share2, TrendingDown, TrendingUp, Trophy, Target, Sparkles, CalendarDays, ChevronRight } from 'lucide-react';
+import { Flame, Share2, TrendingDown, TrendingUp, Trophy, Target, Sparkles, CalendarDays, ChevronRight, BarChart3, Activity } from 'lucide-react';
 import { toast } from 'sonner';
 import type { DailyLog, DbStudySession, StudyGoals, Subject } from '../../types';
 import { PERIODS, buildReport, deltaLabel, fmtMinutes, verdict, type PeriodId } from '../../lib/progressReport';
@@ -78,11 +78,19 @@ function Delta({ now, before, unit }: { now: number; before: number; unit: strin
 export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessions, onOpenCalendar }: Props) {
   const init = useRef(load()).current;
   const [period, setPeriod] = useState<PeriodId>(init.period);
+  const [showGraph, setShowGraph] = useState<boolean>(() => {
+    try { const g = localStorage.getItem('rj-progress-graph-v1'); return g === null ? true : g === '1'; } catch { return true; }
+  });
+  const [graphKind, setGraphKind] = useState<'bar' | 'line'>('bar');
+  const [graphMetric, setGraphMetric] = useState<'minutes' | 'topics'>('minutes');
+  const [activeBarIdx, setActiveBarIdx] = useState<number | null>(null);
   const today = getLocalDateStr();
   const [from, setFrom] = useState(init.from || '');
   const [to, setTo] = useState(init.to || today);
 
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ period, from, to })); } catch { /* ignore */ } }, [period, from, to]);
+  useEffect(() => { try { localStorage.setItem('rj-progress-graph-v1', showGraph ? '1' : '0'); } catch { /* ignore */ } }, [showGraph]);
+  useEffect(() => { setActiveBarIdx(null); }, [period, from, to, graphMetric, graphKind]);
 
   const report = useMemo(
     () => buildReport({ subjects, dailyLogs, dbSessions, goals: studyGoals }, period, period === 'custom' ? { from: from || to, to: to || today } : undefined),
@@ -90,7 +98,6 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
   );
   const v = verdict(report);
   const shownMinutes = useCountUp(report.minutes, 900, 0);
-  const maxBar = Math.max(1, ...report.series.map(p => p.minutes));
   const subjectTotal = report.subjects.reduce((a, s) => a + s.minutes, 0) || 1;
   const prevUnit = period === 'today' ? 'yesterday' : period === 'yesterday' ? 'day before' : 'previous';
 
@@ -293,6 +300,18 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
             <p className="text-[15px] font-extrabold leading-tight truncate">{report.title}</p>
             <p className="text-[11px] opacity-85 truncate">{report.subtitle}</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowGraph(v => !v)}
+            aria-pressed={showGraph}
+            aria-label="Toggle range graph"
+            className={`h-9 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 active:scale-90 transition-all shrink-0 ${
+              showGraph ? 'bg-white text-[#1d1d1f] shadow-md' : 'bg-white/20 text-primary-foreground hover:bg-white/30'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Graph</span>
+          </button>
           <button onClick={share} disabled={sharing} aria-label="Share progress card image" className="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center active:scale-90 transition-all shrink-0 disabled:opacity-50"><Share2 className="w-4 h-4" /></button>
         </div>
 
@@ -427,30 +446,162 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
           ))}
         </div>
 
-        {/* bars */}
-        {report.days > 1 && (
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <p className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">Study time per {report.series.length < report.days ? 'period' : 'day'}</p>
-              {report.best && <p className="text-[10px] font-semibold text-muted-foreground inline-flex items-center gap-1"><Trophy className="w-3 h-3 text-chart-4" /> Best {fmtMinutes(report.best.minutes)}</p>}
-            </div>
-            <div className="flex items-end gap-[3px] h-24" role="img" aria-label="Bar chart of study minutes">
-              {report.series.map((p, i) => (
-                <div key={i} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full">
-                  <motion.div initial={{ height: 0 }} animate={{ height: `${Math.max(p.minutes > 0 ? 6 : 2, (p.minutes / maxBar) * 100)}%` }}
-                    transition={{ duration: 0.6, delay: Math.min(i * 0.015, 0.5), ease: [0.22, 1, 0.36, 1] }}
-                    title={`${p.label}: ${fmtMinutes(p.minutes)} · ${p.topics} topics`}
-                    className={`w-full rounded-t-md ${p.minutes > 0 ? 'bg-gradient-to-t from-primary to-primary/60' : 'bg-muted/50'}`} />
+        {/* Interactive Graph Option (works for Today, Yesterday, 1 week, 30 days & Custom ranges) */}
+        {showGraph && (() => {
+          const seriesPts = report.days > 1
+            ? report.series
+            : report.subjects.length > 0
+              ? report.subjects.slice(0, 7).map(s => ({ label: s.name.slice(0, 6), minutes: s.minutes, topics: s.topics, from: report.from, to: report.to }))
+              : report.series;
+          const valOf = (p: { minutes: number; topics: number }) => graphMetric === 'minutes' ? p.minutes : p.topics;
+          const maxVal = Math.max(1, ...seriesPts.map(valOf));
+          const activePt = activeBarIdx !== null && seriesPts[activeBarIdx] ? seriesPts[activeBarIdx] : null;
+          const nPts = seriesPts.length;
+          const svgW = 300;
+          const svgH = 92;
+          const lineCoords = seriesPts.map((p, i) => {
+            const x = nPts <= 1 ? svgW / 2 : (i / (nPts - 1)) * (svgW - 16) + 8;
+            const y = svgH - 12 - ((valOf(p) / maxVal) * (svgH - 22));
+            return { x, y, p, i };
+          });
+          const polyPath = lineCoords.map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+          const areaPath = lineCoords.length > 0
+            ? `${polyPath} L ${lineCoords[lineCoords.length - 1].x.toFixed(1)} ${svgH - 8} L ${lineCoords[0].x.toFixed(1)} ${svgH - 8} Z`
+            : '';
+
+          return (
+            <div className="rounded-2xl border border-border/20 bg-muted/15 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">
+                    {report.days > 1
+                      ? `${graphMetric === 'minutes' ? 'Study time' : 'Topics'} per ${report.series.length < report.days ? 'period' : 'day'}`
+                      : report.subjects.length > 0
+                        ? `Subject ${graphMetric === 'minutes' ? 'study time' : 'topics'} breakdown`
+                        : `${report.title} breakdown`}
+                  </p>
+                  {activePt ? (
+                    <p className="text-[11px] font-bold text-primary mt-0.5">
+                      {activePt.label}: {fmtMinutes(activePt.minutes)} · {activePt.topics} topic{activePt.topics === 1 ? '' : 's'}
+                    </p>
+                  ) : report.best ? (
+                    <p className="text-[10px] font-semibold text-muted-foreground inline-flex items-center gap-1 mt-0.5">
+                      <Trophy className="w-3 h-3 text-chart-4" /> Best {fmtMinutes(report.best.minutes)}
+                    </p>
+                  ) : null}
                 </div>
-              ))}
+                <div className="flex items-center gap-1">
+                  <div className="inline-flex rounded-xl bg-muted/40 p-0.5 border border-border/20 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setGraphMetric('minutes')}
+                      className={`px-2 py-1 rounded-lg transition-all ${graphMetric === 'minutes' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}
+                    >
+                      Time
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGraphMetric('topics')}
+                      className={`px-2 py-1 rounded-lg transition-all ${graphMetric === 'topics' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground'}`}
+                    >
+                      Topics
+                    </button>
+                  </div>
+                  <div className="inline-flex rounded-xl bg-muted/40 p-0.5 border border-border/20 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setGraphKind('bar')}
+                      aria-label="Bar chart view"
+                      className={`p-1 rounded-lg transition-all ${graphKind === 'bar' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground'}`}
+                    >
+                      <BarChart3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGraphKind('line')}
+                      aria-label="Trend line chart view"
+                      className={`p-1 rounded-lg transition-all ${graphKind === 'line' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground'}`}
+                    >
+                      <Activity className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {graphKind === 'bar' ? (
+                <>
+                  <div className="flex items-end gap-[4px] h-24 pt-1" role="img" aria-label="Progress bar graph">
+                    {seriesPts.map((p, i) => {
+                      const val = valOf(p);
+                      const isSel = activeBarIdx === i;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setActiveBarIdx(isSel ? null : i)}
+                          className="flex-1 min-w-0 flex flex-col items-center justify-end h-full focus:outline-none"
+                          title={`${p.label}: ${fmtMinutes(p.minutes)} · ${p.topics} topics`}
+                        >
+                          <motion.div
+                            initial={{ height: 0 }}
+                            animate={{ height: `${Math.max(val > 0 ? 8 : 3, (val / maxVal) * 100)}%` }}
+                            transition={{ duration: 0.45, delay: Math.min(i * 0.015, 0.35), ease: [0.22, 1, 0.36, 1] }}
+                            className={`w-full rounded-t-md transition-all ${
+                              val > 0
+                                ? isSel
+                                  ? 'bg-primary ring-2 ring-primary/40'
+                                  : 'bg-gradient-to-t from-primary to-primary/60'
+                                : 'bg-muted/50'
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex gap-[4px]">
+                    {seriesPts.map((p, i) => (
+                      <span key={i} className={`flex-1 min-w-0 text-center text-[8px] font-semibold truncate ${activeBarIdx === i ? 'text-primary font-black' : 'text-muted-foreground'}`}>
+                        {seriesPts.length > 16 && i % 3 ? '' : p.label}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-1">
+                  <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-24 overflow-visible" role="img" aria-label="Progress trend graph">
+                    <defs>
+                      <linearGradient id="rj-progress-area-grad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity="0.35" />
+                        <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    {areaPath && <path d={areaPath} fill="url(#rj-progress-area-grad)" />}
+                    {polyPath && <path d={polyPath} fill="none" stroke="hsl(var(--primary))" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+                    {lineCoords.map(c => (
+                      <g key={c.i} onClick={() => setActiveBarIdx(activeBarIdx === c.i ? null : c.i)} className="cursor-pointer">
+                        <circle
+                          cx={c.x}
+                          cy={c.y}
+                          r={activeBarIdx === c.i ? 5 : 3.2}
+                          fill={activeBarIdx === c.i ? 'hsl(var(--primary))' : 'hsl(var(--card))'}
+                          stroke="hsl(var(--primary))"
+                          strokeWidth="2"
+                        />
+                      </g>
+                    ))}
+                  </svg>
+                  <div className="flex gap-[4px]">
+                    {seriesPts.map((p, i) => (
+                      <span key={i} className={`flex-1 min-w-0 text-center text-[8px] font-semibold truncate ${activeBarIdx === i ? 'text-primary font-black' : 'text-muted-foreground'}`}>
+                        {seriesPts.length > 16 && i % 3 ? '' : p.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="flex gap-[3px] mt-1">
-              {report.series.map((p, i) => (
-                <span key={i} className="flex-1 min-w-0 text-center text-[8px] font-semibold text-muted-foreground truncate">{report.series.length > 16 && i % 3 ? '' : p.label}</span>
-              ))}
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* subjects */}
         {report.subjects.length > 0 && (
