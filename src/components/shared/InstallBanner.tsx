@@ -26,7 +26,7 @@ export default function InstallBanner({ suppressed = false }: { suppressed?: boo
         initial={{ y: 80, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 80, opacity: 0 }}
-        className="fixed bottom-[132px] left-3 right-3 lg:bottom-4 lg:left-3 lg:right-auto lg:w-[184px] z-40
+        className="fixed bottom-[136px] left-3 right-3 sm:bottom-[86px] sm:left-6 sm:right-auto sm:w-80 z-40
           rounded-xl border border-border/30 bg-card/95 backdrop-blur-xl p-3.5 shadow-lg shadow-foreground/5"
       >
         <button type="button" onClick={dismiss} className="absolute top-1 right-1 w-10 h-10 rounded-full flex items-center justify-center hover:bg-muted/50" aria-label="Dismiss install banner">

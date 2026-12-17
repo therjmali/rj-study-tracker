@@ -8,7 +8,6 @@ import { Button } from '@project/components/ui/button';
 import { useAuth, saveProfile, type AuthMode } from '@/platform/auth';
 import { updateAccountProfile } from '@/platform/cloud/authStore';
 import { startSyncEngine, stopSyncEngine, useSyncState } from '@/platform/cloud/syncEngine';
-import SideNav from './components/layout/SideNav';
 import StudyDock from './components/layout/StudyDock';
 import { useUnitTimeActions } from './hooks/useUnitTimeActions';
 import { mergeDbSessions, mergeDailyLogs } from './lib/deviceDbMerge';
@@ -1663,7 +1662,6 @@ function AppInner() {
   const clearPendingTopic = useCallback(() => setPendingTopicDetail(null), []);
   const clearSyllabusNavTarget = useCallback(() => setSyllabusNavTarget(null), []);
   const goHome = useCallback(() => { setSlideDir(null); startTransition(() => setActiveTab('dashboard')); }, [setActiveTab]);
-  const handleSideNavChange = useCallback((t: AppTab) => { setSlideDir(null); startTransition(() => setActiveTab(t)); }, [setActiveTab]);
   // Pressing the tab you are already on reloads that section to its start state (out of any folder / unit / topic,
   // filters cleared, scrolled to top) — same as arriving from another tab. A bumped counter remounts the screen.
   const [resetCounts, setResetCounts] = useState<Record<string, number>>({});
@@ -2348,16 +2346,8 @@ function AppInner() {
         </div>
       )}
 
-      <div className="flex max-w-full bg-background min-h-[calc(100vh-3.5rem)]">
-        {activeTab !== 'gamification' && (
-          <SideNav
-            activeTab={activeTab}
-            onTabChange={handleSideNavChange}
-            onOpenProfile={openProfile}
-            srsDueCount={srsDueCount}
-          />
-        )}
-        <main className={`flex-1 min-w-0 px-2 sm:px-6 py-4 ${activeTab === 'gamification' ? 'pb-[max(1rem,env(safe-area-inset-bottom))]' : 'pb-40 lg:pb-24'} max-w-7xl mx-auto w-full`}>
+      <div className="max-w-full bg-background min-h-[calc(100vh-3.5rem)]">
+        <main className={`px-2 sm:px-6 py-4 ${activeTab === 'gamification' ? 'pb-[max(1rem,env(safe-area-inset-bottom))]' : 'pb-36'} max-w-7xl mx-auto w-full`}>
           <div key={`${activeTab}:${resetCounts[activeTab] ?? 0}`} className="animate-page-enter min-h-[50vh]">
               {renderContent()}
           </div>

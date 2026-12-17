@@ -1407,9 +1407,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
       {(viewMode === 'subjects' || !!currentFolderId) && (
       <div className="space-y-3">
         {/* Folder cards (root only) */}
-        {!currentFolderId && !deferredSearch && sortedFolders.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        {sortedFolders.map(folder => (
+        {!currentFolderId && !deferredSearch && sortedFolders.map(folder => (
           <FolderCard key={folder.id} folder={folder}
             subjects={subjects.filter(s => s.folderId === folder.id)}
             onOpen={() => setCurrentFolderId(folder.id)}
@@ -1421,17 +1419,12 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
             onWidget={onWidgetFolder ? () => onWidgetFolder(subjects.filter(s => s.folderId === folder.id).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(s => s.id), folder.name) : undefined}
             onMoveAllOut={() => handleMoveAllSubjectsOut(folder.id)} />
         ))}
-        </div>
-        )}
 
-        {/* Subject cards — 2-column grid on tablet; expanded cards span full width */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {filteredDisplaySubjects.map((subject, idx) => {
           // Find original subject for operations that need unfiltered data
           const origSubject = subjects.find(s => s.id === subject.id) || subject;
-          const isExpanded = expandedSubjects.has(subject.id);
           return (
-          <div key={subject.id} id={`subject-${subject.id}`} className={isExpanded ? 'lg:col-span-2' : ''}>
+          <div key={subject.id} id={`subject-${subject.id}`}>
           {deferredSearch && !currentFolderId && origSubject.folderId && (
             <p className="text-[10px] font-bold text-muted-foreground/70 px-1.5 pb-1">📁 {folders.find(f => f.id === origSubject.folderId)?.name || 'Folder'}</p>
           )}
@@ -1473,7 +1466,6 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
           </div>
           );
         })}
-        </div>
 
         {/* Empty state when filters produce no results */}
         {filteredDisplaySubjects.length === 0 && (hasActiveFilter || !!search) && (

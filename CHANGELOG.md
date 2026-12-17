@@ -1,5 +1,12 @@
 # Changelog
 
+## 23.0.1 — Restore Classic Tablet Bottom-Center Action Bar & Unified Single-Column Layout
+
+**📱 Tablet Layout Parity**
+- **Bottom-Center Navigation Bar on All Screens (`BottomNav.tsx`, `App.tsx`):** Removed the desktop/tablet left sidebar and `lg:hidden` gate so tablets keep the exact full-width layout and centered bottom floating navigation bar (`Home`, `Syllabus`, `Stats`, `Review`, `Profile`).
+- **Bottom-Right Floating Study Dock (`StudyDock.tsx`, `InstallBanner.tsx`):** Kept the Study Dock positioned cleanly in the bottom-right corner above the bottom-center navigation bar on tablets (`sm:bottom-24 sm:right-6`), with zero overlap across portrait and landscape tablet viewports.
+- **Full-Width Card Flow (`Dashboard.tsx`, `SyllabusTracker.tsx`):** Restored the classic stacked single-column layout for Home cards (`ExamShelf`, `DeadlinePlanner`, `TodaysFocus`, `AIStudyPlan`, `WhatToStudyNext`) and Syllabus folders/subjects on tablets while retaining all `v23.0.0` performance, contrast, accessibility, and recovery upgrades.
+
 ## 23.0.0 — Performance, Data-Safety, Contrast & Release Engineering Hardening
 
 **🚀 Performance & Storage Architecture**

@@ -279,24 +279,28 @@ export default function Dashboard({
       </>
       )}
 
-      {/* ═══ 4b & 4c. EXAM SHELF + DEADLINE PLANNER (2-column on tablet) ═══ */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        {show('exams') && (
-          <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 460px' }}>
-            <ExamShelf
-              exams={semesterConfig.exams}
-              subjects={subjects}
-              onNavigate={onNavigate}
-              onManageExams={onOpenProfile}
-            />
-          </div>
-        )}
-        {show('planner') && (
-          <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 520px' }}>
-            <DeadlinePlanner subjects={subjects} onToggleTopic={onToggleTopic} onOpenTopicDetail={onOpenTopicDetail} />
-          </div>
-        )}
+      {show('exams') && (
+      <>
+      {/* ═══ 4b. EXAM SHELF — unified carousel ═══ */}
+      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 460px' }}>
+        <ExamShelf
+          exams={semesterConfig.exams}
+          subjects={subjects}
+          onNavigate={onNavigate}
+          onManageExams={onOpenProfile}
+        />
       </div>
+      </>
+      )}
+
+      {show('planner') && (
+      <>
+      {/* Deadline planner — what each exam needs per day, and today's concrete list */}
+      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 520px' }}>
+        <DeadlinePlanner subjects={subjects} onToggleTopic={onToggleTopic} onOpenTopicDetail={onOpenTopicDetail} />
+      </div>
+      </>
+      )}
 
       {show('subjects') && (
       <>
@@ -419,20 +423,21 @@ export default function Dashboard({
       )}
 
       {show('studyplan') && (
+      <>
+      {/* ═══ 8. TODAY'S STUDY PLAN ═══ */}
       <div className="cv-auto">
       <SectionHeader icon={<Zap className="w-4 h-4 text-primary" />} title="Today's Study Plan" subtitle="Focus areas & AI recommendations" />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 380px' }}>
-          <TodaysFocus subjects={subjects} studyGoals={studyGoals} difficultyFilter={diffFilter} onNavigate={onNavigate} />
-        </div>
-        <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 420px' }}>
-          <WhatToStudyNext subjects={subjects} difficultyFilter={diffFilter} onToggleTopic={onToggleTopic} onOpenTopicDetail={onOpenTopicDetail} onNavigate={onNavigate} onAddTodo={onAddTodo} />
-        </div>
+      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 380px' }}>
+        <TodaysFocus subjects={subjects} studyGoals={studyGoals} difficultyFilter={diffFilter} onNavigate={onNavigate} />
       </div>
-      <div className="cv-auto mt-3 -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 320px' }}>
+      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 320px' }}>
         <AIStudyPlan subjects={subjects} studyGoals={studyGoals} />
       </div>
+      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 420px' }}>
+        <WhatToStudyNext subjects={subjects} difficultyFilter={diffFilter} onToggleTopic={onToggleTopic} onOpenTopicDetail={onOpenTopicDetail} onNavigate={onNavigate} onAddTodo={onAddTodo} />
       </div>
+      </div>
+      </>
       )}
 
 

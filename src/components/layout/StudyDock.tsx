@@ -137,7 +137,7 @@ export default function StudyDock({
       )}
 
       <div
-        className={`fixed bottom-[76px] left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:bottom-4 lg:right-6 z-[45] flex flex-col items-center lg:items-end gap-2 transition-[opacity,transform] duration-200 ${
+        className={`fixed bottom-[76px] left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:bottom-24 sm:right-6 z-[45] flex flex-col items-center sm:items-end gap-2 transition-[opacity,transform] duration-200 ${
           scrolling && !anyOpen ? 'opacity-25 translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0'
         }`}
       >

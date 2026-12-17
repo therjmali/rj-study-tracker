@@ -989,12 +989,6 @@ html.ancient-mode h4 em {
 .udv-float-nav {
   bottom: 78px;
 }
-/* Desktop: no BottomNav (lg:hidden), so float near viewport bottom */
-@media (min-width: 1024px) {
-  .udv-float-nav {
-    bottom: 1.5rem !important;
-  }
-}
 
 /* Breathing animation */
 @keyframes breathe {
