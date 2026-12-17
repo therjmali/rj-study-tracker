@@ -25,6 +25,7 @@ import { startConnectivity } from './platform/connectivity';
 import { scheduleUpdateCheck } from './platform/updater';
 import { initPerformance } from './platform/perf';
 import { rotateSkinOnOpen } from './lib/appSkins';
+import { applyThemeToDocument } from './lib/antigemThemeStore';
 import { applyZoom, zoomPagePoint } from './platform/zoom';
 import { downloadCrashBackup, getYesterdaySnapshot, restoreYesterdaySnapshot } from './lib/crashRecovery';
 
@@ -242,6 +243,7 @@ function RootShell() {
         onRecovered={() => {
           applyZoom();
           rotateSkinOnOpen();
+          applyThemeToDocument();
           seedCloudAuthFromCache();
           setBlocked(false);
           startBackgroundServices();
@@ -272,6 +274,7 @@ bootStorage()
     if (!getStorageReadFailure().failed) {
       applyZoom();
       rotateSkinOnOpen(); // durable storage may have restored saved zoom & skin settings
+      applyThemeToDocument();
       seedCloudAuthFromCache();
     }
   })

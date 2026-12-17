@@ -1987,3 +1987,63 @@ html[dir="ltr"] [data-sonner-toaster] {
   transform: scale(0.9) !important;
 }
 
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ANTIGEM UNIFIED THEME & SCENIC WALLPAPER ENGINE OVERRIDES
+   Drives all 44 built-in + custom themes and 18 scenic/photo wallpapers cleanly
+   without disturbing existing contrast contracts or scroll blur shedding.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html[data-ag-theme] body,
+html[data-ag-theme] #root {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+html[data-ag-theme] .glass-card,
+html[data-ag-theme] .glass-subtle {
+  background-color: hsl(var(--card));
+  background-image: none;
+  border-color: hsl(var(--border));
+}
+
+html[data-ag-theme] .glass-header {
+  background-color: hsl(var(--background) / 0.88);
+  border-color: hsl(var(--border));
+}
+
+html[data-ag-theme] .glass-nav {
+  background-color: hsl(var(--card) / 0.92);
+  border-color: hsl(var(--border));
+}
+
+html[data-ag-theme] [role="dialog"] {
+  background-color: hsl(var(--card));
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+}
+
+html[data-ag-theme][data-ag-wallpaper="on"] body,
+html[data-ag-theme][data-ag-wallpaper="on"] #root,
+html[data-ag-theme][data-ag-wallpaper="on"] .rj-app-root,
+html[data-ag-theme][data-ag-wallpaper="on"] .rj-app-canvas {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html[data-ag-theme][data-ag-wallpaper="on"] .glass-card,
+html[data-ag-theme][data-ag-wallpaper="on"] .glass-subtle {
+  background-color: hsl(var(--card) / 0.88) !important;
+  background-image: none !important;
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+}
+
+html.perf-lite[data-ag-wallpaper="on"] .glass-card,
+html.perf-lite[data-ag-wallpaper="on"] .glass-subtle,
+html.rj-scrolling[data-ag-wallpaper="on"] .glass-card,
+html.rj-scrolling[data-ag-wallpaper="on"] .glass-subtle {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-color: hsl(var(--card) / 0.95) !important;
+}

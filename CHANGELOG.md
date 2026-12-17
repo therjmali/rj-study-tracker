@@ -1,5 +1,12 @@
 # Changelog
 
+## 23.1.0 — AntiGem 44-Theme Interactive Suite, 18 Scenic Wallpapers & Custom Studio
+
+**🎨 Complete AntiGem Theme & Wallpaper Engine**
+- **44 Built-In Themes & 3-Way Color Mode (`antigemThemes.mjs`, `antigemThemeStore.ts`, `useTheme.ts`):** Ported all 44 AntiGem palettes (15 Light + 29 Dark including Porcelain, Discord, Nord, Dracula, Midnight Aurora, Mountain Mist, Starry Night, Nebula, Ocean Dusk, Firefly Forest, Neon Skyline, Winter Night, and more), Auto (System) / Light / Dark switcher with independent Light & Dark selections, auto WCAG 2.1 contrast enforcement across all card/diff/state/glass tokens, native status & navigation bar coloring (`RJNative.setBars`), and automatic migration of existing `nursing-settings-v2` and `rj_app_skin_v1` choices.
+- **18 Interactive Scenic Wallpapers & Custom Photo Engine (`scenicArt.ts`, `wallpaperStore.ts`, `WallpaperBackdrop.tsx`):** Added Canvas 2D procedural scenic worlds with gentle ambient motion & parallax that pause automatically in Smooth (`perf-lite`) mode, while scrolling (`rj-scrolling`), in background tabs, or under reduced-motion preference, alongside IndexedDB compressed `My picture` wallpapers with contrast-enforced Fade slider and Soften blur switch.
+- **Searchable Gallery, Floating Quick Switcher & Custom JSON Studio (`ThemeGallery.tsx`, `ThemeCard.tsx`, `ThemeQuickPanel.tsx`, `TopHeader.tsx`):** Live miniature theme preview cards, search & category filters (`All`, `Scenic`, `Custom`), floating `ThemeQuickPanel` reachable straight from the top header theme button, auto-change on launch option, visual Custom Theme creator/remixer with real-time WCAG readability check, and AntiGem JSON import/export.
+
 ## 23.0.1 — Restore Classic Tablet Bottom-Center Action Bar & Unified Single-Column Layout
 
 **📱 Tablet Layout Parity**

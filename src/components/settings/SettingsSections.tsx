@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Stethoscope, Wheat, Sparkles, Volume2, VolumeX, HelpCircle } from 'lucide-react';
+import { Check, Stethoscope, Wheat, Sparkles, Volume2, VolumeX, HelpCircle, MonitorSmartphone, Sun, Moon } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { toast } from 'sonner';
-import { THEMES, MODES } from '../../hooks/useTheme';
-import { getAppSkin, setAppSkin } from '../../lib/appSkins';
+import { THEMES } from '../../hooks/useTheme';
+import { setAppSkin } from '../../lib/appSkins';
+import { setColorMode, useAntiGemTheme, type ColorMode } from '../../lib/antigemThemeStore';
 import type { UserSettings, SRSConfig, StudentMode } from '../../types';
 import { DEFAULT_SRS_CONFIG } from '../../types';
 import { InfoNote, ResetButton, SliderField, ToggleRow } from './SettingsControls';
@@ -14,63 +15,64 @@ type Props = { settings: UserSettings; onUpdate: (s: UserSettings) => void };
 
 /* ═════════════ Appearance ═════════════ */
 
-const MODE_DESC: Record<string, string> = {
-  bitchord: 'Pure white Glass',
-  bitchorddark: 'OLED Black Glass',
-  vyxel: 'Violet Material',
-  vyxeldark: 'Dark Graphite',
-  light: 'Warm parchment',
-  amoled: 'Deep ink',
-  ancient: 'Dark sepia',
-  glass: 'Frosted & fluid',
-};
-
 export function DisplayModeSettings({ settings, onUpdate }: Props) {
-  const current = settings.themeMode ?? 'bitchord';
+  const { mode, activeTheme, effectiveDark } = useAntiGemTheme();
+  const pick = (m: ColorMode, label: string) => {
+    setColorMode(m);
+    const wantDark = m === 'dark' || (m === 'system' && effectiveDark);
+    onUpdate({ ...settings, themeMode: wantDark ? 'bitchorddark' : 'bitchord' });
+    toast.success(`${label} mode active`);
+  };
   return (
     <div className="space-y-3">
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-      {MODES.map(mode => {
-        const active = current === mode.id;
-        return (
-          <button key={mode.id} onClick={() => onUpdate({ ...settings, themeMode: mode.id })} aria-pressed={active}
-            className={`relative flex flex-col items-center gap-1.5 py-4 px-2 rounded-2xl border-2 transition-[transform,background-color,border-color,box-shadow] duration-150 active:scale-[0.97] ${
-              active ? 'border-primary bg-primary/10 shadow-md shadow-primary/10' : 'border-border/25 bg-card/30 hover:bg-card/60 hover:border-border/50'
-            }`}>
-            <span className="text-2xl leading-none">{mode.emoji}</span>
-            <span className={`text-xs font-bold ${active ? 'text-primary' : 'text-foreground'}`}>{mode.name}</span>
-            <span className="text-[9px] text-muted-foreground">{MODE_DESC[mode.id]}</span>
-            {active && (
-              <span className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-primary flex items-center justify-center shadow-md">
-                <Check className="w-3.5 h-3.5 text-primary-foreground" />
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-    {current === 'glass' && (
-      <div className="rounded-2xl border border-border/20 bg-card/30 p-3 space-y-2.5">
-        <div>
-          <p className="text-xs font-bold text-foreground">Glass tone</p>
-          <p className="text-[10px] text-muted-foreground">Auto follows your phone’s light / dark setting. The moon button in the top bar flips it too.</p>
-        </div>
-        <div role="radiogroup" aria-label="Glass tone" className="grid grid-cols-3 gap-1.5 rounded-xl bg-muted/40 p-1">
-          {([['auto', '🌗', 'Auto'], ['light', '☀️', 'Light'], ['dark', '🌙', 'Dark']] as const).map(([id, emoji, label]) => {
-            const on = (settings.glassTone ?? 'auto') === id;
-            return (
-              <button key={id} role="radio" aria-checked={on} onClick={() => onUpdate({ ...settings, glassTone: id })}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-[12px] font-bold transition-all active:scale-95 ${on ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-                <span>{emoji}</span>{label}
-              </button>
-            );
-          })}
-        </div>
+      <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Color Theme Mode">
+        {([
+          { id: 'system' as ColorMode, name: 'Auto (System)', desc: 'Follow phone setting', icon: MonitorSmartphone },
+          { id: 'light' as ColorMode, name: 'Light', desc: 'Daylight themes', icon: Sun },
+          { id: 'dark' as ColorMode, name: 'Dark', desc: 'Night & OLED themes', icon: Moon },
+        ]).map(item => {
+          const active = mode === item.id;
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => pick(item.id, item.name)}
+              className={`relative flex flex-col items-center gap-1.5 py-4 px-2 rounded-2xl border-2 transition-all active:scale-[0.97] ${
+                active ? 'border-primary bg-primary/10 shadow-sm' : 'border-border/25 bg-card/30 hover:bg-card/60 hover:border-border/50'
+              }`}
+            >
+              <Icon className={`w-5 h-5 ${active ? 'text-primary' : 'text-foreground/75'}`} />
+              <span className={`text-xs font-bold ${active ? 'text-primary' : 'text-foreground'}`}>{item.name}</span>
+              <span className="text-[10px] text-muted-foreground text-center leading-tight">{item.desc}</span>
+              {active && (
+                <span className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-primary flex items-center justify-center shadow-md">
+                  <Check className="w-3.5 h-3.5 text-primary-foreground" />
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
-    )}
+      <p className="text-[11px] text-muted-foreground">
+        Currently using <strong>{activeTheme.name}</strong> ({effectiveDark ? 'Dark' : 'Light'}). Browse all 44+ themes and scenic wallpapers under <strong>Themes &amp; Wallpapers</strong> below.
+      </p>
     </div>
   );
 }
+
+const ACCENT_TO_ANTIGEM: Record<string, string> = {
+  bitchord: 'antigem_light',
+  vyxel: 'lavender',
+  amber: 'linen',
+  violet: 'dracula',
+  teal: 'aurora',
+  emerald: 'green_meadow',
+  rose: 'sakura',
+  ocean: 'deep_sea',
+};
 
 export function AccentColorSettings({ settings, onUpdate }: Props) {
   return (
@@ -78,7 +80,7 @@ export function AccentColorSettings({ settings, onUpdate }: Props) {
       {THEMES.map(theme => {
         const active = settings.theme === theme.id;
         return (
-          <button key={theme.id} onClick={() => { if (getAppSkin() !== 'classic') setAppSkin('classic'); onUpdate({ ...settings, theme: theme.id }); }} aria-pressed={active} title={theme.name}
+          <button key={theme.id} onClick={() => { setAppSkin(ACCENT_TO_ANTIGEM[theme.id] ?? 'antigem_light'); onUpdate({ ...settings, theme: theme.id }); toast.success(`${theme.name} theme applied`); }} aria-pressed={active} title={theme.name}
             className={`flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-[transform,background-color,border-color] duration-150 active:scale-95 ${
               active ? 'border-primary/60 bg-primary/8' : 'border-border/20 bg-card/25 hover:border-border/45'
             }`}>

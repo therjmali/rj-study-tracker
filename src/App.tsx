@@ -16,7 +16,10 @@ import { syncData, saveTopic, saveDailyLog, saveSettings, deleteRecords, saveSub
 import { useDebouncedCallback } from 'use-debounce';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSubjectAppState } from '@/platform/subjectStore';
-import { useTheme, isDarkCanvas } from './hooks/useTheme';
+import { useTheme } from './hooks/useTheme';
+import { useAntiGemTheme } from './lib/antigemThemeStore';
+import WallpaperBackdrop from './components/theme/WallpaperBackdrop';
+import ThemeQuickPanel from './components/theme/ThemeQuickPanel';
 import { useGlobalTimer } from './hooks/useGlobalTimer';
 import { useTimerNotifications } from './hooks/useTimerNotifications';
 import { registerBackupContext } from './platform/autoBackup';
@@ -457,6 +460,7 @@ function AppInner() {
   const [activeDate, setActiveDate] = useState(() => getLocalDateStr());
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileInitialSection, setProfileInitialSection] = useState<string | undefined>(undefined);
+  const [themeQuickOpen, setThemeQuickOpen] = useState(false);
   const [cloudDataOpen, setCloudDataOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(() => {
     try { return !localStorage.getItem('nursetrack-onboarded-v7'); } catch { return false; }
@@ -626,24 +630,7 @@ function AppInner() {
   const [redoLen, setRedoLen] = useState(0);
 
   useTheme(settings.theme, settings.themeMode ?? 'bitchord', settings.glassTone ?? 'auto');
-
-  // One-time move to the new BitChord Liquid Glass look (skipped silently for brand-new users so first launch isn't crowded).
-  useEffect(() => {
-    let seen = false;
-    let hadExistingSettings = false;
-    try {
-      hadExistingSettings = !!localStorage.getItem('nursing-settings-v2');
-      seen = localStorage.getItem('rj-bitchord-theme-v1') === '1';
-      if (!seen) localStorage.setItem('rj-bitchord-theme-v1', '1');
-    } catch { seen = true; }
-    if (seen || !hadExistingSettings) return;
-    const mode = settings.themeMode ?? 'bitchord';
-    if (mode === 'ancient' || mode === 'glass') return;
-    const isDark = mode === 'amoled' || mode === 'vyxeldark' || mode === 'bitchorddark';
-    setSettings(prev => ({ ...prev, theme: 'bitchord', themeMode: isDark ? 'bitchorddark' : 'bitchord' }));
-    toast('New BitChord Liquid Glass theme applied', { description: 'Switch Light, OLED Dark, or classic themes anytime in Settings → Appearance.', duration: 6000 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const agTheme = useAntiGemTheme();
 
   // Apply text size CSS variables
   useEffect(() => {
@@ -1411,7 +1398,7 @@ function AppInner() {
   useEffect(() => { registerBackupContext(() => backupCtxRef.current); }, []);
 
   const { store: widgetStore } = useWidgetStore();
-  const appThemeIsDark = isDarkCanvas(settings.themeMode ?? 'bitchord', settings.glassTone ?? 'auto');
+  const appThemeIsDark = agTheme.effectiveDark;
   const totalStudyMinutesAllTime = useMemo(
     () => Math.round(getUnifiedTotalMinutes(appState.subjects, dbSessions, appState.dailyLogs)),
     [appState.subjects, dbSessions, appState.dailyLogs],
@@ -1684,18 +1671,7 @@ function AppInner() {
     const back = aiReturnTabRef.current && aiReturnTabRef.current !== 'gamification' ? aiReturnTabRef.current : 'dashboard';
     handleBottomNavChange(back, 'left');
   }, [handleBottomNavChange]);
-  const handleThemeToggle = useCallback(() => setSettings(prev => {
-    const cur = prev.themeMode ?? 'bitchord';
-    // Liquid Glass: the quick toggle flips its light / dark tone instead of leaving the theme
-    if (cur === 'glass') {
-      const dark = isDarkCanvas('glass', prev.glassTone ?? 'auto');
-      return { ...prev, glassTone: dark ? 'light' : 'dark' };
-    }
-    if (cur === 'bitchord' || cur === 'bitchorddark') return { ...prev, themeMode: cur === 'bitchord' ? 'bitchorddark' : 'bitchord' };
-    if (cur === 'vyxel' || cur === 'vyxeldark') return { ...prev, themeMode: cur === 'vyxel' ? 'vyxeldark' : 'vyxel' };
-    const next = cur === 'light' ? 'amoled' : cur === 'amoled' ? 'ancient' : 'light';
-    return { ...prev, themeMode: next };
-  }), [setSettings]);
+  const handleThemeToggle = useCallback(() => setThemeQuickOpen(true), []);
   const handleLevelClick = useCallback(() => { setProfileInitialSection('achievements'); setProfileOpen(true); }, []);
   const [calendarFocusNonce, setCalendarFocusNonce] = useState(0);
   const [calendarFocusTarget, setCalendarFocusTarget] = useState<{ nonce: number; date: string; scrollTo: 'calendar' | 'day-detail' } | null>(null);
@@ -2306,7 +2282,8 @@ function AppInner() {
 
   return (
     <TimerProvider value={timerCtxValue}>
-    <div className="min-h-screen bg-background overflow-x-hidden">
+    <div className="rj-app-root relative min-h-screen bg-background overflow-x-hidden">
+      <WallpaperBackdrop />
       <Toaster position="top-center" closeButton swipeDirections={['left', 'right']} toastOptions={{
         style: { background: 'hsl(var(--card))', color: 'hsl(var(--foreground))', border: '1px solid hsl(var(--border) / 0.5)', borderRadius: 14, fontSize: 13, boxShadow: '0 4px 16px hsl(var(--foreground) / 0.06), 0 1px 3px hsl(var(--foreground) / 0.04)' },
       }} />
@@ -2346,7 +2323,7 @@ function AppInner() {
         </div>
       )}
 
-      <div className="max-w-full bg-background min-h-[calc(100vh-3.5rem)]">
+      <div className="rj-app-canvas relative z-10 max-w-full bg-background min-h-[calc(100vh-3.5rem)]">
         <main className={`px-2 sm:px-6 py-4 ${activeTab === 'gamification' ? 'pb-[max(1rem,env(safe-area-inset-bottom))]' : 'pb-36'} max-w-7xl mx-auto w-full`}>
           <div key={`${activeTab}:${resetCounts[activeTab] ?? 0}`} className="animate-page-enter min-h-[50vh]">
               {renderContent()}
@@ -2403,6 +2380,12 @@ function AppInner() {
           />
         </Suspense>
       )}
+
+      <ThemeQuickPanel
+        open={themeQuickOpen}
+        onClose={() => setThemeQuickOpen(false)}
+        onOpenAllThemes={() => { setProfileInitialSection('appearance'); setProfileOpen(true); }}
+      />
 
       <BottomSheet open={pomodoroOpen} onClose={() => { setPomodoroOpen(false); setPomodoroPreFill(null); }} title="⏱️ Focus Timer">
         <ErrorBoundary fallbackTitle="Focus Timer crashed">

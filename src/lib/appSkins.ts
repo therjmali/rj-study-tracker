@@ -1,106 +1,77 @@
+/**
+ * Compatibility & bridge layer over AntiGem's unified theme system (`lib/antigemThemeStore.ts`).
+ * Keeps legacy app-skin exports working cleanly while delegating state to the 44+ theme suite.
+ */
 import { useSyncExternalStore } from 'react';
 import {
-  APP_SKIN_DEFS, DEFAULT_SKIN, VIBRANT_SKINS, isSkinId, normalizeSkin,
-  pickNextVibrantSkin, skinDef, skinVars, type AppSkinDef, type AppSkinId, type SkinTone,
+  APP_SKIN_DEFS,
+  DEFAULT_SKIN,
+  VIBRANT_SKINS,
+  isSkinId,
+  normalizeSkin,
+  skinDef,
+  skinVars,
+  type AppSkinDef,
+  type AppSkinId,
+  type SkinTone,
 } from './appSkinsLogic.mjs';
+import {
+  ANTIGEM_EVENT,
+  getActiveTheme,
+  getAntiGemState,
+  rotateThemeOnOpen,
+  selectTheme,
+  setThemeAutoRotate,
+} from './antigemThemeStore';
 
 export { APP_SKIN_DEFS, DEFAULT_SKIN, VIBRANT_SKINS, isSkinId, normalizeSkin, skinDef, skinVars };
 export type { AppSkinDef, AppSkinId, SkinTone };
 
 export const APP_SKIN_KEY = 'rj_app_skin_v1';
 export const SKIN_AUTO_ROTATE_KEY = 'rj_skin_auto_rotate_v1';
-export const SKIN_EVENT = 'rj:skin-changed';
+export const SKIN_EVENT = ANTIGEM_EVENT;
 
-const SKIN_VAR_KEYS = [
-  '--qs-p-l', '--qs-f-l', '--qs-card-l', '--qs-ga-l', '--qs-gb-l',
-  '--qs-p-d', '--qs-f-d', '--qs-card-d', '--qs-ga-d', '--qs-gb-d',
-] as const;
-
-let rotatedThisBoot = false;
+const LEGACY_MAP: Record<string, string> = {
+  classic: 'antigem_light',
+  aurora: 'aurora',
+  royal: 'nebula',
+  emerald: 'firefly_forest',
+  sunset: 'sunset',
+  ocean: 'deep_sea',
+  mono: 'graphite',
+};
 
 export function getAppSkin(): AppSkinId {
-  try { return normalizeSkin(localStorage.getItem(APP_SKIN_KEY)); } catch { return DEFAULT_SKIN; }
+  return getActiveTheme().id as AppSkinId;
 }
 
-function isDocumentDark(): boolean {
-  if (typeof document === 'undefined') return false;
-  const cl = document.documentElement.classList;
-  return cl.contains('amoled-mode') || cl.contains('glass-dark') || cl.contains('ancient-mode');
-}
-
-/** Apply active skin CSS tokens to <html> respecting the current Light or Dark canvas. */
-export function applySkinToDocument(id: AppSkinId = getAppSkin(), dark: boolean = isDocumentDark()): void {
+export function applySkinToDocument(): void {
   if (typeof document === 'undefined' || !document.documentElement) return;
-  const root = document.documentElement;
-  const next = normalizeSkin(id);
-  const def = skinDef(next);
-  if (next === 'classic' || !def.light || !def.dark) {
-    root.removeAttribute?.('data-qskin');
-    root.classList?.remove?.('qs-serif');
-    SKIN_VAR_KEYS.forEach(k => root.style?.removeProperty?.(k));
-    return;
-  }
-  root.setAttribute?.('data-qskin', next);
-  root.classList?.toggle?.('qs-serif', !!def.serif);
-  const vars = skinVars(next);
-  Object.entries(vars).forEach(([k, v]) => root.style?.setProperty?.(k, v));
-
-  const tone = dark ? def.dark : def.light;
-  root.style?.setProperty?.('--primary', tone.primary);
-  root.style?.setProperty?.('--primary-foreground', tone.fg);
-  root.style?.setProperty?.('--ring', tone.primary);
-  root.style?.setProperty?.('--chart-1', tone.primary);
+  document.documentElement.removeAttribute?.('data-qskin');
+  document.documentElement.classList?.remove?.('qs-serif');
 }
 
-export function setAppSkin(id: AppSkinId): void {
-  const next = normalizeSkin(id);
-  try { localStorage.setItem(APP_SKIN_KEY, next); } catch { /* ignore */ }
-  applySkinToDocument(next);
-  try { window.dispatchEvent(new Event(SKIN_EVENT)); } catch { /* ignore */ }
+export function setAppSkin(id: AppSkinId | string): void {
+  const mapped = LEGACY_MAP[String(id)] ?? String(id);
+  selectTheme(mapped);
 }
 
 export function getSkinAutoRotate(): boolean {
-  try {
-    const raw = localStorage.getItem(SKIN_AUTO_ROTATE_KEY);
-    return raw === '1' || raw === 'true';
-  } catch { return false; }
+  return getAntiGemState().autoRotate;
 }
 
 export function setSkinAutoRotate(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(SKIN_AUTO_ROTATE_KEY, '1');
-    else localStorage.removeItem(SKIN_AUTO_ROTATE_KEY);
-  } catch { /* ignore */ }
-  try { window.dispatchEvent(new Event(SKIN_EVENT)); } catch { /* ignore */ }
+  setThemeAutoRotate(on);
 }
 
-/** Automatically rotate to a different vibrant skin once per cold launch when enabled. */
 export function rotateSkinOnOpen(randomFn: () => number = Math.random, force = false): AppSkinId {
-  const current = getAppSkin();
-  if (!getSkinAutoRotate()) {
-    applySkinToDocument(current);
-    return current;
-  }
-  if (!force && rotatedThisBoot) {
-    applySkinToDocument(current);
-    return current;
-  }
-  rotatedThisBoot = true;
-  const picked = pickNextVibrantSkin(current, randomFn);
-  setAppSkin(picked);
-  return picked;
+  return rotateThemeOnOpen(randomFn, force) as AppSkinId;
 }
 
 function subscribe(cb: () => void): () => void {
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === null || e.key === APP_SKIN_KEY || e.key === SKIN_AUTO_ROTATE_KEY) {
-      applySkinToDocument(getAppSkin());
-      cb();
-    }
-  };
-  window.addEventListener(SKIN_EVENT, cb);
-  window.addEventListener('storage', onStorage);
-  return () => { window.removeEventListener(SKIN_EVENT, cb); window.removeEventListener('storage', onStorage); };
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener(ANTIGEM_EVENT, cb);
+  return () => window.removeEventListener(ANTIGEM_EVENT, cb);
 }
 
 export function useAppSkin(): AppSkinId {

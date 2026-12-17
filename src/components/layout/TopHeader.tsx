@@ -1,11 +1,12 @@
 import { isImageAvatar } from '../../lib/avatar';
 import { useState, memo } from 'react';
 import { useAppIcon } from '@/platform/appIcon';
-import { Stethoscope, Sun, Moon, Flame, Search, Bell, Wheat, GraduationCap, X, Contrast } from 'lucide-react';
+import { Stethoscope, Sun, Moon, Flame, Search, Bell, Wheat, GraduationCap, X } from 'lucide-react';
 import type { User, ThemeMode, StudentMode } from '../../types';
 import { getAppName } from '../../lib/brandConfig';
 import ConnectionStatusPill from './ConnectionStatusPill';
 import { useSameImage } from '../../lib/imageSimilarity';
+import { useAntiGemTheme } from '../../lib/antigemThemeStore';
 
 interface Props {
   user: User;
@@ -40,15 +41,11 @@ function AppIcon({ mode, suppressCustom = false }: { mode?: StudentMode; suppres
   return <GraduationCap className="w-4 h-4 text-primary-foreground" />;
 }
 
-function TopHeaderInner({ user, pct, onOpenProfile, themeMode, onToggleTheme, level, xpProgress = 0, onOpenSearch, syncStatus = 'idle', dueReminders = 0, onOpenReminders, studentMode, onNavigateHome, pageTitle, onTitleClick, onOpenCloudData, streakDays = 0, todayTopicsDone = 0, todayMinutes = 0, onLevelClick }: Props) {
-  const isLight = themeMode === 'light' || themeMode === 'vyxel' || themeMode === 'bitchord';
-  // If the custom app logo is the same picture as the profile photo, show the stock mark on the left so the
-  // same face never appears twice in the header (the photo stays on the right, where the profile opens).
+function TopHeaderInner({ user, pct, onOpenProfile, themeMode: _themeMode, onToggleTheme, level, xpProgress = 0, onOpenSearch, syncStatus = 'idle', dueReminders = 0, onOpenReminders, studentMode, onNavigateHome, pageTitle, onTitleClick, onOpenCloudData, streakDays = 0, todayTopicsDone = 0, todayMinutes = 0, onLevelClick }: Props) {
+  const agTheme = useAntiGemTheme();
   const customIcon = useAppIcon();
   const avatarImg = isImageAvatar(user.avatar) ? user.avatar : null;
   const logoDuplicatesAvatar = useSameImage(customIcon?.dataUrl, avatarImg);
-  const isAncient = themeMode === 'ancient';
-  const isGlass = themeMode === 'glass';
   const appName = getAppName(studentMode);
   const [streakBannerDismissed, setStreakBannerDismissed] = useState(false);
   const hour = new Date().getHours();
@@ -128,10 +125,11 @@ function TopHeaderInner({ user, pct, onOpenProfile, themeMode, onToggleTheme, le
             <button
               type="button"
               onClick={onToggleTheme}
+              title={`Theme: ${agTheme.activeTheme.name} (${agTheme.effectiveDark ? 'Dark' : 'Light'})`}
               className="flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-card/60 shadow-sm transition-all hover:border-foreground/20 active:scale-95"
               aria-label="Toggle theme"
             >
-              {isGlass ? <Contrast className="w-4 h-4 text-foreground/80" /> : isLight ? <Moon className="w-4 h-4 text-foreground/80" /> : isAncient ? <Sun className="w-4 h-4 text-foreground/80" /> : <Flame className="w-4 h-4 text-foreground/80" />}
+              {agTheme.effectiveDark ? <Sun className="w-4 h-4 text-foreground/80" /> : <Moon className="w-4 h-4 text-foreground/80" />}
             </button>
 
             <button

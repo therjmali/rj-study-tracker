@@ -1,6 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { GlassTone, ThemeId, ThemeMode } from '../types';
-import { applySkinToDocument, useAppSkin } from '../lib/appSkins';
+import {
+  ANTIGEM_EVENT,
+  ANTIGEM_THEME_KEY,
+  applyThemeToDocument,
+  resolveEffectiveDark,
+} from '../lib/antigemThemeStore';
 
 /* ── Neutral vars controlled by MODE (parchment / ink) ── */
 interface ModeVars {
@@ -151,7 +156,7 @@ export const MODES: ModePreset[] = [
   },
 ];
 
-const GLASS_DARK_VARS: ModeVars = {
+export const GLASS_DARK_VARS: ModeVars = {
   '--background': '226 42% 7%',
   '--foreground': '214 32% 94%',
   '--card': '226 30% 16%',
@@ -166,6 +171,11 @@ const GLASS_DARK_VARS: ModeVars = {
 
 /** Does this mode (and glass tone) give a dark canvas? */
 export function isDarkCanvas(mode: ThemeMode, glassTone: GlassTone = 'auto'): boolean {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(ANTIGEM_THEME_KEY)) {
+      return resolveEffectiveDark();
+    }
+  } catch { /* ignore */ }
   if (mode === 'amoled' || mode === 'vyxeldark' || mode === 'bitchorddark') return true;
   if (mode !== 'glass') return false;
   if (glassTone === 'dark') return true;
@@ -174,7 +184,7 @@ export function isDarkCanvas(mode: ThemeMode, glassTone: GlassTone = 'auto'): bo
 }
 
 /** Raise an "H S% L%" colour's lightness to at least `min` (keeps hue and saturation). */
-function liftLightness(value: string, min: number): { value: string; lifted: boolean } {
+export function liftLightness(value: string, min: number): { value: string; lifted: boolean } {
   const m = value.match(/(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%/);
   if (!m) return { value, lifted: false };
   const l = Number(m[3]);
@@ -183,7 +193,7 @@ function liftLightness(value: string, min: number): { value: string; lifted: boo
 }
 
 /** Readable accent-coloured TEXT for the current canvas (accent hue, forced to a safe lightness). */
-function accentInk(accent: string, dark: boolean): string {
+export function accentInk(accent: string, dark: boolean): string {
   const m = accent.match(/(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%/);
   const h = m ? Number(m[1]) : 32;
   const s = Math.min(m ? Number(m[2]) : 55, 80);
@@ -428,102 +438,26 @@ export const THEMES: ThemePreset[] = [
   },
 ];
 
-export function useTheme(themeId: ThemeId, mode: ThemeMode = 'light', glassTone: GlassTone = 'auto') {
-  const appSkin = useAppSkin();
-  const [systemDark, setSystemDark] = useState(() => isDarkCanvas('glass', 'auto'));
+export function useTheme(_themeId: ThemeId, _mode: ThemeMode = 'light', _glassTone: GlassTone = 'auto') {
   useEffect(() => {
-    if (mode !== 'glass' || glassTone !== 'auto') return;
-    let mq: MediaQueryList;
-    try { mq = window.matchMedia('(prefers-color-scheme: dark)'); } catch { return; }
-    const on = () => setSystemDark(mq.matches);
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, [mode, glassTone]);
+    const sync = () => applyThemeToDocument();
+    sync();
 
-  useEffect(() => {
-    const glassDark = mode === 'glass' && (glassTone === 'dark' || (glassTone === 'auto' && systemDark));
-    const dark = mode === 'amoled' || mode === 'vyxeldark' || mode === 'bitchorddark' || glassDark;
-    const modePreset = MODES.find(m => m.id === mode) ?? MODES[0];
-    const accentPreset = THEMES.find(t => t.id === themeId) ?? THEMES[0];
-    const root = document.documentElement;
-
-    const modeVars = glassDark ? GLASS_DARK_VARS : modePreset.vars;
-    Object.entries(modeVars).forEach(([k, v]) => root.style.setProperty(k, v));
-    const accentVars: Record<string, string> = { ...(dark && accentPreset.darkVars ? accentPreset.darkVars : accentPreset.vars) };
-    if (dark && !accentPreset.darkVars) {
-      // Accent colours are tuned for light parchment; on a dark canvas they must be lifted or every
-      // `text-primary` label / tab / badge becomes unreadable (measured: 1.2:1 on black).
-      const lift = (key: string, fgKey: string | null, min: number) => {
-        const r = liftLightness(accentVars[key], min);
-        if (r.lifted) { accentVars[key] = r.value; if (fgKey) accentVars[fgKey] = '0 0% 7%'; }
-      };
-      lift('--primary', '--primary-foreground', 68);
-      lift('--secondary', '--secondary-foreground', 64);
-      lift('--accent', '--accent-foreground', 62);
-      lift('--destructive', '--destructive-foreground', 64);
-      ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5'].forEach(k => lift(k, null, 62));
-    }
-    Object.entries(accentVars).forEach(([k, v]) => root.style.setProperty(k, v));
-    root.style.setProperty('--accent-ink', accentInk((dark && accentPreset.darkVars ? accentPreset.darkVars : accentPreset.vars)['--accent'], dark));
-
-    if (mode === 'light') {
-      root.style.setProperty('--sidebar-background', '285 28% 16%');
-      root.style.setProperty('--sidebar-foreground', '40 25% 92%');
-      root.style.setProperty('--sidebar-border', '285 20% 22%');
-    } else if (mode === 'bitchord') {
-      root.style.setProperty('--sidebar-background', '240 14% 97%');
-      root.style.setProperty('--sidebar-foreground', '0 0% 0%');
-      root.style.setProperty('--sidebar-border', '240 12% 90%');
-    } else if (mode === 'bitchorddark') {
-      root.style.setProperty('--sidebar-background', '240 11% 5%');
-      root.style.setProperty('--sidebar-foreground', '0 0% 100%');
-      root.style.setProperty('--sidebar-border', '240 4% 17%');
-    } else if (mode === 'vyxel') {
-      root.style.setProperty('--sidebar-background', '240 6% 20%');
-      root.style.setProperty('--sidebar-foreground', '262 33% 95%');
-      root.style.setProperty('--sidebar-border', '260 6% 29%');
-    } else if (mode === 'ancient') {
-      root.style.setProperty('--sidebar-background', '22 25% 12%');
-      root.style.setProperty('--sidebar-foreground', '36 35% 90%');
-      root.style.setProperty('--sidebar-border', '22 20% 18%');
-      root.style.setProperty('--sidebar-primary', '42 72% 50%');
-      root.style.setProperty('--sidebar-primary-foreground', '22 25% 12%');
-      root.style.setProperty('--sidebar-accent', '150 55% 38%');
-      root.style.setProperty('--sidebar-accent-foreground', '0 0% 100%');
-      root.style.setProperty('--sidebar-ring', '42 72% 42%');
-    } else {
-      root.style.setProperty('--sidebar-background', modeVars['--background']);
-      root.style.setProperty('--sidebar-foreground', modeVars['--foreground']);
-      root.style.setProperty('--sidebar-border', modeVars['--border']);
-    }
-
-    root.classList.toggle('light-mode', mode === 'light' || mode === 'vyxel' || mode === 'bitchord');
-    root.classList.toggle('amoled-mode', mode === 'amoled' || mode === 'vyxeldark' || mode === 'bitchorddark');
-    root.classList.toggle('vyxel-mode', mode === 'vyxel' || mode === 'vyxeldark');
-    root.classList.toggle('bitchord-mode', mode === 'bitchord' || mode === 'bitchorddark');
-    root.classList.toggle('ancient-mode', mode === 'ancient');
-    root.classList.toggle('glass-mode', mode === 'glass');
-    root.classList.toggle('glass-dark', glassDark);
-    root.classList.toggle('glass-light', mode === 'glass' && !glassDark);
-    root.classList.toggle('dark', dark);
-    root.style.colorScheme = dark ? 'dark' : 'light';
+    let mq: MediaQueryList | undefined;
+    const onMq = () => sync();
     try {
-      const metaColor = mode === 'bitchord' ? '#ffffff' : mode === 'bitchorddark' ? '#000000' : dark ? '#000000' : '#f7f7f9';
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', metaColor);
+      mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+      mq?.addEventListener?.('change', onMq);
     } catch { /* ignore */ }
+    window.addEventListener(ANTIGEM_EVENT, sync);
 
-    // Only add transition class on subsequent theme changes (not initial mount)
-    applySkinToDocument(appSkin, dark);
-
-    // This prevents the initial render from being slowed by transitions on every element
-    const isInitial = !root.dataset.themeApplied;
-    if (isInitial) {
+    const root = document.documentElement;
+    if (!root.dataset.themeApplied) {
       root.dataset.themeApplied = 'true';
-    } else {
-      root.classList.add('theme-transitioning');
-      const timer = setTimeout(() => root.classList.remove('theme-transitioning'), 350);
-      return () => clearTimeout(timer);
     }
-  }, [themeId, mode, glassTone, systemDark, appSkin]);
+    return () => {
+      mq?.removeEventListener?.('change', onMq);
+      window.removeEventListener(ANTIGEM_EVENT, sync);
+    };
+  }, []);
 }

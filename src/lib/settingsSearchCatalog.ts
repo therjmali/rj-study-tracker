@@ -55,12 +55,12 @@ export const SETTINGS_CATEGORIES: CategoryMeta[] = [
     ],
   },
   {
-    id: 'appearance', group: 'app', icon: '🎨', title: 'Appearance & Display', subtitle: 'Theme, accent colour, text size and layout',
+    id: 'appearance', group: 'app', icon: '🎨', title: 'Themes & Wallpapers', subtitle: '44+ AntiGem themes, 18 scenic worlds, custom photo, JSON studio & text layout',
     items: [
       { id: 'perfMode', icon: '⚡', title: 'Performance', description: 'Smooth mode for zero lag — Auto, Smooth or Full effects', keywords: ['performance', 'lag', 'smooth', 'fast', 'slow', 'blur', 'battery', 'fps', 'jank', 'speed'] },
-      { id: 'displayMode', icon: '🌗', title: 'Display Mode', description: 'BitChord, BitChord OLED, Vyxel, Parchment, Ink or Papyrus', keywords: ['theme', 'dark', 'light', 'mode', 'amoled', 'night', 'parchment', 'ink', 'papyrus', 'sepia', 'ancient', 'bitchord'] },
-      { id: 'appSkin', icon: '🌈', title: 'App Skin & Auto-Change', description: '7 full-app skins (Light & Dark) with auto-rotate on every open', keywords: ['skin', 'aurora', 'royal', 'emerald', 'sunset', 'ocean', 'mono', 'classic', 'auto', 'rotate', 'open', 'launch', 'palette', 'serif'] },
-      { id: 'accent', icon: '🎨', title: 'Accent Colour', description: 'The highlight colour used across the app', keywords: ['color', 'colour', 'accent', 'palette', 'tint', 'highlight'] },
+      { id: 'displayMode', icon: '🌗', title: 'Color Theme Mode', description: 'Auto (System), Light or Dark display mode', keywords: ['theme', 'dark', 'light', 'auto', 'system', 'mode', 'amoled', 'night'] },
+      { id: 'appSkin', icon: '🌈', title: 'Themes, Wallpapers & Custom Studio', description: '44+ built-in themes, 18 scenic wallpapers, custom photo Fade/Soften, auto-rotate & JSON studio', keywords: ['skin', 'theme', 'wallpaper', 'scenic', 'picture', 'photo', 'blur', 'fade', 'aurora', 'nord', 'dracula', 'porcelain', 'discord', 'starry night', 'nebula', 'mountain mist', 'custom theme', 'json', 'auto', 'rotate', 'open', 'launch', 'palette'] },
+      { id: 'accent', icon: '🎨', title: 'Quick Accent Presets', description: 'Instant curated accent presets', keywords: ['color', 'colour', 'accent', 'palette', 'tint', 'highlight'] },
       { id: 'zoom', icon: '🔍', title: 'Zoom', description: 'Zoom the whole app in or out, with a live preview', keywords: ['zoom', 'scale', 'magnify', 'bigger', 'smaller', 'larger', 'enlarge', 'shrink', 'size', 'tablet', 'landscape', 'display', 'percent', 'fit', 'whole app', 'everything', 'preview', 'pinch', 'in', 'out'] },
       { id: 'textLayout', icon: '🔤', title: 'Text Size & Layout', description: 'Unit, module and topic font sizes, presets and row density', keywords: ['text', 'font', 'size', 'bigger', 'smaller', 'large', 'small', 'universal', 'density', 'compact', 'spacious', 'spacing', 'readable', 'unit', 'module', 'topic', 'layout'] },
     ],
