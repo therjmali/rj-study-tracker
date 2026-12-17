@@ -1266,7 +1266,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <span className="text-[9px] text-foreground/50 font-bold uppercase tracking-widest">FILE ORGANIZER</span>
+                <span className="text-[10px] text-foreground/65 font-bold uppercase tracking-widest">FILE ORGANIZER</span>
                 <h2 className="text-lg font-bold text-foreground flex items-center gap-2 truncate drop-shadow-sm">
                   {currentFolder.name}
                 </h2>

@@ -258,9 +258,10 @@ function SessionCard({ session, subjectInfo, onUpdate, onDelete, index }: {
           {onUpdate && (
             <button
               onClick={() => setEditing(true)}
-              className="w-6 h-6 rounded-lg text-muted-foreground/30 hover:text-primary hover:bg-primary/10 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100"
+              aria-label="Edit session duration"
+              className="w-8 h-8 rounded-lg text-muted-foreground/75 hover:text-primary hover:bg-primary/10 flex items-center justify-center transition-all opacity-70 sm:opacity-0 group-hover:opacity-100 focus:opacity-100"
             >
-              <Pencil className="w-3 h-3" />
+              <Pencil className="w-3.5 h-3.5" />
             </button>
           )}
 
@@ -268,8 +269,11 @@ function SessionCard({ session, subjectInfo, onUpdate, onDelete, index }: {
           {onDelete && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <button className="w-6 h-6 rounded-lg text-muted-foreground/30 hover:text-destructive hover:bg-destructive/10 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100">
-                  <Trash2 className="w-3 h-3" />
+                <button
+                  aria-label="Delete session"
+                  className="w-8 h-8 rounded-lg text-muted-foreground/75 hover:text-destructive hover:bg-destructive/10 flex items-center justify-center transition-all opacity-70 sm:opacity-0 group-hover:opacity-100 focus:opacity-100"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </AlertDialogTrigger>
               <AlertDialogContent>

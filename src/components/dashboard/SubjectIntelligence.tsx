@@ -53,7 +53,7 @@ export default function SubjectIntelligence({
       {open && onMoveSubject && subjects.length > 1 && (
         <button
           onClick={(e) => { e.stopPropagation(); setReorderEnabled(p => !p); }}
-          className={`absolute top-3 right-12 z-10 flex items-center gap-1 px-2 py-1 rounded-lg text-[9px] font-bold transition-all active:scale-95 ${
+          className={`absolute top-3 right-12 z-10 flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-all active:scale-95 ${
             reorderEnabled
               ? 'bg-primary/15 text-primary border border-primary/30'
               : 'bg-muted/20 text-muted-foreground border border-border/20 hover:bg-muted/30'
@@ -88,7 +88,7 @@ export default function SubjectIntelligence({
 
               {/* Difficulty Breakdown */}
               <div className="flex items-center gap-2 pt-1 pb-0.5">
-                <span className="w-5 h-5 rounded-md bg-primary/10 border border-primary/15 flex items-center justify-center text-[9px] font-black text-primary">B</span>
+                <span className="w-5 h-5 rounded-md bg-primary/10 border border-primary/15 flex items-center justify-center text-[10px] font-black text-primary">B</span>
                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Difficulty Breakdown</span>
               </div>
               <DifficultyBreakdown

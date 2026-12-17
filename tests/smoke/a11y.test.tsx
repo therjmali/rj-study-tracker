@@ -53,6 +53,8 @@ describe('accessibility audit across primary views', () => {
     const trap = trapErrors();
     const { container } = await bootApp();
     await clearOverlays(container);
+    await waitForText(container, /What to Study Next|Today's Focus/i);
+    await tick(300);
 
     const home = collectA11yViolations(container, 'Home');
     expect(home.nested, `Home nested interactive: ${JSON.stringify(home.nested)}`).toEqual([]);

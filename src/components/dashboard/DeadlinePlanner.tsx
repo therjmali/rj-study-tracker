@@ -62,7 +62,7 @@ function TaskRow({ t, onDone, onOpen }: { t: PlanTask; onDone: () => void; onOpe
       </button>
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 py-2 pr-2 text-left">
         <span className="block text-[12px] font-semibold text-foreground leading-snug line-clamp-2">{t.name}</span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[9.5px] font-bold text-muted-foreground">
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[10px] font-bold text-muted-foreground">
           <span className="px-1.5 rounded-md" style={{ background: `${t.color}22`, color: t.color }}>{t.subjectShort}</span>
           {t.important && <span>⭐ Important</span>}
           {t.kind === 'revise' && t.round && <span className="text-secondary">🔁 {t.round}</span>}
@@ -136,11 +136,11 @@ function DeadlinePlannerInner({ subjects, onToggleTopic, onOpenTopicDetail }: Pr
                 {news.map(t => <TaskRow key={t.topicId} t={t} onDone={() => { navigator.vibrate?.(10); onToggleTopic?.(t.subjectId, t.unitId, t.topicId); }} onOpen={() => openTask(t)} />)}
                 {revs.map(t => <TaskRow key={'r' + t.topicId} t={t} onDone={() => openTask(t)} onOpen={() => openTask(t)} />)}
               </div>
-              <p className="mt-1.5 px-0.5 text-[9.5px] text-muted-foreground/80">Plan = the topics you need per day to finish before each exam (Important and Hard first), plus revisions that are due. Finish one and the next appears.</p>
+              <p className="mt-1.5 px-0.5 text-[10px] text-muted-foreground/85">Plan = the topics you need per day to finish before each exam (Important and Hard first), plus revisions that are due. Finish one and the next appears.</p>
             </div>
           )}
           {tasks.length === 0 && withDeadline.length > 0 && (
-            <p className="rounded-xl bg-emerald-500/8 border border-emerald-500/20 px-3 py-2.5 text-[11px] text-emerald-700 font-semibold">🎉 Nothing left to schedule — keep revising to lock it in.</p>
+            <p className="rounded-xl bg-emerald-500/8 border border-emerald-500/20 px-3 py-2.5 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">🎉 Nothing left to schedule — keep revising to lock it in.</p>
           )}
         </div>
       )}

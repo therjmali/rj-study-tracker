@@ -119,7 +119,7 @@ export default function AIStudyPlan({ subjects, studyGoals }: Props) {
             >
               <div className="flex flex-col items-center gap-1 shrink-0">
                 <span className="text-lg">{tc.icon}</span>
-                <span className="text-[8px] text-muted-foreground font-bold">{block.duration}</span>
+                <span className="text-[10px] text-muted-foreground font-bold">{block.duration}</span>
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 mb-0.5">
@@ -129,15 +129,15 @@ export default function AIStudyPlan({ subjects, studyGoals }: Props) {
                 {block.topics.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-1">
                     {block.topics.slice(0, 3).map((t, j) => (
-                      <span key={j} className="text-[9px] px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground">{t}</span>
+                      <span key={j} className="text-[10px] px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground">{t}</span>
                     ))}
                     {block.topics.length > 3 && (
-                      <span className="text-[9px] text-muted-foreground">+{block.topics.length - 3} more</span>
+                      <span className="text-[10px] text-muted-foreground">+{block.topics.length - 3} more</span>
                     )}
                   </div>
                 )}
                 {block.tip && (
-                  <p className="text-[9px] text-muted-foreground/70 mt-1 flex items-center gap-1">
+                  <p className="text-[10px] text-muted-foreground/85 mt-1 flex items-center gap-1">
                     <Lightbulb className="w-2.5 h-2.5 text-chart-4 shrink-0" /> {block.tip}
                   </p>
                 )}

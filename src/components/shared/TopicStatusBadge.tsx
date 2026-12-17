@@ -78,7 +78,7 @@ export default function TopicStatusBadge({ status, completed, size = 'sm', showL
   }
 
   const iconSize = size === 'md' ? 'w-3.5 h-3.5' : 'w-3 h-3';
-  const textSize = size === 'md' ? 'text-[9px]' : 'text-[8px]';
+  const textSize = size === 'md' ? 'text-[11px]' : 'text-[10px]';
   const px = size === 'md' ? 'px-2 py-1' : 'px-1.5 py-0.5';
 
   return (

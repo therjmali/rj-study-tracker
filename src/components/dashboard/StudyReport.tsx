@@ -51,7 +51,7 @@ function LiveTimeBadge() {
         <span className="text-muted-foreground">:</span>
         <span className="text-secondary">{String(s).padStart(2, '0')}</span>
       </span>
-      <span className="text-[8px] font-bold text-muted-foreground tracking-wider">{ampm}</span>
+      <span className="text-[10px] font-bold text-muted-foreground tracking-wider">{ampm}</span>
     </div>
   );
 }

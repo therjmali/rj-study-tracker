@@ -185,7 +185,7 @@ export default function ExamShelf({ exams, subjects, onNavigate, onManageExams }
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold text-foreground truncate">{e.exam.label}</p>
-                      <p className="text-[9px] text-muted-foreground font-mono">{formatDate(e.exam.date)}</p>
+                      <p className="text-[10px] text-muted-foreground font-mono">{formatDate(e.exam.date)}</p>
                     </div>
                     <div className="text-right shrink-0">
                       {e.isPast ? (
@@ -193,7 +193,7 @@ export default function ExamShelf({ exams, subjects, onNavigate, onManageExams }
                       ) : (
                         <>
                           <p className="text-sm font-black font-mono text-foreground tabular-nums">{e.days}d</p>
-                          <p className="text-[9px] text-muted-foreground font-mono">{e.pct}% ready</p>
+                          <p className="text-[10px] text-muted-foreground font-mono">{e.pct}% ready</p>
                         </>
                       )}
                     </div>

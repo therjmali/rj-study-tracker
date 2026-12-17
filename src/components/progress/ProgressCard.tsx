@@ -295,7 +295,7 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] opacity-80 flex items-center gap-1.5">
               <span>Progress &amp; Goals Shelf</span>
-              {allGoalsMet && <span className="bg-amber-400/30 text-amber-200 text-[9px] px-1.5 py-0.2 rounded-full font-bold">Goals Met ⭐</span>}
+              {allGoalsMet && <span className="bg-amber-400/30 text-amber-200 text-[10px] px-1.5 py-0.5 rounded-full font-bold">Goals Met ⭐</span>}
             </p>
             <p className="text-[15px] font-extrabold leading-tight truncate">{report.title}</p>
             <p className="text-[11px] opacity-85 truncate">{report.subtitle}</p>
@@ -343,7 +343,7 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
             <Ring pct={report.score} />
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-[26px] font-black font-mono leading-none">{report.score}<span className="text-[13px]">%</span></span>
-              <span className="text-[9px] font-bold uppercase tracking-wider opacity-85 mt-0.5">of goal</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider opacity-85 mt-0.5">of goal</span>
             </div>
           </div>
           <button
@@ -375,7 +375,7 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
               </div>
               <div className="min-w-0">
                 <h4 className="text-[11px] font-black text-foreground uppercase tracking-wider leading-none truncate">Today's Goals Status</h4>
-                <p className="text-[9px] text-muted-foreground font-medium mt-0.5 truncate">Tap to view daily log in Calendar</p>
+                <p className="text-[10px] text-muted-foreground font-medium mt-0.5 truncate">Tap to view daily log in Calendar</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -408,7 +408,7 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
                 <p className="text-[13px] font-black text-foreground font-mono leading-none">
                   {todayTopicsDone}<span className="text-muted-foreground text-[10px]">/{targetTopics}</span>
                 </p>
-                <p className="text-[9px] text-muted-foreground font-semibold mt-0.5">Topics Target</p>
+                <p className="text-[10px] text-muted-foreground font-semibold mt-0.5">Topics Target</p>
               </div>
             </div>
 
@@ -424,7 +424,7 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
                 <p className="text-[13px] font-black text-foreground font-mono leading-none truncate">
                   {formatStudyTime(todayMinutes)}<span className="text-muted-foreground text-[10px]">/{formatStudyTime(targetMinutes)}</span>
                 </p>
-                <p className="text-[9px] text-muted-foreground font-semibold mt-0.5">Study Hours Target</p>
+                <p className="text-[10px] text-muted-foreground font-semibold mt-0.5">Study Hours Target</p>
               </div>
             </div>
           </div>
@@ -438,9 +438,9 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
             { k: 'Active days', v: `${report.activeDays}/${report.days}`, sub: report.avgPerActiveDay ? `${fmtMinutes(report.avgPerActiveDay)} avg` : '', d: null },
           ].map(t => (
             <div key={t.k} className="rounded-2xl border border-border/20 bg-muted/20 px-2.5 py-2.5 text-center">
-              <p className="text-[9px] font-black uppercase tracking-[0.12em] text-muted-foreground">{t.k}</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">{t.k}</p>
               <p className="text-[17px] font-black font-mono text-foreground leading-tight mt-0.5">{t.v}</p>
-              <p className="text-[9px] text-muted-foreground min-h-[12px]">{t.sub}</p>
+              <p className="text-[10px] text-muted-foreground min-h-[12px]">{t.sub}</p>
               {t.d && <div className="mt-0.5"><Delta now={t.d.n} before={t.d.b} unit={prevUnit} /></div>}
             </div>
           ))}
@@ -560,7 +560,7 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
                   </div>
                   <div className="flex gap-[4px]">
                     {seriesPts.map((p, i) => (
-                      <span key={i} className={`flex-1 min-w-0 text-center text-[8px] font-semibold truncate ${activeBarIdx === i ? 'text-primary font-black' : 'text-muted-foreground'}`}>
+                      <span key={i} className={`flex-1 min-w-0 text-center text-[10px] font-semibold truncate ${activeBarIdx === i ? 'text-primary font-black' : 'text-muted-foreground'}`}>
                         {seriesPts.length > 16 && i % 3 ? '' : p.label}
                       </span>
                     ))}
@@ -592,7 +592,7 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
                   </svg>
                   <div className="flex gap-[4px]">
                     {seriesPts.map((p, i) => (
-                      <span key={i} className={`flex-1 min-w-0 text-center text-[8px] font-semibold truncate ${activeBarIdx === i ? 'text-primary font-black' : 'text-muted-foreground'}`}>
+                      <span key={i} className={`flex-1 min-w-0 text-center text-[10px] font-semibold truncate ${activeBarIdx === i ? 'text-primary font-black' : 'text-muted-foreground'}`}>
                         {seriesPts.length > 16 && i % 3 ? '' : p.label}
                       </span>
                     ))}
