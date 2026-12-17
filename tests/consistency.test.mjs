@@ -42,3 +42,13 @@ test('personal records consider days that only have timed entries', async () => 
   assert.deepEqual([r.bestDay.date, r.bestDay.minutes], [daysAgo(4), 240], 'the 4h day is the best day');
   assert.equal(r.longestStreak.days, 1);
 });
+
+test('M3: Home and Stats share one monthly topic goal while separating pro-rata on-track pace', async () => {
+  const g = await loadTs('src/lib/goalTargets.ts');
+  const goals = { dailyHours: 6, dailyTopics: 10, weeklyHours: 30, weeklyTopics: 50, monthlyHours: 120, monthlyTopics: 150 };
+  assert.equal(g.getMonthlyTopicGoal(goals), 150);
+  const m = g.computePeriodGoalTargets(goals, 17, { isMonthPeriod: true });
+  assert.equal(m.topicsGoal, 150, 'monthly goal stays 150 on day 17');
+  assert.equal(m.onTrackTopics, 170, 'pro-rata on-track target on day 17 is 170');
+  assert.equal(m.isMonthlyGoal, true);
+});

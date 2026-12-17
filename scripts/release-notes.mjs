@@ -70,11 +70,6 @@ ${promoteHeadings(body)}
 Install straight over it: study data lives on the phone and in your cloud account, never inside the APK.
 If Android refuses the install, export a **Backup** from the old app first, uninstall it, install this build, then import the backup from **Profile → Backup**.
 
-### Cloud sync (optional)
-The APK ships pointing at the official sync server; you can change it any time in **Settings → Cloud sync**. Your own copy of the server is in the repository (\`server/\`) and installs with Docker Compose or Node 20+.
-
-Docker: \`docker compose up -d\` · Node: \`npm run dev:server\`
-
 **Full details:** [CHANGELOG](https://github.com/therjmali/rj-study-tracker/blob/main/CHANGELOG.md) · [Setup guide](https://github.com/therjmali/rj-study-tracker#readme)
 `;
 

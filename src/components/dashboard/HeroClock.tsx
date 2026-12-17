@@ -221,7 +221,7 @@ function DigitalClock({ now }: { now: Date }) {
 
   return (
     <div className="relative z-10 flex flex-col items-center py-5 sm:py-6 px-4">
-      <span className="text-[9px] sm:text-[10px] font-bold tracking-[0.35em] uppercase text-primary/80 mb-1">
+      <span className="text-xs font-bold tracking-[0.35em] uppercase text-primary mb-1">
         {dayFull}
       </span>
       <div className="flex items-baseline gap-0.5 sm:gap-1">
@@ -269,7 +269,7 @@ function FlipClock({ now }: { now: Date }) {
   const dot = <span className="flex flex-col gap-2 self-center pb-5" aria-hidden><i className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" /><i className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" /></span>;
   return (
     <div className="relative z-10 flex flex-col items-center py-5 sm:py-6 px-3">
-      <span className="text-[9px] sm:text-[10px] font-bold tracking-[0.35em] uppercase text-primary mb-3">{dayFull}</span>
+      <span className="text-xs font-bold tracking-[0.35em] uppercase text-primary mb-3">{dayFull}</span>
       <div className="flex items-start justify-center gap-1.5 sm:gap-2.5">
         <FlipCard value={pad(h12)} label="Hours" size={58} tone="dark" />
         {dot}
@@ -342,7 +342,7 @@ export default function HeroClock() {
 
       {/* Mode indicator */}
       <div className="absolute bottom-2 right-3 z-20">
-        <span className="text-[8px] font-bold text-muted-foreground/40 uppercase tracking-widest">
+        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
           {CLOCK_LABEL[style]} · tap to change
         </span>
       </div>

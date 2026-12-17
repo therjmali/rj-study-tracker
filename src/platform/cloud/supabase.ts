@@ -5,7 +5,7 @@
  * and attaches it to every request. We only customise *where* the session is kept
  * so the existing “Keep me signed in” switch (sessionStorage vs localStorage) still works.
  */
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { CloudConfigError, getSupabaseAnonKey, getSupabaseUrl, isCloudConfigured } from './config';
 import { isEphemeral } from './session';
 
@@ -24,7 +24,8 @@ const authStorage = {
   },
 };
 
-const STORAGE_KEY = 'rj-supabase-auth-v1';
+export const SUPABASE_AUTH_STORAGE_KEY = 'rj-supabase-auth-v1';
+const STORAGE_KEY = SUPABASE_AUTH_STORAGE_KEY;
 
 /**
  * Remove the saved Supabase session from this device no matter what.
@@ -36,18 +37,28 @@ export function clearSupabaseSession(): void {
 }
 
 let client: SupabaseClient | null = null;
+let clientPromise: Promise<SupabaseClient> | null = null;
 
-export function getSupabase(): SupabaseClient {
+/** Lazily loads `@supabase/supabase-js` on first actual cloud call so cold boot skips parsing ~220 KB of SDK JS. */
+export async function getSupabase(): Promise<SupabaseClient> {
   if (client) return client;
   if (!isCloudConfigured()) throw new CloudConfigError('Cloud sync is not set up in this build.');
-  client = createClient(getSupabaseUrl(), getSupabaseAnonKey(), {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-      storageKey: STORAGE_KEY,
-      storage: authStorage,
-    },
-  });
-  return client;
+  if (!clientPromise) {
+    clientPromise = import('@supabase/supabase-js').then(({ createClient }) => {
+      client = createClient(getSupabaseUrl(), getSupabaseAnonKey(), {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+          storageKey: STORAGE_KEY,
+          storage: authStorage,
+        },
+      });
+      return client;
+    }).catch(err => {
+      clientPromise = null;
+      throw err;
+    });
+  }
+  return clientPromise;
 }

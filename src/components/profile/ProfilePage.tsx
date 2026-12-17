@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useLayoutEffect, useEffect } from 'react';
+import { useState, useMemo, useRef, useLayoutEffect, useEffect, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowLeft } from 'lucide-react';
 import { isImageAvatar } from '@/lib/avatar';
@@ -11,7 +11,7 @@ import { isDarkCanvas } from '../../hooks/useTheme';
 import SettingsHub from '../settings/SettingsHub';
 import ProfileEditorSheet, { COVER_GRADIENTS } from './ProfileEditorSheet';
 import StatusStrip from '../data/StatusStrip';
-import WidgetManagerModal from '../widgets/WidgetManagerModal';
+const WidgetManagerModal = lazy(() => import('../widgets/WidgetManagerModal'));
 
 interface Props {
   user: User;
@@ -123,13 +123,15 @@ export default function ProfilePage(props: Props) {
               </button>
               <div className="flex-1 min-w-0 pb-0.5">
                 <h2 className="text-lg font-black text-foreground truncate">{user.name}</h2>
-                <p className="text-[11px] text-muted-foreground truncate">{user.email}</p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {user.email === 'guest@demo.local' ? 'Offline on this device' : user.email}
+                </p>
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5 mt-3">
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border border-border/30 bg-card/50 ${rank.color}`}>{rank.icon} {rank.title.toUpperCase()}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-destructive/15 text-destructive border border-destructive/20 font-bold">🔥 {stats.streak}d streak</span>
-              <span className="text-[9px] px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground font-mono font-bold border border-border/20 self-center">RJ TRACKER Pro {APP_VERSION}</span>
+              <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold border border-border/30 bg-card/50 ${rank.color}`}>{rank.icon} {rank.title.toUpperCase()}</span>
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-destructive/15 text-destructive border border-destructive/20 font-bold">🔥 {stats.streak}d streak</span>
+              <span className="text-xs px-2 py-0.5 rounded bg-muted/50 text-muted-foreground font-mono font-bold border border-border/20 self-center">RJ Tracker Pro {APP_VERSION}</span>
             </div>
           </div>
         </section>
@@ -196,26 +198,30 @@ export default function ProfilePage(props: Props) {
       <ProfileEditorSheet open={editorOpen} user={user} onClose={() => setEditorOpen(false)} onSave={onUpdateUser} onLogout={onLogout} />
 
       {/* Android Home Screen Widgets Manager */}
-      <WidgetManagerModal
-        open={widgetModalOpen}
-        onClose={() => setWidgetModalOpen(false)}
-        todayMinutes={getEffectiveDayMinutes(subjects, dailyLogs, getLocalDateStr(), dbSessions)}
-        totalMinutes={Math.round(getUnifiedTotalMinutes(subjects, dbSessions, dailyLogs))}
-        todayTopicsDone={subjects.reduce((a, s) => a + s.units.reduce((b, u) => b + u.subTopics.reduce((c, t) => c + completionsOn(t, getLocalDateStr()), 0), 0), 0)}
-        targetTopics={settings.studyGoals?.dailyTopics || 5}
-        streakDays={stats.streak}
-        syllabusPercent={pct}
-        subjects={subjects}
-        dailyLogs={dailyLogs}
-        dbSessions={dbSessions}
-        exams={exams}
-        onOpenUnit={onOpenUnit}
-        widgetSubjectIds={settings.widgetSubjectIds || []}
-        onWidgetSubjectsChange={ids => onUpdateSettings({ ...settings, widgetSubjectIds: ids })}
-        userName={user.name}
-        userAvatar={user.avatar}
-        appTheme={isDarkCanvas(settings.themeMode ?? 'bitchord', settings.glassTone ?? 'auto') ? 'dark' : 'light'}
-      />
+      {widgetModalOpen && (
+        <Suspense fallback={null}>
+          <WidgetManagerModal
+            open={widgetModalOpen}
+            onClose={() => setWidgetModalOpen(false)}
+            todayMinutes={getEffectiveDayMinutes(subjects, dailyLogs, getLocalDateStr(), dbSessions)}
+            totalMinutes={Math.round(getUnifiedTotalMinutes(subjects, dbSessions, dailyLogs))}
+            todayTopicsDone={subjects.reduce((a, s) => a + s.units.reduce((b, u) => b + u.subTopics.reduce((c, t) => c + completionsOn(t, getLocalDateStr()), 0), 0), 0)}
+            targetTopics={settings.studyGoals?.dailyTopics || 5}
+            streakDays={stats.streak}
+            syllabusPercent={pct}
+            subjects={subjects}
+            dailyLogs={dailyLogs}
+            dbSessions={dbSessions}
+            exams={exams}
+            onOpenUnit={onOpenUnit}
+            widgetSubjectIds={settings.widgetSubjectIds || []}
+            onWidgetSubjectsChange={ids => onUpdateSettings({ ...settings, widgetSubjectIds: ids })}
+            userName={user.name}
+            userAvatar={user.avatar}
+            appTheme={isDarkCanvas(settings.themeMode ?? 'bitchord', settings.glassTone ?? 'auto') ? 'dark' : 'light'}
+          />
+        </Suspense>
+      )}
 
       {/* Full-screen photo viewer */}
       <AnimatePresence>

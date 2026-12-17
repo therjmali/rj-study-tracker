@@ -1,10 +1,5 @@
-import { useChartPin, ChartPinPanel } from './shared/chartPin';
-import { useMemo, useState, useEffect } from 'react';
-import {
-  BarChart, Bar, PieChart, Pie, Cell,
-  XAxis, YAxis, Tooltip, ResponsiveContainer, Legend,
-
-} from 'recharts';
+import { useChartPin } from './shared/chartPin';
+import { useMemo, useState, useEffect, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BarChart3, BookOpen, Clock, Target, TrendingUp, CheckCircle2, ChevronDown, ChevronRight, FileDown, Loader2, Calendar, PieChart as PieIcon } from 'lucide-react';
 import { exportPdf } from '@/platform/api';
@@ -21,7 +16,6 @@ import TrendAnalysis from './dashboard/TrendAnalysis';
 import GrowthComparison from './shared/GrowthComparison';
 import GrowthToggle from './shared/GrowthToggle';
 import { formatDate, getLocalDateStr, formatStudyHours, getEffectiveStudyMinutes, getUnifiedTotalMinutes } from '../lib/utils';
-import { lazy, Suspense } from 'react';
 import SubjectReport from './charts/SubjectReport';
 import DailyStudyHub from './charts/DailyStudyHub';
 import TimeFilterPills from './shared/TimeFilterPills';
@@ -32,8 +26,8 @@ import { indexStudyDays, undatedStudyMinutes } from '../lib/studySlices';
 import { forEachRevisionCompletion, revisionMinutesOn } from '../lib/topicActivity';
 
 const DailyTracker = lazy(() => import('./DailyTracker'));
-
-const TT = { contentStyle: { background: 'hsl(var(--card) / 0.95)', border: '1px solid hsl(var(--border) / 0.2)', borderRadius: 12, fontSize: 12, color: 'hsl(var(--foreground))' } };
+const DifficultyTimePieGrid = lazy(() => import('./charts/ChartsGraphs').then(m => ({ default: m.DifficultyTimePieGrid })));
+const SubjectComparisonBarChart = lazy(() => import('./charts/ChartsGraphs').then(m => ({ default: m.SubjectComparisonBarChart })));
 
 type TimeFilter = 'all' | 'today' | 'weekly' | 'monthly' | 'custom';
 
@@ -72,7 +66,7 @@ function SectionDivider({ icon, title, subtitle }: { icon: React.ReactNode; titl
       </div>
       <div>
         <h3 className="text-sm font-bold text-foreground leading-tight">{title}</h3>
-        {subtitle && <p className="text-[10px] text-muted-foreground font-medium">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-muted-foreground font-medium">{subtitle}</p>}
       </div>
       <div className="flex-1 h-px bg-border/30 ml-2" />
     </div>
@@ -261,15 +255,15 @@ export default function ChartsView({
           </h2>
           {/* 🔥 streak — always visible on Statistics */}
           <div
-            className={`shrink-0 flex items-center gap-1 pl-1.5 pr-2 py-1 rounded-full border text-[11px] font-black font-mono leading-none ${
+            className={`shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-xs font-black font-mono leading-none ${
               streak.todayDone > 0 || streak.todayHours > 0
-                ? 'bg-orange-500/12 border-orange-500/30 text-orange-600 dark:text-orange-400 shadow-[0_0_10px_hsl(25_95%_53%/0.25)]'
+                ? 'bg-orange-500/12 border-orange-500/30 text-orange-700 dark:text-orange-300 shadow-[0_0_10px_hsl(25_95%_53%/0.25)]'
                 : 'bg-muted/30 border-border/20 text-muted-foreground'
             }`}
             title={`${streak.current}-day streak · best ${streak.best} days`}
             aria-label={`${streak.current} day streak`}
           >
-            <span className="text-sm leading-none">🔥</span>{streak.current}<span className="text-[9px] font-bold opacity-70">d</span>
+            <span className="text-sm leading-none">🔥</span>{streak.current}<span className="text-xs font-bold opacity-80">d</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -281,11 +275,11 @@ export default function ChartsView({
       {/* Sub-tab bar */}
       <div className="flex gap-2">
         <Button variant={subTab === 'charts' ? 'default' : 'outline'} size="sm" onClick={() => setSubTab('charts')}
-          className="flex-1 gap-1.5 text-xs h-9 font-bold">
+          className="flex-1 gap-1.5 text-xs h-11 font-bold">
           📊 Charts
         </Button>
         <Button variant={subTab === 'daily' ? 'default' : 'outline'} size="sm" onClick={() => setSubTab('daily')}
-          className="flex-1 gap-1.5 text-xs h-9 font-bold">
+          className="flex-1 gap-1.5 text-xs h-11 font-bold">
           🔥 Daily Log
         </Button>
       </div>
@@ -385,57 +379,9 @@ export default function ChartsView({
           ═══════════════════════════════════════════ */}
       <SectionDivider icon={<Calendar className="w-4 h-4 text-primary" />} title="Distributions" subtitle="Difficulty breakdown" />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {/* Difficulty Distribution */}
-        <GlowCard className="p-4" paper>
-          <h3 className="text-xs font-semibold text-foreground mb-2">🎯 Difficulty Distribution</h3>
-          <ChartPinPanel pin={pinDiff} className="mb-1" hint="Tap a slice for its numbers" describe={(d) => ({ title: `${d.name} topics`, rows: [
-            { label: 'Topics', value: `${d.value}`, color: d.color },
-            { label: 'Share', value: `${diffDist.reduce((a, x) => a + x.value, 0) > 0 ? Math.round((d.value / diffDist.reduce((a, x) => a + x.value, 0)) * 100) : 0}%` },
-          ] })} />
-          <ResponsiveContainer width="100%" height={200}>
-            <PieChart>
-              <Pie data={diffDist} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={65} innerRadius={30} onClick={pinDiff.onItemClick} style={{ cursor: 'pointer' }}
-                isAnimationActive={mounted} animationBegin={0} animationDuration={600}
-                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                labelLine={{ stroke: 'hsl(var(--muted-foreground))' }}>
-                {diffDist.map((d, i) => <Cell key={i} fill={d.color} />)}
-              </Pie>
-              <Tooltip {...TT} />
-            </PieChart>
-          </ResponsiveContainer>
-        </GlowCard>
-
-        {/* Time Distribution */}
-        {timeDistData.length > 0 && (
-          <GlowCard className="p-4" paper>
-            <h3 className="text-xs font-semibold text-foreground mb-2">⏱️ Time Distribution</h3>
-            <ChartPinPanel pin={pinTime} className="mb-1" hint="Tap a slice for its numbers" describe={(d) => ({ title: d.name, rows: [
-              { label: 'Study time', value: formatStudyHours(d.value), color: d.color },
-              { label: 'Share', value: `${timeDistData.reduce((a, x) => a + x.value, 0) > 0 ? Math.round((d.value / timeDistData.reduce((a, x) => a + x.value, 0)) * 100) : 0}%` },
-            ] })} />
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie data={timeDistData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={65} innerRadius={30} onClick={pinTime.onItemClick} style={{ cursor: 'pointer' }}
-                  isAnimationActive={mounted} animationBegin={0} animationDuration={600}
-                  label={({ name, value }) => `${name} ${formatStudyHours(value)}`}
-                  labelLine={{ stroke: 'hsl(var(--muted-foreground))' }}>
-                  {timeDistData.map((d, i) => <Cell key={i} fill={d.color} />)}
-                </Pie>
-                <Tooltip {...TT} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="flex flex-wrap justify-center gap-2 mt-2">
-              {timeDistData.map(d => (
-                <span key={d.name} className="flex items-center gap-1 text-[10px] font-bold">
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color }} />
-                  {d.name}: {formatStudyHours(d.value)}
-                </span>
-              ))}
-            </div>
-          </GlowCard>
-        )}
-      </div>
+      <Suspense fallback={<div className="h-[240px] rounded-2xl border border-border/15 bg-card/40 animate-pulse" />}>
+        <DifficultyTimePieGrid diffDist={diffDist} timeDistData={timeDistData} mounted={mounted} pinDiff={pinDiff} pinTime={pinTime} />
+      </Suspense>
 
       {/* ═══════════════════════════════════════════
           SECTION 4: DETAILED REPORT
@@ -479,18 +425,18 @@ function DetailedSubjectBreakdown({ subjects, range, hoursData, onOpenTopicDetai
   }, [subjects, range]);
 
   return (
-    <GlowCard className="p-4" paper>
+    <GlowCard className="p-4 cv-auto" paper>
       <h3 className="text-xs font-semibold text-foreground mb-3 flex items-center gap-2">
         <TrendingUp className="w-3.5 h-3.5 text-primary" /> Detailed Breakdown
         {range && (
-          <span className="text-[9px] text-muted-foreground font-normal ml-auto">
+          <span className="text-xs text-muted-foreground font-normal ml-auto">
             {formatDate(range.from)} — {formatDate(range.to)}
           </span>
         )}
       </h3>
 
       {breakdown.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground text-center py-4">No topics completed in this period</p>
+        <p className="text-xs text-muted-foreground text-center py-4">No topics completed in this period</p>
       ) : (
         <div className="space-y-2">
           {breakdown.map(({ subject: s, units, totalDone, totalAll }) => {
@@ -498,28 +444,37 @@ function DetailedSubjectBreakdown({ subjects, range, hoursData, onOpenTopicDetai
             const pct = totalAll > 0 ? Math.round((totalDone / totalAll) * 100) : 0;
             return (
               <div key={s.id} className="rounded-xl border border-border/15 bg-card/20 overflow-hidden">
-                <button
-                  onClick={() => toggle(s.id)}
-                  className="flex items-center gap-3 w-full p-3 hover:bg-muted/10 transition-colors"
-                >
-                  <div className="w-2.5 h-8 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                  <div className="flex-1 min-w-0 text-left">
-                    <div className="flex items-center gap-2">
-                      <SubjectLink shortName={s.shortName} color={s.color} subjectId={s.id} onNavigate={onNavigate} variant="text" className="text-[11px]" />
-                      <span className="text-[9px] text-muted-foreground truncate">{s.name}</span>
+                <div className="flex items-start gap-2.5 w-full p-3 hover:bg-muted/10 transition-colors">
+                  <div className="w-2.5 h-8 rounded-full shrink-0 mt-0.5" style={{ backgroundColor: s.color }} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <SubjectLink shortName={s.shortName} color={s.color} subjectId={s.id} onNavigate={onNavigate} variant="text" className="text-xs" />
+                      <button
+                        type="button"
+                        onClick={() => toggle(s.id)}
+                        aria-expanded={isExpanded}
+                        className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <span className="text-xs text-muted-foreground truncate">{s.name}</span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-xs font-bold font-mono text-foreground">{totalDone}/{totalAll}</span>
+                          {isExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
+                        </span>
+                      </button>
                     </div>
-                    <div className="flex items-center gap-2 mt-1">
+                    <button
+                      type="button"
+                      onClick={() => toggle(s.id)}
+                      aria-label={`Toggle ${s.shortName} completed topics`}
+                      className="w-full flex items-center gap-2 mt-1.5 text-left"
+                    >
                       <div className="flex-1 h-1.5 rounded-full bg-muted/30 overflow-hidden">
                         <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: s.color }} />
                       </div>
-                      <span className="text-[9px] font-mono text-muted-foreground">{totalDone} done</span>
-                    </div>
+                      <span className="text-xs font-mono text-muted-foreground">{totalDone} done</span>
+                    </button>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-xs font-bold font-mono text-foreground">{totalDone}/{totalAll}</span>
-                    {isExpanded ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
-                  </div>
-                </button>
+                </div>
 
                 <AnimatePresence>
                   {isExpanded && (
@@ -532,23 +487,23 @@ function DetailedSubjectBreakdown({ subjects, range, hoursData, onOpenTopicDetai
                       <div className="px-3 pb-3 space-y-2">
                         {units.map(({ unit: u, completedTopics }) => (
                           <div key={u.id} className="ml-4">
-                            <p className="text-[10px] font-semibold text-muted-foreground mb-1">
+                            <p className="text-xs font-semibold text-muted-foreground mb-1">
                               {u.name}
                               <span className="ml-1 font-mono">({completedTopics.length}/{u.subTopics.length})</span>
                             </p>
-                            <div className="space-y-0.5 ml-2">
+                            <div className="space-y-1 ml-2">
                               {completedTopics.map(t => (
-                                <button key={t.id} className="flex items-center gap-1.5 py-0.5 w-full text-left hover:bg-card/40 rounded transition-colors group/topic"
+                                <button key={t.id} className="flex items-center gap-1.5 py-1.5 px-1.5 min-h-[36px] w-full text-left hover:bg-card/40 rounded transition-colors group/topic"
                                   onClick={() => onOpenTopicDetail?.(t, s.id, u.id)}>
-                                  <CheckCircle2 className="w-3 h-3 text-secondary shrink-0" />
-                                  <span className="text-[10px] text-foreground flex-1 truncate group-hover/topic:text-primary transition-colors">{t.name}</span>
-                                  <span className={`text-[7px] px-1 py-0.5 rounded font-bold shrink-0 ${
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-secondary shrink-0" />
+                                  <span className="text-xs text-foreground flex-1 truncate group-hover/topic:text-primary transition-colors">{t.name}</span>
+                                  <span className={`text-xs px-1.5 py-0.5 rounded font-bold shrink-0 ${
                                     t.difficulty === 'Easy' ? 'bg-diff-easy/20 text-diff-easy'
                                     : t.difficulty === 'Medium' ? 'bg-diff-medium/20 text-diff-medium'
                                     : 'bg-diff-hard/20 text-diff-hard'
                                   }`}>{t.difficulty[0]}</span>
                                   {t.completedDate && (
-                                    <span className="text-[8px] text-muted-foreground font-mono shrink-0">
+                                    <span className="text-xs text-muted-foreground font-mono shrink-0">
                                       {formatDate(t.completedDate)}
                                     </span>
                                   )}
@@ -573,9 +528,9 @@ function DetailedSubjectBreakdown({ subjects, range, hoursData, onOpenTopicDetai
 function SummaryCard({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub: string }) {
   return (
     <div className="glass-card p-3 flex flex-col gap-1">
-      <div className="flex items-center gap-1.5">{icon}<span className="text-[10px] text-muted-foreground">{label}</span></div>
+      <div className="flex items-center gap-1.5">{icon}<span className="text-xs text-muted-foreground">{label}</span></div>
       <p className="text-xl font-bold font-mono text-foreground leading-none">{value}</p>
-      <p className="text-[9px] text-muted-foreground">{sub}</p>
+      <p className="text-xs text-muted-foreground">{sub}</p>
     </div>
   );
 }
@@ -685,7 +640,7 @@ function MyReportSection({ subjects, dailyLogs, range, mounted, allSubjects, onN
   }, [filteredSubjects, dailyLogs, dbSessions, range]);
 
   return (
-    <GlowCard className="p-4" paper>
+    <GlowCard className="p-4 cv-auto" paper>
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-bold text-foreground flex items-center gap-2">📋 My Report</h3>
       </div>
@@ -698,21 +653,21 @@ function MyReportSection({ subjects, dailyLogs, range, mounted, allSubjects, onN
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="rounded-xl bg-secondary/10 border border-secondary/20 p-2.5 text-center">
               <p className="text-xl font-black font-mono text-secondary leading-none">{report.totalDone}</p>
-              <p className="text-[9px] text-muted-foreground font-semibold mt-1">Topics Done</p>
+              <p className="text-xs text-muted-foreground font-semibold mt-1">Topics Done</p>
             </div>
             <div className="rounded-xl bg-primary/10 border border-primary/20 p-2.5 text-center">
               <p className="text-xl font-black font-mono text-primary leading-none">{formatStudyHours(report.totalHours)}</p>
-              <p className="text-[9px] text-muted-foreground font-semibold mt-1">Hours Studied</p>
+              <p className="text-xs text-muted-foreground font-semibold mt-1">Hours Studied</p>
             </div>
             <div className="rounded-xl bg-accent/10 border border-accent/20 p-2.5 text-center">
               <p className="text-xl font-black font-mono text-foreground leading-none">{report.avgPerDay.toFixed(1)}</p>
-              <p className="text-[9px] text-muted-foreground font-semibold mt-1">Avg Topics/Day</p>
+              <p className="text-xs text-muted-foreground font-semibold mt-1">Avg Topics/Day</p>
             </div>
             {report.bestDay && (
               <div className="rounded-xl bg-chart-4/10 border border-chart-4/20 p-2.5 text-center">
                 <p className="text-xl font-black font-mono text-foreground leading-none">{report.bestDay.count}</p>
-                <p className="text-[9px] text-muted-foreground font-semibold mt-1">Best Day</p>
-                <p className="text-[8px] text-muted-foreground/50">{formatDate(report.bestDay.date)}</p>
+                <p className="text-xs text-muted-foreground font-semibold mt-1">Best Day</p>
+                <p className="text-xs text-muted-foreground">{formatDate(report.bestDay.date)}</p>
               </div>
             )}
           </div>
@@ -722,7 +677,7 @@ function MyReportSection({ subjects, dailyLogs, range, mounted, allSubjects, onN
             <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-card/40 border border-border/15">
               <div className="w-3 h-8 rounded-full" style={{ backgroundColor: report.mostProductive.color }} />
               <div className="flex-1 min-w-0">
-                <p className="text-[10px] text-muted-foreground font-semibold">🏆 Most Productive</p>
+                <p className="text-xs text-muted-foreground font-semibold">🏆 Most Productive</p>
                 <p className="text-sm font-bold text-foreground">{report.mostProductive.name} · {report.mostProductive.Topics} topics · {formatStudyHours(report.mostProductive.Hours)}</p>
               </div>
             </div>
@@ -730,42 +685,28 @@ function MyReportSection({ subjects, dailyLogs, range, mounted, allSubjects, onN
 
           {/* Dual Bar Chart */}
           {report.perSubject.length > 1 && (
-            <div>
-              <p className="text-[10px] font-semibold text-muted-foreground mb-2 flex items-center gap-1">📊 Topics & Hours by Subject</p>
-              <ChartPinPanel pin={pinSubj} className="mb-1.5" hint="Tap a subject's bars for its numbers" describe={(d) => ({ title: d.name, rows: [
-                { label: 'Study time', value: formatStudyHours(d.Hours), color: 'hsl(var(--primary))' },
-                { label: 'Topics', value: `${d.Topics}`, color: 'hsl(var(--secondary))' },
-              ] })} />
-              <ResponsiveContainer width="100%" height={Math.max(160, report.perSubject.length * 34)}>
-                <BarChart data={report.perSubject} layout="vertical" margin={{ left: 0, right: 8 }} onClick={pinSubj.onChartClick} style={{ cursor: 'pointer' }}>
-                  <XAxis type="number" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 9 }} />
-                  <YAxis type="category" dataKey="name" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }} width={42} />
-                  <Tooltip {...TT} />
-                  <Legend iconSize={8} wrapperStyle={{ fontSize: 10 }} />
-                  <Bar dataKey="Topics" fill="hsl(var(--secondary))" radius={[0, 4, 4, 0]} barSize={10} />
-                  <Bar dataKey="Hours" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={10} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <Suspense fallback={<div className="h-[180px] rounded-xl bg-card/40 animate-pulse" />}>
+              <SubjectComparisonBarChart data={report.perSubject} pinSubj={pinSubj} />
+            </Suspense>
           )}
 
 
 
           {/* Difficulty Distribution */}
           <div className="rounded-xl bg-card/30 border border-border/10 p-2.5">
-            <p className="text-[10px] font-semibold text-muted-foreground mb-2">🎯 Difficulty Breakdown</p>
+            <p className="text-xs font-semibold text-muted-foreground mb-2">🎯 Difficulty Breakdown</p>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] text-muted-foreground font-semibold w-8 shrink-0">Diff</span>
+              <span className="text-xs text-muted-foreground font-semibold w-8 shrink-0">Diff</span>
               <div className="flex-1 h-4 rounded-full overflow-hidden flex bg-muted/15 border border-border/10">
                 {report.easy > 0 && <div className="h-full bg-diff-easy transition-all" style={{ width: `${(report.easy / report.totalDone) * 100}%` }} title={`Easy: ${report.easy}`} />}
                 {report.med > 0 && <div className="h-full bg-diff-medium transition-all" style={{ width: `${(report.med / report.totalDone) * 100}%` }} title={`Medium: ${report.med}`} />}
                 {report.hard > 0 && <div className="h-full bg-diff-hard transition-all" style={{ width: `${(report.hard / report.totalDone) * 100}%` }} title={`Hard: ${report.hard}`} />}
               </div>
             </div>
-            <div className="flex justify-center gap-4 mt-2">
-              <span className="flex items-center gap-1 text-[10px] font-bold"><span className="w-2.5 h-2.5 rounded-full bg-diff-easy" />🟢 Easy: {report.easy}</span>
-              <span className="flex items-center gap-1 text-[10px] font-bold"><span className="w-2.5 h-2.5 rounded-full bg-diff-medium" />🟡 Medium: {report.med}</span>
-              <span className="flex items-center gap-1 text-[10px] font-bold"><span className="w-2.5 h-2.5 rounded-full bg-diff-hard" />🔴 Hard: {report.hard}</span>
+            <div className="flex justify-center gap-4 mt-2 flex-wrap">
+              <span className="flex items-center gap-1 text-xs font-bold"><span className="w-2.5 h-2.5 rounded-full bg-diff-easy" />🟢 Easy: {report.easy}</span>
+              <span className="flex items-center gap-1 text-xs font-bold"><span className="w-2.5 h-2.5 rounded-full bg-diff-medium" />🟡 Medium: {report.med}</span>
+              <span className="flex items-center gap-1 text-xs font-bold"><span className="w-2.5 h-2.5 rounded-full bg-diff-hard" />🔴 Hard: {report.hard}</span>
             </div>
           </div>
 
@@ -855,7 +796,7 @@ function DailyTrendSection({ subjects, filteredSubjects, dailyLogs, dbSessions, 
         </div>
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-bold text-foreground leading-tight">Daily Trend</h3>
-          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
+          <p className="text-xs text-muted-foreground font-medium mt-0.5">
             Topics & hours over time · {quickStats.topics} topics · {formatStudyHours(quickStats.hours)}
           </p>
         </div>
@@ -890,12 +831,12 @@ function DailyTrendSection({ subjects, filteredSubjects, dailyLogs, dbSessions, 
                     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
                       <div className="flex gap-2 mt-2">
                         <div className="flex-1">
-                          <label className="text-[9px] text-muted-foreground mb-1 block font-semibold">From</label>
-                          <Input type="date" value={localCustomFrom} onChange={e => setLocalCustomFrom(e.target.value)} className="h-8 text-xs" />
+                          <label className="text-xs text-muted-foreground mb-1 block font-semibold">From</label>
+                          <Input type="date" value={localCustomFrom} onChange={e => setLocalCustomFrom(e.target.value)} className="h-9 text-xs" />
                         </div>
                         <div className="flex-1">
-                          <label className="text-[9px] text-muted-foreground mb-1 block font-semibold">To</label>
-                          <Input type="date" value={localCustomTo} onChange={e => setLocalCustomTo(e.target.value)} className="h-8 text-xs" />
+                          <label className="text-xs text-muted-foreground mb-1 block font-semibold">To</label>
+                          <Input type="date" value={localCustomTo} onChange={e => setLocalCustomTo(e.target.value)} className="h-9 text-xs" />
                         </div>
                       </div>
                     </motion.div>
@@ -904,7 +845,7 @@ function DailyTrendSection({ subjects, filteredSubjects, dailyLogs, dbSessions, 
               </div>
 
               {/* Range indicator */}
-              <p className="text-[9px] text-primary font-semibold text-center">
+              <p className="text-xs text-primary font-semibold text-center">
                 📊 {effectiveRange.from === effectiveRange.to ? effectiveRange.from : `${effectiveRange.from} — ${effectiveRange.to}`}
               </p>
 
@@ -932,9 +873,9 @@ function HBarRow({ label, value, max, color, suffix, subjectId, onNavigate }: { 
   return (
     <div className="flex items-center gap-2">
       {subjectId && onNavigate ? (
-        <SubjectLink shortName={label} color={color} subjectId={subjectId} onNavigate={onNavigate} variant="text" className="w-12 truncate" />
+        <SubjectLink shortName={label} color={color} subjectId={subjectId} onNavigate={onNavigate} variant="text" className="w-14 truncate" />
       ) : (
-        <span className="text-[11px] font-semibold text-foreground w-12 truncate">{label}</span>
+        <span className="text-xs font-semibold text-foreground w-14 truncate">{label}</span>
       )}
       <div className="flex-1 h-4 rounded-full bg-muted/25 overflow-hidden relative">
         <motion.div
@@ -945,7 +886,7 @@ function HBarRow({ label, value, max, color, suffix, subjectId, onNavigate }: { 
           transition={{ duration: 0.6, ease: 'easeOut' }}
         />
       </div>
-      <span className="text-[10px] font-mono text-muted-foreground w-14 text-right">{suffix}</span>
+      <span className="text-xs font-mono text-muted-foreground w-16 text-right">{suffix}</span>
     </div>
   );
 }

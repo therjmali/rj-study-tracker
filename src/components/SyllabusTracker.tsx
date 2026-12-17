@@ -1,15 +1,12 @@
-import { useState, useCallback, useMemo, useEffect, useRef, useDeferredValue } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef, useDeferredValue, lazy, Suspense } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
 import type { Subject, SubTopic, HistoryEntry, TopicStatus, Unit, Folder, TopicNavRef } from '../types';
 import SyllabusHeader, { type SyllabusFilters } from './syllabus/SyllabusHeader';
 import SubjectCard from './syllabus/SubjectCard';
-import AddSubjectSheet from './syllabus/AddSubjectSheet';
-import TopicDetailSheet from './syllabus/TopicDetailSheet';
-import UnitDetailView from './syllabus/UnitDetailView';
 import BulkSelectBar from './syllabus/BulkSelectBar';
-import ImportSyllabusSheet from './syllabus/ImportSyllabusSheet';
-import BulkImportSheet from './syllabus/BulkImportSheet';
+import UnitDetailView from './syllabus/UnitDetailView';
+import RearrangeModal from './syllabus/RearrangeModal';
 import BottomSheet from './shared/BottomSheet';
 import ConfirmDialog from './shared/ConfirmDialog';
 import { Button } from '@project/components/ui/button';
@@ -22,10 +19,6 @@ import { ArrowLeft, ImagePlus, ChevronDown } from 'lucide-react';
 import CircularProgress from './shared/CircularProgress';
 import { type SortMode } from './syllabus/SortBar';
 import FolderCard from './syllabus/FolderCard';
-import CreateFolderSheet from './syllabus/CreateFolderSheet';
-import MoveToSheet from './syllabus/MoveToSheet';
-import FolderAnalytics from './syllabus/FolderAnalytics';
-import ReportBuilder from './report/ReportBuilder';
 import UnitListView from './syllabus/UnitListView';
 import ErrorBoundary from './shared/ErrorBoundary';
 import { getLocalDateStr, getLastActiveUnit } from '../lib/utils';
@@ -34,8 +27,16 @@ import { deepFilterSubjects, computeFilterCounts, getMatchingIds, topicMatchesSe
 import { renumberTopicNumbers } from '../lib/renumberTopics';
 import StatusFilterPills from './shared/StatusFilterPills';
 import SyllabusCommandBar from './syllabus/SyllabusCommandBar';
-import RearrangeModal from './syllabus/RearrangeModal';
 import { reorderSubjectGroup, reorderFolderIds } from '../lib/reorder';
+
+const AddSubjectSheet = lazy(() => import('./syllabus/AddSubjectSheet'));
+const TopicDetailSheet = lazy(() => import('./syllabus/TopicDetailSheet'));
+const ImportSyllabusSheet = lazy(() => import('./syllabus/ImportSyllabusSheet'));
+const BulkImportSheet = lazy(() => import('./syllabus/BulkImportSheet'));
+const CreateFolderSheet = lazy(() => import('./syllabus/CreateFolderSheet'));
+const MoveToSheet = lazy(() => import('./syllabus/MoveToSheet'));
+const FolderAnalytics = lazy(() => import('./syllabus/FolderAnalytics'));
+const ReportBuilder = lazy(() => import('./report/ReportBuilder'));
 
 interface Props {
   subjects: Subject[];
@@ -1212,14 +1213,18 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
               if (s && s.units.length > 0) setUnitDetailData({ subjectId, unitId: s.units[0].id });
             }} />
         </div>
-        <TopicDetailSheet open={!!detailTopic} onClose={() => setDetailTopic(null)} topic={liveDetail?.topic ?? detailTopic?.topic ?? null} onSave={handleSaveTopic} onDelete={handleDeleteTopic} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} onOpenPomodoro={detailTopic && onOpenPomodoro ? () => onOpenPomodoro(detailTopic.subjectId, detailTopic.unitId, detailTopic.topic.id) : undefined} subjectId={detailTopic?.subjectId} unitId={detailTopic?.unitId} subjectName={detailTopic ? subjects.find(s => s.id === detailTopic.subjectId)?.name : undefined}
-          subjectShortName={detailTopic ? subjects.find(s => s.id === detailTopic.subjectId)?.shortName : undefined}
-          unitName={detailTopic ? subjects.find(s => s.id === detailTopic.subjectId)?.units.find(u => u.id === detailTopic.unitId)?.name : undefined}
-          onNavigatePrev={() => handleNavigateTopic('prev')} onNavigateNext={() => handleNavigateTopic('next')}
-          hasPrev={topicNavInfo.hasPrev} hasNext={topicNavInfo.hasNext}
-          topicIndex={topicNavInfo.topicIndex} totalTopics={topicNavInfo.totalTopics}
-          availableSubjects={subjects} onNavigateToTopic={handleNavigateToTopic}
-          onCreateSession={onCreateSession} />
+        {detailTopic && (
+          <Suspense fallback={null}>
+            <TopicDetailSheet open={true} onClose={() => setDetailTopic(null)} topic={liveDetail?.topic ?? detailTopic.topic} onSave={handleSaveTopic} onDelete={handleDeleteTopic} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} onOpenPomodoro={onOpenPomodoro ? () => onOpenPomodoro(detailTopic.subjectId, detailTopic.unitId, detailTopic.topic.id) : undefined} subjectId={detailTopic.subjectId} unitId={detailTopic.unitId} subjectName={subjects.find(s => s.id === detailTopic.subjectId)?.name}
+              subjectShortName={subjects.find(s => s.id === detailTopic.subjectId)?.shortName}
+              unitName={subjects.find(s => s.id === detailTopic.subjectId)?.units.find(u => u.id === detailTopic.unitId)?.name}
+              onNavigatePrev={() => handleNavigateTopic('prev')} onNavigateNext={() => handleNavigateTopic('next')}
+              hasPrev={topicNavInfo.hasPrev} hasNext={topicNavInfo.hasNext}
+              topicIndex={topicNavInfo.topicIndex} totalTopics={topicNavInfo.totalTopics}
+              availableSubjects={subjects} onNavigateToTopic={handleNavigateToTopic}
+              onCreateSession={onCreateSession} />
+          </Suspense>
+        )}
       </>
     );
   }
@@ -1316,7 +1321,9 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
             <AnimatePresence>
               {showFolderAnalytics && (
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ type: 'spring', damping: 28, stiffness: 350 }} className="overflow-hidden">
-                  <FolderAnalytics folder={currentFolder} subjects={displaySubjects} />
+                  <Suspense fallback={null}>
+                    <FolderAnalytics folder={currentFolder} subjects={displaySubjects} />
+                  </Suspense>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1400,7 +1407,9 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
       {(viewMode === 'subjects' || !!currentFolderId) && (
       <div className="space-y-3">
         {/* Folder cards (root only) */}
-        {!currentFolderId && !deferredSearch && sortedFolders.map(folder => (
+        {!currentFolderId && !deferredSearch && sortedFolders.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+        {sortedFolders.map(folder => (
           <FolderCard key={folder.id} folder={folder}
             subjects={subjects.filter(s => s.folderId === folder.id)}
             onOpen={() => setCurrentFolderId(folder.id)}
@@ -1412,13 +1421,17 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
             onWidget={onWidgetFolder ? () => onWidgetFolder(subjects.filter(s => s.folderId === folder.id).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(s => s.id), folder.name) : undefined}
             onMoveAllOut={() => handleMoveAllSubjectsOut(folder.id)} />
         ))}
+        </div>
+        )}
 
-        {/* Subject cards */}
+        {/* Subject cards — 2-column grid on tablet; expanded cards span full width */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {filteredDisplaySubjects.map((subject, idx) => {
           // Find original subject for operations that need unfiltered data
           const origSubject = subjects.find(s => s.id === subject.id) || subject;
+          const isExpanded = expandedSubjects.has(subject.id);
           return (
-          <div key={subject.id} id={`subject-${subject.id}`}>
+          <div key={subject.id} id={`subject-${subject.id}`} className={isExpanded ? 'lg:col-span-2' : ''}>
           {deferredSearch && !currentFolderId && origSubject.folderId && (
             <p className="text-[10px] font-bold text-muted-foreground/70 px-1.5 pb-1">📁 {folders.find(f => f.id === origSubject.folderId)?.name || 'Folder'}</p>
           )}
@@ -1460,6 +1473,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
           </div>
           );
         })}
+        </div>
 
         {/* Empty state when filters produce no results */}
         {filteredDisplaySubjects.length === 0 && (hasActiveFilter || !!search) && (
@@ -1478,17 +1492,33 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
       </div>
       )}
 
-      <AddSubjectSheet open={addSubjectOpen} onClose={() => setAddSubjectOpen(false)} onSave={handleSaveSubject} editSubject={editSubject} />
-      <TopicDetailSheet open={!!detailTopic} onClose={() => setDetailTopic(null)} topic={liveDetail?.topic ?? detailTopic?.topic ?? null} onSave={handleSaveTopic} onDelete={handleDeleteTopic} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} onOpenPomodoro={detailTopic && onOpenPomodoro ? () => onOpenPomodoro(detailTopic.subjectId, detailTopic.unitId, detailTopic.topic.id) : undefined} subjectId={detailTopic?.subjectId} unitId={detailTopic?.unitId} subjectName={detailTopic ? subjects.find(s => s.id === detailTopic.subjectId)?.name : undefined}
-          subjectShortName={detailTopic ? subjects.find(s => s.id === detailTopic.subjectId)?.shortName : undefined}
-        unitName={detailTopic ? subjects.find(s => s.id === detailTopic.subjectId)?.units.find(u => u.id === detailTopic.unitId)?.name : undefined}
-        onNavigatePrev={() => handleNavigateTopic('prev')} onNavigateNext={() => handleNavigateTopic('next')}
-        hasPrev={topicNavInfo.hasPrev} hasNext={topicNavInfo.hasNext}
-        topicIndex={topicNavInfo.topicIndex} totalTopics={topicNavInfo.totalTopics}
-        availableSubjects={subjects} onNavigateToTopic={handleNavigateToTopic}
-        onCreateSession={onCreateSession} />
-      <BulkImportSheet open={bulkOpen} onClose={() => setBulkOpen(false)} existingSubjects={subjects} onApply={onUpdate} />
-      <ImportSyllabusSheet onOpenBulk={() => { setImportOpen(false); setBulkOpen(true); }} open={importOpen} onClose={() => setImportOpen(false)} onImport={handleImportedSubjects} onReplaceImport={(imported) => onUpdate(imported)} existingSubjects={subjects} />
+      {addSubjectOpen && (
+        <Suspense fallback={null}>
+          <AddSubjectSheet open={true} onClose={() => setAddSubjectOpen(false)} onSave={handleSaveSubject} editSubject={editSubject} />
+        </Suspense>
+      )}
+      {detailTopic && (
+        <Suspense fallback={null}>
+          <TopicDetailSheet open={true} onClose={() => setDetailTopic(null)} topic={liveDetail?.topic ?? detailTopic.topic} onSave={handleSaveTopic} onDelete={handleDeleteTopic} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} onOpenPomodoro={onOpenPomodoro ? () => onOpenPomodoro(detailTopic.subjectId, detailTopic.unitId, detailTopic.topic.id) : undefined} subjectId={detailTopic.subjectId} unitId={detailTopic.unitId} subjectName={subjects.find(s => s.id === detailTopic.subjectId)?.name}
+              subjectShortName={subjects.find(s => s.id === detailTopic.subjectId)?.shortName}
+            unitName={subjects.find(s => s.id === detailTopic.subjectId)?.units.find(u => u.id === detailTopic.unitId)?.name}
+            onNavigatePrev={() => handleNavigateTopic('prev')} onNavigateNext={() => handleNavigateTopic('next')}
+            hasPrev={topicNavInfo.hasPrev} hasNext={topicNavInfo.hasNext}
+            topicIndex={topicNavInfo.topicIndex} totalTopics={topicNavInfo.totalTopics}
+            availableSubjects={subjects} onNavigateToTopic={handleNavigateToTopic}
+            onCreateSession={onCreateSession} />
+        </Suspense>
+      )}
+      {bulkOpen && (
+        <Suspense fallback={null}>
+          <BulkImportSheet open={true} onClose={() => setBulkOpen(false)} existingSubjects={subjects} onApply={onUpdate} />
+        </Suspense>
+      )}
+      {importOpen && (
+        <Suspense fallback={null}>
+          <ImportSyllabusSheet onOpenBulk={() => { setImportOpen(false); setBulkOpen(true); }} open={true} onClose={() => setImportOpen(false)} onImport={handleImportedSubjects} onReplaceImport={(imported) => onUpdate(imported)} existingSubjects={subjects} />
+        </Suspense>
+      )}
 
       {/* Create Unit from Selected */}
       <BottomSheet open={createUnitOpen} onClose={() => setCreateUnitOpen(false)} title="📂 Create Unit from Selected">
@@ -1630,34 +1660,44 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
       </BottomSheet>
 
       {/* Folder bottom sheets */}
-      <CreateFolderSheet open={createFolderOpen}
-        onClose={() => { setCreateFolderOpen(false); setEditFolderData(null); }}
-        onSave={editFolderData ? handleEditFolder : handleCreateFolder}
-        editFolder={editFolderData}
-        onRearrange={f => openRearrange(f.id)}
-        onWidget={onWidgetFolder ? f => onWidgetFolder(subjects.filter(s => s.folderId === f.id).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(s => s.id), f.name) : undefined} />
+      {createFolderOpen && (
+        <Suspense fallback={null}>
+          <CreateFolderSheet open={true}
+            onClose={() => { setCreateFolderOpen(false); setEditFolderData(null); }}
+            onSave={editFolderData ? handleEditFolder : handleCreateFolder}
+            editFolder={editFolderData}
+            onRearrange={f => openRearrange(f.id)}
+            onWidget={onWidgetFolder ? f => onWidgetFolder(subjects.filter(s => s.folderId === f.id).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(s => s.id), f.name) : undefined} />
+        </Suspense>
+      )}
 
-      <MoveToSheet open={moveToFolderOpen}
-        onClose={() => { setMoveToFolderOpen(false); setMoveSubjectId(''); }}
-        folders={folders} subjects={subjects}
-        currentFolderId={moveSubjectId ? subjects.find(s => s.id === moveSubjectId)?.folderId || null : null}
-        onMove={(fId) => { handleMoveSubjectToFolder(moveSubjectId, fId); setMoveToFolderOpen(false); setMoveSubjectId(''); }}
-        onCreateFolder={() => { setMoveToFolderOpen(false); setTimeout(() => setCreateFolderOpen(true), 200); }}
-        itemName={moveSubjectId ? subjects.find(s => s.id === moveSubjectId)?.shortName : undefined} />
+      {moveToFolderOpen && (
+        <Suspense fallback={null}>
+          <MoveToSheet open={true}
+            onClose={() => { setMoveToFolderOpen(false); setMoveSubjectId(''); }}
+            folders={folders} subjects={subjects}
+            currentFolderId={moveSubjectId ? subjects.find(s => s.id === moveSubjectId)?.folderId || null : null}
+            onMove={(fId) => { handleMoveSubjectToFolder(moveSubjectId, fId); setMoveToFolderOpen(false); setMoveSubjectId(''); }}
+            onCreateFolder={() => { setMoveToFolderOpen(false); setTimeout(() => setCreateFolderOpen(true), 200); }}
+            itemName={moveSubjectId ? subjects.find(s => s.id === moveSubjectId)?.shortName : undefined} />
+        </Suspense>
+      )}
 
       <AnimatePresence>
         {reportOpen && (
-          <ReportBuilder
-            open={reportOpen}
-            onClose={() => { setReportOpen(false); setReportFolderInfo(undefined); }}
-            subjects={reportFolderInfo ? subjects.filter(s => {
-              const folder = folders.find(f => f.name === reportFolderInfo.name);
-              return folder ? s.folderId === folder.id : true;
-            }) : subjects}
-            preSelectSubjectId={reportSubjectId}
-            preSelectUnitId={reportUnitId}
-            folderInfo={reportFolderInfo}
-          />
+          <Suspense fallback={null}>
+            <ReportBuilder
+              open={reportOpen}
+              onClose={() => { setReportOpen(false); setReportFolderInfo(undefined); }}
+              subjects={reportFolderInfo ? subjects.filter(s => {
+                const folder = folders.find(f => f.name === reportFolderInfo.name);
+                return folder ? s.folderId === folder.id : true;
+              }) : subjects}
+              preSelectSubjectId={reportSubjectId}
+              preSelectUnitId={reportUnitId}
+              folderInfo={reportFolderInfo}
+            />
+          </Suspense>
         )}
       </AnimatePresence>
 

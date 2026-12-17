@@ -20,5 +20,6 @@ if (!m) fail('no Content-Security-Policy meta tag in dist/index.html');
 const expected = buildCsp({ supabaseUrl: process.env.VITE_SUPABASE_URL || '' });
 if (m[1] !== expected) fail(`policy differs from scripts/csp.mjs\n  found:    ${m[1]}\n  expected: ${expected}`);
 if (/unsafe-eval/.test(m[1])) fail("policy must never contain 'unsafe-eval'");
+if (!/\bimg-src\s+'self'\s+data:\s+blob:/i.test(m[1])) fail("policy must lock down img-src to 'self' data: blob:");
 if (/<script[^>]+src=["']https?:\/\//i.test(html)) fail('index.html loads a script from another origin');
 console.log('check-csp: OK');

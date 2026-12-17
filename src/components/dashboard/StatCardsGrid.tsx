@@ -192,14 +192,16 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
       {onToggleExclude && (
         <button
           onClick={() => setShowSettings(p => !p)}
-          className={`absolute -top-0.5 right-0 z-10 p-1.5 rounded-lg transition-all ${
-            showSettings ? 'bg-primary/15 text-primary shadow-sm' : 'text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted/15'
+          className={`absolute -top-1 right-0 z-10 w-10 h-10 flex items-center justify-center rounded-xl transition-all ${
+            showSettings ? 'bg-primary/15 text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground hover:bg-muted/20'
           }`}
           title="Filter subjects for stat cards"
+          aria-label="Filter subjects for stat cards"
+          aria-expanded={showSettings}
         >
-          <Settings2 className="w-3.5 h-3.5" />
+          <Settings2 className="w-4 h-4" />
           {hasExclusions && (
-            <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-primary text-primary-foreground text-[7px] font-black flex items-center justify-center border border-background">
+            <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-black flex items-center justify-center border border-background">
               {includedCount}
             </span>
           )}
@@ -212,22 +214,22 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
         onClick={() => toggleCard('progress')}
         className={`relative rounded-3xl p-4 sm:p-5 min-h-[120px] flex flex-col justify-between group hover:shadow-xl transition-all duration-300 cursor-pointer border border-primary/20 bg-gradient-to-br from-primary/12 via-card/75 to-card/45 shadow-sm backdrop-blur-md overflow-hidden ${cardRing('progress')}`}>
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-black text-primary/80 uppercase tracking-widest flex items-center gap-1.5">
+          <p className="text-xs font-black text-primary uppercase tracking-widest flex items-center gap-1.5">
             <BookOpen className="w-3.5 h-3.5 text-primary" /> Progress
           </p>
-          <ChevronDown className={`w-3 h-3 text-muted-foreground/40 transition-transform ${expandedCard === 'progress' ? 'rotate-180' : ''}`} />
+          <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground transition-transform ${expandedCard === 'progress' ? 'rotate-180' : ''}`} />
         </div>
         <div className="flex items-center gap-3 mt-1.5">
           <CircularProgress value={stats.done} max={stats.total} size={52} strokeWidth={4} color="hsl(var(--primary))" />
           <div>
             <p className="text-3xl font-black text-foreground font-mono leading-none"><AnimatedNumber value={stats.pct} suffix="%" /></p>
-            <p className="text-[11px] text-muted-foreground mt-0.5 font-semibold">{stats.done}/{stats.total}</p>
+            <p className="text-xs text-muted-foreground mt-0.5 font-semibold">{stats.done}/{stats.total}</p>
           </div>
         </div>
         {stats.todayDone > 0 && (
           <div className="flex items-center gap-1 mt-2">
-            <Zap className="w-3 h-3 text-accent" />
-            <span className="text-[9px] font-bold text-accent">+{stats.todayDone} today</span>
+            <Zap className="w-3.5 h-3.5 text-accent-ink" />
+            <span className="text-xs font-bold text-accent-ink">+{stats.todayDone} today</span>
           </div>
         )}
       </motion.div>
@@ -237,23 +239,23 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
         onClick={() => toggleCard('streak')}
         className={`relative rounded-3xl p-4 sm:p-5 min-h-[120px] flex flex-col justify-between group hover:shadow-xl transition-all duration-300 cursor-pointer border border-chart-4/20 bg-gradient-to-br from-chart-4/12 via-card/75 to-card/45 shadow-sm backdrop-blur-md overflow-hidden ${cardRing('streak')}`}>
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-black text-chart-4/90 uppercase tracking-widest flex items-center gap-1.5">
+          <p className="text-xs font-black text-chart-4 uppercase tracking-widest flex items-center gap-1.5">
             <Flame className="w-3.5 h-3.5 text-chart-4" /> Streak
           </p>
-          <ChevronDown className={`w-3 h-3 text-muted-foreground/40 transition-transform ${expandedCard === 'streak' ? 'rotate-180' : ''}`} />
+          <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground transition-transform ${expandedCard === 'streak' ? 'rotate-180' : ''}`} />
         </div>
         <div className="mt-1.5">
           <div className="flex items-center gap-1.5">
             <AnimatedStreakNumber value={stats.streak} size="lg" showFire milestone={streakData.milestone} />
             <span className="text-sm font-bold text-muted-foreground ml-1">days</span>
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1 font-semibold">{stats.studiedDays}d studied total</p>
+          <p className="text-xs text-muted-foreground mt-1 font-semibold">{stats.studiedDays}d studied total</p>
           {streakData.milestone && (
             <motion.span
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', stiffness: 500, damping: 20, delay: 0.4 }}
-              className="inline-block mt-1 text-[8px] px-1.5 py-0.5 rounded-full bg-chart-4/15 text-chart-4 border border-chart-4/20 font-bold"
+              className="inline-block mt-1 text-xs px-2 py-0.5 rounded-full bg-chart-4/15 text-chart-4 border border-chart-4/25 font-bold"
             >
               {streakData.milestone.badge}
             </motion.span>
@@ -275,21 +277,21 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
         onClick={() => onNavigate ? onNavigate('charts', { focus: 'day-detail', date: today }) : toggleCard('time')}
         className={`relative rounded-3xl p-4 sm:p-5 min-h-[120px] flex flex-col justify-between group hover:shadow-xl transition-all duration-300 cursor-pointer border border-secondary/20 bg-gradient-to-br from-secondary/12 via-card/75 to-card/45 shadow-sm backdrop-blur-md overflow-hidden ${cardRing('time')}`}>
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-black text-secondary/90 uppercase tracking-widest flex items-center gap-1.5">
+          <p className="text-xs font-black text-secondary uppercase tracking-widest flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-secondary" /> Study Time
           </p>
           <button
             type="button"
             aria-label="Toggle Study Time subject breakdown"
             onClick={(e) => { e.stopPropagation(); toggleCard('time'); }}
-            className="p-1 -m-1 rounded-lg hover:bg-muted/20 transition-colors"
+            className="w-10 h-10 -m-2 flex items-center justify-center rounded-xl hover:bg-muted/20 transition-colors"
           >
-            <ChevronDown className={`w-3 h-3 text-muted-foreground/40 transition-transform ${expandedCard === 'time' ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground transition-transform ${expandedCard === 'time' ? 'rotate-180' : ''}`} />
           </button>
         </div>
         <div className="mt-1.5">
           <p className="text-3xl font-black text-foreground font-mono leading-none">{totalTimeDisplay}</p>
-          <p className="text-[11px] text-muted-foreground mt-1 font-semibold">
+          <p className="text-xs text-muted-foreground mt-1 font-semibold">
             {topicOnlyMins > 0
               ? `⏱️ ${formatStudyTime(topicOnlyMins)} from topics`
               : nonOverlappingSessionMins > 0
@@ -298,13 +300,13 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
           </p>
         </div>
         {nonOverlappingSessionMins > 0 && topicOnlyMins > 0 && (
-          <p className="text-[9px] text-primary/70 font-bold mt-1 flex items-center gap-1">
-            <Clock className="w-2.5 h-2.5" />
+          <p className="text-xs text-primary font-bold mt-1 flex items-center gap-1">
+            <Clock className="w-3 h-3" />
             {formatStudyTime(nonOverlappingSessionMins)} from sessions
           </p>
         )}
         {stats.studiedDays > 0 && (
-          <p className="text-[9px] text-secondary font-bold mt-1 flex items-center gap-1">
+          <p className="text-xs text-secondary font-bold mt-1 flex items-center gap-1">
             <TrendingUp className="w-3 h-3" />
             ~{formatStudyTime(Math.round(primaryTimeMins / Math.max(1, stats.studiedDays)))}/day avg
           </p>
@@ -316,16 +318,16 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
         onClick={() => toggleCard('important')}
         className={`relative rounded-3xl p-4 sm:p-5 min-h-[120px] flex flex-col justify-between group hover:shadow-xl transition-all duration-300 cursor-pointer border border-accent/20 bg-gradient-to-br from-accent/12 via-card/75 to-card/45 shadow-sm backdrop-blur-md overflow-hidden ${cardRing('important')}`}>
         <div className="flex items-center justify-between">
-          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
-            <Star className="w-3.5 h-3.5 text-accent" /> Important
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+            <Star className="w-3.5 h-3.5 text-accent-ink" /> Important
           </p>
-          <ChevronDown className={`w-3 h-3 text-muted-foreground/40 transition-transform ${expandedCard === 'important' ? 'rotate-180' : ''}`} />
+          <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground transition-transform ${expandedCard === 'important' ? 'rotate-180' : ''}`} />
         </div>
         <div className="mt-1.5">
           <p className="text-3xl font-black text-foreground font-mono leading-none">
             ⭐ <AnimatedNumber value={stats.impDone} /><span className="text-lg text-muted-foreground">/{stats.impTotal}</span>
           </p>
-          <p className="text-[11px] text-muted-foreground mt-1 font-semibold">
+          <p className="text-xs text-muted-foreground mt-1 font-semibold">
             <AnimatedNumber value={stats.impPct} suffix="%" /> done{stats.inProcess > 0 ? ` · ${stats.inProcess} WIP` : ''}
           </p>
         </div>
@@ -350,20 +352,19 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
             className="col-span-2 overflow-hidden"
           >
             <div className="glass-card p-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Settings2 className="w-3 h-3 text-primary/60" />
-                  <span className="text-[9px] font-black text-muted-foreground uppercase tracking-wider">Subject Filter</span>
-                  <span className="text-[7px] text-muted-foreground/40 font-semibold">Progress · Time · Important</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Settings2 className="w-3.5 h-3.5 text-primary" />
+                  <span className="text-xs font-black text-muted-foreground uppercase tracking-wider">Subject Filter</span>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button onClick={() => onSetAllExcluded?.(new Set())}
-                    className="text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-secondary/10 text-secondary border border-secondary/20 hover:bg-secondary/20 transition-colors flex items-center gap-0.5">
-                    <Eye className="w-2.5 h-2.5" /> All
+                    className="text-xs font-bold px-2.5 py-1.5 min-h-[34px] rounded-full bg-secondary/10 text-secondary border border-secondary/20 hover:bg-secondary/20 transition-colors flex items-center gap-1">
+                    <Eye className="w-3 h-3" /> All
                   </button>
                   <button onClick={() => onSetAllExcluded?.(new Set(subjects.map(s => s.id)))}
-                    className="text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-muted/20 text-muted-foreground border border-border/20 hover:bg-muted/30 transition-colors flex items-center gap-0.5">
-                    <EyeOff className="w-2.5 h-2.5" /> None
+                    className="text-xs font-bold px-2.5 py-1.5 min-h-[34px] rounded-full bg-muted/20 text-muted-foreground border border-border/20 hover:bg-muted/30 transition-colors flex items-center gap-1">
+                    <EyeOff className="w-3 h-3" /> None
                   </button>
                 </div>
               </div>
@@ -375,33 +376,33 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
                   const pct = allTopics.length > 0 ? Math.round((done / allTopics.length) * 100) : 0;
                   return (
                     <button key={s.id} onClick={() => onToggleExclude(s.id)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border transition-all shrink-0 active:scale-95 ${
+                      className={`flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl border transition-all shrink-0 active:scale-95 ${
                         isExcluded
-                          ? 'bg-muted/10 border-border/10 opacity-40'
+                          ? 'bg-muted/10 border-border/15 opacity-55'
                           : 'bg-card/50 border-border/25 shadow-sm'
                       }`}>
-                      <div className={`w-2.5 h-2.5 rounded-full shrink-0 transition-all ${isExcluded ? 'opacity-30 scale-75' : ''}`}
+                      <div className={`w-2.5 h-2.5 rounded-full shrink-0 transition-all ${isExcluded ? 'opacity-40 scale-75' : ''}`}
                         style={{ backgroundColor: s.color, boxShadow: isExcluded ? 'none' : `0 0 6px ${s.color}40` }} />
-                      <span className={`text-[10px] font-bold whitespace-nowrap transition-colors ${
+                      <span className={`text-xs font-bold whitespace-nowrap transition-colors ${
                         isExcluded ? 'text-muted-foreground line-through' : 'text-foreground'
                       }`}>{s.shortName}</span>
-                      <span className="text-[7px] font-mono text-muted-foreground whitespace-nowrap">{pct}%</span>
+                      <span className="text-xs font-mono text-muted-foreground whitespace-nowrap">{pct}%</span>
                     </button>
                   );
                 })}
               </div>
               {/* Calendar Link Toggle */}
               {onCalendarLinkedChange && (
-                <div className="flex items-center justify-between px-1 py-1.5 rounded-lg bg-card/30 border border-border/10">
+                <div className="flex items-center justify-between px-2 py-2 rounded-lg bg-card/30 border border-border/15">
                   <div className="flex items-center gap-1.5">
-                    <Link className="w-3 h-3 text-primary/50" />
-                    <span className="text-[9px] font-bold text-muted-foreground">🔗 Link to Calendar</span>
+                    <Link className="w-3.5 h-3.5 text-primary" />
+                    <span className="text-xs font-bold text-muted-foreground">🔗 Link to Calendar</span>
                   </div>
-                  <Switch checked={calendarLinked ?? false} onCheckedChange={onCalendarLinkedChange} className="scale-75 origin-right" />
+                  <Switch checked={calendarLinked ?? false} onCheckedChange={onCalendarLinkedChange} aria-label="Link stat cards to Calendar filter" />
                 </div>
               )}
               {hasExclusions && (
-                <p className="text-[8px] text-primary/60 font-semibold text-center">
+                <p className="text-xs text-primary font-semibold text-center">
                   ⚡ Showing {includedCount}/{subjects.length} subjects · Streak not affected
                   {calendarLinked && ' · Calendar linked'}
                 </p>
@@ -451,14 +452,14 @@ function SubjectBreakdown({ type, subjectStats, onNavigate }: { type: string; su
   return (
     <div className="glass-card p-3 space-y-1">
       <div className="flex items-center justify-between mb-2">
-        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">{title}</p>
+        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{title}</p>
         {type === 'time' && onNavigate && (
           <button
             type="button"
             onClick={() => onNavigate('charts', { focus: 'day-detail', date: getLocalDateStr() })}
-            className="text-[9px] font-bold text-primary hover:underline flex items-center gap-0.5"
+            className="text-xs font-bold text-primary hover:underline flex items-center gap-0.5 py-1"
           >
-            Today in Calendar <ChevronRight className="w-2.5 h-2.5" />
+            Today in Calendar <ChevronRight className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
@@ -471,45 +472,61 @@ function SubjectBreakdown({ type, subjectStats, onNavigate }: { type: string; su
 
         return (
           <div key={s.id}>
-            <button
-              onClick={() => setExpandedSubject(isOpen ? null : s.id)}
-              className="w-full flex items-center gap-2 py-1.5 px-2 rounded-lg hover:bg-card/40 transition-colors"
-            >
+            <div className="w-full flex items-center gap-2 py-1.5 px-2 rounded-lg hover:bg-card/40 transition-colors">
               <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-              <span className={`text-[11px] font-semibold text-foreground flex-1 text-left truncate ${s.id !== '__other__' ? 'hover:text-primary hover:underline cursor-pointer' : ''} transition-all duration-200 group/link flex items-center gap-1`} onClick={(e) => { e.stopPropagation(); if (s.id !== '__other__') onNavigate?.('syllabus', { subjectId: s.id }); }} title={s.id !== '__other__' ? 'Open in Syllabus' : undefined}>
-                {s.id === '__other__' ? '📝 ' : ''}{s.id === '__other__' ? 'Miscellaneous' : s.shortName}
-                {s.id !== '__other__' && <ExternalLink className="w-3 h-3 opacity-0 group-hover/link:opacity-70 transition-opacity text-primary shrink-0" />}
-              </span>
-
-              {/* Mini progress bar */}
-              <div className="w-14 h-1.5 rounded-full bg-muted/30 overflow-hidden shrink-0">
-                <div className="h-full rounded-full transition-all duration-500" style={{ width: `${barPct}%`, backgroundColor: s.color }} />
-              </div>
-
-              {/* Value */}
-              {type === 'progress' && (
-                <span className="text-[10px] font-mono text-muted-foreground w-16 text-right shrink-0">
-                  {s.done}/{s.total} <span className="font-bold text-primary">{s.pct}%</span>
-                </span>
-              )}
-              {type === 'time' && (
-                <span className="text-[10px] font-mono font-bold w-14 text-right shrink-0" style={{ color: readableInk(s.color) }}>
-                  {fmtMins(s.timeSpent)}
-                </span>
-              )}
-              {type === 'important' && (
-                <span className="text-[10px] font-mono text-muted-foreground w-12 text-right shrink-0">
-                  ⭐ {s.impDone}/{s.impTotal}
-                </span>
-              )}
-              {type === 'streak' && (
-                <span className="text-[10px] font-mono w-14 text-right shrink-0" style={{ color: readableInk(s.color) }}>
-                  {s.recentDates.length}d active
+              {s.id !== '__other__' && onNavigate ? (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('syllabus', { subjectId: s.id })}
+                  title="Open in Syllabus"
+                  className="text-xs font-semibold text-foreground flex-1 min-w-0 text-left truncate hover:text-primary hover:underline transition-all duration-200 group/link flex items-center gap-1 py-1"
+                >
+                  <span className="truncate">{s.shortName}</span>
+                  <ExternalLink aria-hidden="true" className="w-3 h-3 opacity-60 group-hover/link:opacity-90 transition-opacity text-primary shrink-0" />
+                </button>
+              ) : (
+                <span className="text-xs font-semibold text-foreground flex-1 min-w-0 text-left truncate flex items-center gap-1">
+                  {s.id === '__other__' ? '📝 Miscellaneous' : s.shortName}
                 </span>
               )}
 
-              <ChevronRight className={`w-3 h-3 text-muted-foreground/40 shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
-            </button>
+              <button
+                type="button"
+                onClick={() => setExpandedSubject(isOpen ? null : s.id)}
+                aria-expanded={isOpen}
+                aria-label={`Toggle ${s.id === '__other__' ? 'Miscellaneous' : s.shortName} details`}
+                className="flex items-center gap-2 py-1 px-1 rounded-lg hover:bg-muted/20 shrink-0"
+              >
+                {/* Mini progress bar */}
+                <div className="w-14 h-1.5 rounded-full bg-muted/30 overflow-hidden shrink-0">
+                  <div className="h-full rounded-full transition-all duration-500" style={{ width: `${barPct}%`, backgroundColor: s.color }} />
+                </div>
+
+                {/* Value */}
+                {type === 'progress' && (
+                  <span className="text-xs font-mono text-muted-foreground w-18 text-right shrink-0">
+                    {s.done}/{s.total} <span className="font-bold text-primary">{s.pct}%</span>
+                  </span>
+                )}
+                {type === 'time' && (
+                  <span className="text-xs font-mono font-bold w-16 text-right shrink-0" style={{ color: readableInk(s.color) }}>
+                    {fmtMins(s.timeSpent)}
+                  </span>
+                )}
+                {type === 'important' && (
+                  <span className="text-xs font-mono text-muted-foreground w-14 text-right shrink-0">
+                    ⭐ {s.impDone}/{s.impTotal}
+                  </span>
+                )}
+                {type === 'streak' && (
+                  <span className="text-xs font-mono w-16 text-right shrink-0" style={{ color: readableInk(s.color) }}>
+                    {s.recentDates.length}d active
+                  </span>
+                )}
+
+                <ChevronRight className={`w-3.5 h-3.5 text-muted-foreground shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+              </button>
+            </div>
 
             <AnimatePresence>
               {isOpen && type === 'time' && (
@@ -522,16 +539,16 @@ function SubjectBreakdown({ type, subjectStats, onNavigate }: { type: string; su
                 >
                   <div className="ml-5 pl-2.5 border-l-2 py-2 space-y-1.5" style={{ borderColor: s.color + '40' }}>
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-muted-foreground flex items-center gap-1.5">📚 Topic Time</span>
-                      <span className="text-[10px] font-mono font-bold text-foreground">{fmtMins(s.topicTimeMins)}</span>
+                      <span className="text-xs text-muted-foreground flex items-center gap-1.5">📚 Topic Time</span>
+                      <span className="text-xs font-mono font-bold text-foreground">{fmtMins(s.topicTimeMins)}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-muted-foreground flex items-center gap-1.5">⏱️ Session Time</span>
-                      <span className="text-[10px] font-mono font-bold text-foreground">{fmtMins(s.sessionTimeMins)}</span>
+                      <span className="text-xs text-muted-foreground flex items-center gap-1.5">⏱️ Session Time</span>
+                      <span className="text-xs font-mono font-bold text-foreground">{fmtMins(s.sessionTimeMins)}</span>
                     </div>
                     <div className="border-t border-border/20 pt-1.5 flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-foreground">Total</span>
-                      <span className="text-[10px] font-mono font-black" style={{ color: readableInk(s.color) }}>{fmtMins(s.timeSpent)}</span>
+                      <span className="text-xs font-bold text-foreground">Total</span>
+                      <span className="text-xs font-mono font-black" style={{ color: readableInk(s.color) }}>{fmtMins(s.timeSpent)}</span>
                     </div>
                   </div>
                 </motion.div>

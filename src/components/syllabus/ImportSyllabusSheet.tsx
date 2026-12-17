@@ -206,7 +206,7 @@ export default function ImportSyllabusSheet({ open, onClose, onImport, onReplace
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'NurseTrack-Syllabus-AI-Prompt.txt';
+    a.download = 'RJ-Tracker-Pro-Syllabus-AI-Prompt.txt';
     a.click();
     URL.revokeObjectURL(url);
     toast.success('AI prompt template downloaded!');

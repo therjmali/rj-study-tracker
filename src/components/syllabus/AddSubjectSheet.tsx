@@ -166,16 +166,16 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
             {image ? (
               <div className="relative group">
                 <img src={image} alt="Subject" className="w-24 h-24 rounded-2xl object-cover border-2 border-border/30 shadow-lg" />
-                <button onClick={() => setImage(undefined)}
-                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-opacity">
-                  <X className="w-3 h-3" />
+                <button onClick={() => setImage(undefined)} aria-label="Remove subject cover image"
+                  className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-lg opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity">
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             ) : (
               <button onClick={() => fileRef.current?.click()} disabled={uploading}
                 className="w-24 h-24 rounded-2xl border-2 border-dashed border-border/40 flex flex-col items-center justify-center gap-1 hover:border-primary/50 hover:bg-primary/5 transition-all active:scale-95 disabled:opacity-50">
                 {uploading ? <Loader2 className="w-5 h-5 text-primary animate-spin" /> : <ImagePlus className="w-5 h-5 text-muted-foreground" />}
-                <span className="text-[8px] text-muted-foreground font-semibold">{uploading ? 'Uploading...' : 'Add Image'}</span>
+                <span className="text-xs text-muted-foreground font-semibold">{uploading ? 'Uploading...' : 'Add Image'}</span>
               </button>
             )}
             {image && (
@@ -185,7 +185,7 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
             )}
           </div>
           <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-muted/15 border border-border/10">
-            <p className="text-[9px] text-muted-foreground leading-relaxed font-medium">
+            <p className="text-xs text-muted-foreground leading-relaxed font-medium">
               📐 <strong>Recommended:</strong> 400×400px square · JPG/PNG/WebP · Max 5 MB
               <br />💡 Image will be cropped to square. Use a clear, high-contrast image for best results.
               <br />🎨 This is the subject cover/icon shown on cards and the syllabus view.
@@ -206,8 +206,8 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
           <Label className="text-xs text-muted-foreground">Color</Label>
           <div className="flex gap-2 mt-1.5 flex-wrap">
             {PRESET_COLORS.map(c => (
-              <button key={c} onClick={() => setColor(c)}
-                className={`w-9 h-9 rounded-full border-2 transition-all shadow-sm ${color === c ? 'border-foreground scale-110 shadow-lg ring-2 ring-offset-2 ring-offset-background ring-primary' : 'border-transparent hover:scale-105'}`}
+              <button key={c} onClick={() => setColor(c)} aria-label={`Select color ${c}`} aria-pressed={color === c}
+                className={`w-10 h-10 rounded-full border-2 transition-all shadow-sm ${color === c ? 'border-foreground scale-110 shadow-lg ring-2 ring-offset-2 ring-offset-background ring-primary' : 'border-transparent hover:scale-105'}`}
                 style={{ backgroundColor: c }} />
             ))}
           </div>
@@ -225,11 +225,11 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
               {/* Shape toggle */}
               <div className="flex items-center gap-0.5 bg-muted/20 rounded-full p-0.5">
                 <button onClick={() => setIconShape('square')}
-                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold transition-all flex items-center gap-0.5 ${
+                  className={`px-2 py-1 rounded-full text-xs font-bold transition-all flex items-center gap-0.5 ${
                     iconShape === 'square' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                   }`}>🟥 Square</button>
                 <button onClick={() => setIconShape('circle')}
-                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold transition-all flex items-center gap-0.5 ${
+                  className={`px-2 py-1 rounded-full text-xs font-bold transition-all flex items-center gap-0.5 ${
                     iconShape === 'circle' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                   }`}>🔵 Circle</button>
               </div>
@@ -237,7 +237,7 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
               <div className="flex items-center gap-0.5 bg-muted/20 rounded-full p-0.5">
                 {(['sm', 'md', 'lg'] as const).map(size => (
                   <button key={size} onClick={() => setIconSize(size)}
-                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold transition-all ${
+                    className={`px-2 py-1 rounded-full text-xs font-bold transition-all ${
                       iconSize === size ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                     }`}>
                     {size === 'sm' ? 'S' : size === 'md' ? 'M' : 'L'}
@@ -256,19 +256,19 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
               return customIconUrl ? (
                 <div className="relative group">
                   <img src={customIconUrl} alt="Custom icon" className={`${sizeClass} ${shapeClass} object-cover border-2 border-primary/30 shadow-md`} />
-                  <button onClick={() => { setCustomIconUrl(''); setIcon('📚'); }}
-                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
-                    <X className="w-2.5 h-2.5" />
+                  <button onClick={() => { setCustomIconUrl(''); setIcon('📚'); }} aria-label="Remove custom icon"
+                    className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity">
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ) : (
-                <button onClick={() => iconFileRef.current?.click()} disabled={uploadingIcon}
+                <button onClick={() => iconFileRef.current?.click()} disabled={uploadingIcon} aria-label="Upload custom subject icon"
                   className={`${sizeClass} ${shapeClass} border-2 border-dashed border-border/30 flex items-center justify-center hover:border-primary/30 hover:bg-primary/5 transition-all`}>
                   {uploadingIcon ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4 text-muted-foreground" />}
                 </button>
               );
             })()}
-            <span className="text-[10px] text-muted-foreground font-medium">
+            <span className="text-xs text-muted-foreground font-medium">
               {customIconUrl ? 'Custom icon set' : 'Upload custom icon'}
             </span>
           </div>
@@ -281,7 +281,7 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
               <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
                 {SUBJECT_ICONS.map(group => (
                   <div key={group.label}>
-                    <p className="text-[9px] font-bold text-muted-foreground/50 uppercase tracking-wider mb-1">{group.label}</p>
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">{group.label}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {group.icons.map(i => (
                         <button key={i} onClick={() => setIcon(i)}
@@ -336,7 +336,7 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
               return (
                 <div key={ctrl.label} className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{ctrl.label}</span>
+                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{ctrl.label}</span>
                     <button
                       onClick={() => {
                         if (isLinked) {
@@ -352,7 +352,7 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
                           toast('♾️ Linked to universal text size', { duration: 1500 });
                         }
                       }}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all active:scale-95 ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all active:scale-95 ${
                         isLinked
                           ? 'border-primary/30 bg-primary/10 text-primary'
                           : 'border-border/30 bg-card/30 text-muted-foreground hover:border-primary/30 hover:bg-primary/5'
@@ -382,7 +382,7 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
                                 ctrl.set(opt.key);
                               }
                             }}
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border-2 transition-all active:scale-95 ${
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border-2 transition-all active:scale-95 ${
                               preset === opt.key
                                 ? 'border-primary bg-primary/15 text-primary shadow-sm'
                                 : 'border-border/30 bg-card/30 text-muted-foreground hover:border-border/50 hover:bg-muted/20'
@@ -403,7 +403,7 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
                             className="h-7 w-20 text-xs font-mono text-center"
                             placeholder="px"
                           />
-                          <span className="text-[10px] text-muted-foreground font-semibold">px</span>
+                          <span className="text-xs text-muted-foreground font-semibold">px</span>
                           <input
                             type="range"
                             min={8}
@@ -422,7 +422,7 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
           </div>
           {/* Live Preview */}
           <div className="rounded-lg border border-border/20 bg-card/50 p-3 space-y-1.5">
-            <span className="text-[9px] font-bold text-muted-foreground/50 uppercase tracking-widest">Preview</span>
+            <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Preview</span>
             <p className="font-extrabold leading-tight" style={{ fontSize: getPreviewSize(unitFontSize, 'unit'), color: color || 'hsl(var(--foreground))' }}>
               Unit 3: Normal Obstetrics
             </p>

@@ -407,19 +407,19 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                 <h3 className="text-sm font-bold text-foreground leading-tight">Progress Calendar</h3>
                 <div className="flex items-center gap-2 mt-0.5">
                   {calendarSync && (
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/8 border border-primary/15 text-[7px] font-bold text-primary">
-                      <Link2 className="w-2 h-2" /> Synced
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/8 border border-primary/15 text-xs font-bold text-primary">
+                      <Link2 className="w-3 h-3" /> Synced
                     </span>
                   )}
-                  <span className="text-[10px] text-muted-foreground/50 font-medium">{includedCount}/{totalSubjectCount} subjects</span>
+                  <span className="text-xs text-muted-foreground font-medium">{includedCount}/{totalSubjectCount} subjects</span>
                 </div>
               </div>
             </div>
-            <button onClick={() => setShowSubjectSettings(p => !p)}
-              className={`relative p-2 rounded-xl transition-all ${showSubjectSettings ? 'bg-primary/10 text-primary' : 'text-muted-foreground/40 hover:text-muted-foreground hover:bg-muted/15'}`}>
+            <button onClick={() => setShowSubjectSettings(p => !p)} aria-label="Subject calendar settings" aria-expanded={showSubjectSettings}
+              className={`relative w-11 h-11 flex items-center justify-center rounded-xl transition-all ${showSubjectSettings ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-muted/15'}`}>
               <Settings2 className="w-4 h-4" />
               {hasExclusions && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-accent text-accent-foreground text-[7px] font-black flex items-center justify-center border-2 border-background">
+                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-accent text-accent-foreground text-[10px] font-black flex items-center justify-center border-2 border-background">
                   {includedCount}
                 </span>
               )}
@@ -428,13 +428,13 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
 
           {/* Month Nav */}
           <div className="flex items-center justify-between">
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => goMonth(-1)} aria-label="Previous month">
+            <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => goMonth(-1)} aria-label="Previous month">
               <ChevronLeft className="w-4 h-4" />
             </Button>
             <div className="flex items-center gap-2">
               <span className="font-display-digit text-[15px] font-bold text-foreground">{monthName}</span>
               {monthOffset !== 0 && (
-                <Button variant="ghost" size="sm" onClick={jumpToToday} className="h-6 px-2 text-[9px] font-bold text-primary rounded-lg">
+                <Button variant="ghost" size="sm" onClick={jumpToToday} className="h-9 px-3 text-xs font-bold text-primary rounded-lg">
                   Today
                 </Button>
               )}
@@ -443,11 +443,13 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
               <Button
                 variant={rangeMode ? 'default' : 'ghost'}
                 size="icon"
-                className={`h-8 w-8 ${rangeApplied ? 'ring-1 ring-accent/40' : ''}`}
+                aria-label="Toggle date range selection"
+                aria-pressed={rangeMode}
+                className={`h-11 w-11 ${rangeApplied ? 'ring-1 ring-accent/40' : ''}`}
                 onClick={() => { if (rangeMode) setRangeMode(false); else { setRangeMode(true); setSelectedDate(null); } }}>
                 <CalendarRange className="w-4 h-4" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => goMonth(1)} aria-label="Next month">
+              <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => goMonth(1)} aria-label="Next month">
                 <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
@@ -458,13 +460,13 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
         <div className="px-4 pb-3 flex items-center gap-2 overflow-x-auto scrollbar-hide">
           <div className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl whitespace-nowrap shrink-0 ${streakData.current >= 7 ? 'bg-chart-4/10 border border-chart-4/15' : 'bg-primary/8 border border-primary/12'}`}>
             <AnimatedStreakNumber value={streakData.current} size="sm" showFire={false} />
-            <span className="text-[10px] font-bold text-primary">🔥</span>
+            <span className="text-xs font-bold text-primary">🔥</span>
           </div>
-          <div className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-accent/8 border border-accent/12 whitespace-nowrap shrink-0">
-            <span className="text-[10px] font-bold text-accent">🏆 {streakData.best}d best</span>
+          <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-accent/10 border border-accent/20 whitespace-nowrap shrink-0">
+            <span className="text-xs font-bold text-accent-ink">🏆 {streakData.best}d best</span>
           </div>
-          <div className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-secondary/8 border border-secondary/12 whitespace-nowrap shrink-0 ml-auto">
-            <span className="text-[10px] font-bold text-secondary">{monthStats.weeklyConsistency}% weekly</span>
+          <div className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-secondary/10 border border-secondary/20 whitespace-nowrap shrink-0 ml-auto">
+            <span className="text-xs font-bold text-secondary">{monthStats.weeklyConsistency}% weekly</span>
           </div>
         </div>
 
@@ -504,12 +506,12 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
         <AnimatePresence>
           {rangeApplied && hasRange && rangeSummary && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="mx-4 mb-3 flex items-center justify-center gap-3 px-3 py-2 rounded-xl bg-accent/6 border border-accent/15">
-              <span className="text-[10px] font-bold text-accent">✅ {rangeSummary.topicsDone}</span>
-              <span className="w-px h-3 bg-accent/15" />
-              <span className="text-[10px] font-bold text-primary font-mono">⏱ {formatStudyTime(rangeSummary.totalMins)}</span>
-              <span className="w-px h-3 bg-accent/15" />
-              <span className="text-[10px] font-bold text-secondary">🔥 {rangeSummary.activeDays}d</span>
+              className="mx-4 mb-3 flex items-center justify-center gap-3 px-3 py-2 rounded-xl bg-accent/10 border border-accent/20">
+              <span className="text-xs font-bold text-accent-ink">✅ {rangeSummary.topicsDone}</span>
+              <span className="w-px h-3 bg-accent/20" />
+              <span className="text-xs font-bold text-primary font-mono">⏱ {formatStudyTime(rangeSummary.totalMins)}</span>
+              <span className="w-px h-3 bg-accent/20" />
+              <span className="text-xs font-bold text-secondary">🔥 {rangeSummary.activeDays}d</span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -517,10 +519,10 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
         {/* ── EMPTY STATE ── */}
         {filteredSubjects.length === 0 && (
           <div className="mx-4 mb-4 rounded-2xl border border-border/15 bg-card/20 p-6 text-center space-y-2">
-            <EyeOff className="w-6 h-6 text-muted-foreground/30 mx-auto" />
-            <p className="text-sm font-bold text-foreground/60">No Subjects Visible</p>
+            <EyeOff className="w-6 h-6 text-muted-foreground mx-auto" />
+            <p className="text-sm font-bold text-foreground/75">No Subjects Visible</p>
             <button onClick={() => setExcludedSubjects(new Set())}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary/10 border border-primary/15 text-[11px] font-bold text-primary active:scale-95">
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-full bg-primary/10 border border-primary/20 text-xs font-bold text-primary active:scale-95">
               <Eye className="w-3.5 h-3.5" /> Show All
             </button>
           </div>
@@ -529,7 +531,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
         {/* ── WEEKDAY HEADERS ── */}
         <div className="grid grid-cols-7 gap-0.5 px-3 mb-1">
           {weekDays.map((d, i) => (
-            <div key={i} className={`text-[9px] text-center font-black uppercase tracking-wider ${i >= 5 ? 'text-primary/75' : 'text-muted-foreground/70'}`}>{d}</div>
+            <div key={i} className={`text-xs text-center font-black uppercase tracking-wider ${i >= 5 ? 'text-primary' : 'text-muted-foreground'}`}>{d}</div>
           ))}
         </div>
 
@@ -597,16 +599,16 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                       }`}>{cd.day}</span>
 
                       {effectiveMins > 0 && (
-                        <span className={`relative z-10 text-[7px] font-bold font-mono leading-none mt-0.5 px-1 py-[1px] rounded ${
-                          isAdjacentMonth ? 'text-secondary/40' :
-                          intensity >= 3 ? 'text-primary-foreground/80' : 'text-secondary'
+                        <span className={`relative z-10 text-[10px] font-bold font-mono leading-none mt-0.5 px-1 py-[1px] rounded ${
+                          isAdjacentMonth ? 'text-muted-foreground' :
+                          intensity >= 3 ? 'text-primary-foreground' : 'text-secondary'
                         }`}>
                           {effectiveMins >= 60 ? `${Math.floor(effectiveMins / 60)}h` : `${effectiveMins}m`}
                         </span>
                       )}
 
                       {moodEmoji && effectiveMins > 0 && !isAdjacentMonth && (
-                        <span className="relative z-10 text-[8px] leading-none mt-px">{moodEmoji}</span>
+                        <span className="relative z-10 text-[10px] leading-none mt-px">{moodEmoji}</span>
                       )}
 
                       {data && data.topics.length > 0 && (
@@ -627,14 +629,14 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                               {ex.iconUrl ? (
                                 <img src={ex.iconUrl} alt="" className="w-full h-full object-cover" />
                               ) : (
-                                <span className="text-[7px] leading-none">{ex.emoji}</span>
+                                <span className="text-[10px] leading-none">{ex.emoji}</span>
                               )}
                             </div>
                           ))}
                         </div>
                       )}
                       {pendingTodos > 0 && !isAdjacentMonth && (
-                        <span className="absolute top-0 left-0 min-w-[12px] h-3 px-0.5 rounded-full bg-destructive text-destructive-foreground text-[6px] font-bold flex items-center justify-center border border-background">
+                        <span className="absolute top-0 left-0 min-w-[14px] h-3.5 px-0.5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center border border-background">
                           {pendingTodos}
                         </span>
                       )}
@@ -645,14 +647,14 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
 
               {/* Weekly summary */}
               {(weekStats[wi].topics > 0 || weekStats[wi].mins > 0) && (
-                <div className="flex items-center gap-2 py-[3px] px-2 rounded-lg my-[1px]">
-                  <span className={`text-[8px] font-mono font-black w-5 shrink-0 ${week.some(c => c.dateStr === today) ? 'text-primary' : 'text-muted-foreground/45'}`}>W{wi + 1}</span>
+                <div className="flex items-center gap-2 py-1 px-2 rounded-lg my-[1px]">
+                  <span className={`text-xs font-mono font-black w-6 shrink-0 ${week.some(c => c.dateStr === today) ? 'text-primary' : 'text-muted-foreground'}`}>W{wi + 1}</span>
                   <div className="flex-1 h-1 rounded-full bg-muted/20 overflow-hidden">
-                    <div className={`h-full rounded-full ${week.some(c => c.dateStr === today) ? 'bg-primary' : 'bg-primary/45'}`}
+                    <div className={`h-full rounded-full ${week.some(c => c.dateStr === today) ? 'bg-primary' : 'bg-primary/55'}`}
                       style={{ width: `${Math.min(100, (weekStats[wi].mins / Math.max(1, ...weekStats.map(w => w.mins))) * 100)}%` }} />
                   </div>
-                  {weekStats[wi].topics > 0 && <span className="text-[9px] font-mono font-bold text-primary/70">{weekStats[wi].topics}t</span>}
-                  {weekStats[wi].mins > 0 && <span className="text-[9px] font-mono font-bold text-secondary/80">{formatStudyTime(weekStats[wi].mins)}</span>}
+                  {weekStats[wi].topics > 0 && <span className="text-xs font-mono font-bold text-primary">{weekStats[wi].topics}t</span>}
+                  {weekStats[wi].mins > 0 && <span className="text-xs font-mono font-bold text-secondary">{formatStudyTime(weekStats[wi].mins)}</span>}
                 </div>
               )}
             </Fragment>
@@ -662,29 +664,29 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
 
         {/* ── MONTH INSIGHTS ── */}
         <div className="px-3 pb-3">
-          <div className="grid grid-cols-4 gap-1.5">
-            <div className="rounded-xl border border-border/10 bg-card/35 px-2 py-2 min-w-0">
-              <p className="text-[8px] font-black uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1"><Timer className="w-2.5 h-2.5" />Study</p>
-              <p className="text-[14px] font-black font-mono text-foreground leading-tight truncate">{formatStudyTime(monthStats.totalMins)}</p>
-              <p className="text-[9px] font-semibold text-muted-foreground truncate">{insights.activeDays > 0 ? `~${formatStudyTime(Math.round(monthStats.totalMins / insights.activeDays))}/day` : 'this month'}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <div className="rounded-xl border border-border/15 bg-card/35 px-2.5 py-2 min-w-0">
+              <p className="text-xs font-black uppercase tracking-[0.08em] text-muted-foreground flex items-center gap-1"><Timer className="w-3 h-3" />Study</p>
+              <p className="text-sm font-black font-mono text-foreground leading-tight truncate mt-0.5">{formatStudyTime(monthStats.totalMins)}</p>
+              <p className="text-xs font-semibold text-muted-foreground truncate">{insights.activeDays > 0 ? `~${formatStudyTime(Math.round(monthStats.totalMins / insights.activeDays))}/day` : 'this month'}</p>
             </div>
-            <div className="rounded-xl border border-border/10 bg-card/35 px-2 py-2 min-w-0">
-              <p className="text-[8px] font-black uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1"><CheckCheck className="w-2.5 h-2.5" />Topics</p>
-              <p className="text-[14px] font-black font-mono text-foreground leading-tight">{monthStats.totalDone}</p>
-              <p className="text-[9px] font-semibold text-muted-foreground truncate">completed</p>
+            <div className="rounded-xl border border-border/15 bg-card/35 px-2.5 py-2 min-w-0">
+              <p className="text-xs font-black uppercase tracking-[0.08em] text-muted-foreground flex items-center gap-1"><CheckCheck className="w-3 h-3" />Topics</p>
+              <p className="text-sm font-black font-mono text-foreground leading-tight mt-0.5">{monthStats.totalDone}</p>
+              <p className="text-xs font-semibold text-muted-foreground truncate">completed</p>
             </div>
-            <div className="rounded-xl border border-border/10 bg-card/35 px-2 py-2 min-w-0">
-              <p className="text-[8px] font-black uppercase tracking-[0.12em] text-muted-foreground/60 flex items-center gap-1"><CalendarCheck className="w-2.5 h-2.5" />Active</p>
-              <p className="text-[14px] font-black font-mono text-foreground leading-tight">{insights.activeDays}<span className="text-[9px] text-muted-foreground font-semibold">/{monthOffset === 0 ? insights.elapsed : insights.daysInMonth}</span></p>
+            <div className="rounded-xl border border-border/15 bg-card/35 px-2.5 py-2 min-w-0">
+              <p className="text-xs font-black uppercase tracking-[0.08em] text-muted-foreground flex items-center gap-1"><CalendarCheck className="w-3 h-3" />Active</p>
+              <p className="text-sm font-black font-mono text-foreground leading-tight mt-0.5">{insights.activeDays}<span className="text-xs text-muted-foreground font-semibold">/{monthOffset === 0 ? insights.elapsed : insights.daysInMonth}</span></p>
               <div className="h-1 rounded-full bg-muted/25 mt-1 overflow-hidden">
                 <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.min(100, (insights.activeDays / (monthOffset === 0 ? insights.elapsed : insights.daysInMonth)) * 100)}%` }} />
               </div>
             </div>
             <button type="button" disabled={!insights.bestDate} onClick={() => insights.bestDate && setSelectedDate(insights.bestDate)}
-              className="rounded-xl border border-chart-4/20 bg-chart-4/8 px-2 py-2 min-w-0 text-left active:scale-95 transition-transform disabled:opacity-60">
-              <p className="text-[8px] font-black uppercase tracking-[0.12em] text-chart-4 flex items-center gap-1"><Trophy className="w-2.5 h-2.5" />Best day</p>
-              <p className="text-[14px] font-black font-mono text-foreground leading-tight truncate">{insights.bestMins > 0 ? formatStudyTime(insights.bestMins) : '—'}</p>
-              <p className="text-[9px] font-semibold text-muted-foreground truncate">{insights.bestDate ? formatDate(insights.bestDate).replace(/,? \d{4}$/, '') : 'no data'}</p>
+              className="rounded-xl border border-chart-4/25 bg-chart-4/8 px-2.5 py-2 min-w-0 text-left active:scale-95 transition-transform disabled:opacity-60">
+              <p className="text-xs font-black uppercase tracking-[0.08em] text-chart-4 flex items-center gap-1"><Trophy className="w-3 h-3" />Best day</p>
+              <p className="text-sm font-black font-mono text-foreground leading-tight truncate mt-0.5">{insights.bestMins > 0 ? formatStudyTime(insights.bestMins) : '—'}</p>
+              <p className="text-xs font-semibold text-muted-foreground truncate">{insights.bestDate ? formatDate(insights.bestDate).replace(/,? \d{4}$/, '') : 'no data'}</p>
             </button>
           </div>
         </div>
@@ -693,11 +695,11 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
         <div className="px-4 pb-3 pt-1 border-t border-border/8">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="text-[8px] text-muted-foreground/40">Less</span>
-              {intensityColors.map((c, i) => <div key={i} className={`w-3 h-3 rounded ${c} border border-border/5`} />)}
-              <span className="text-[8px] text-muted-foreground/40">More</span>
+              <span className="text-xs text-muted-foreground">Less</span>
+              {intensityColors.map((c, i) => <div key={i} className={`w-3 h-3 rounded ${c} border border-border/15`} />)}
+              <span className="text-xs text-muted-foreground">More</span>
             </div>
-            <div className="flex items-center gap-2 text-[8px] font-semibold text-muted-foreground/50">
+            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
               <span>&lt;30m</span><span>·</span><span>1h</span><span>·</span><span>2h+</span>
             </div>
           </div>
@@ -706,13 +708,13 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
         {/* ── RANGE INDICATOR ── */}
         {rangeApplied && hasRange && (
           <div className="px-4 pb-3 flex items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/6 border border-accent/12 text-[9px] font-semibold text-accent">
-              <CalendarRange className="w-3 h-3" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/10 border border-accent/20 text-xs font-semibold text-accent-ink">
+              <CalendarRange className="w-3.5 h-3.5" />
               {formatDate(rangeFrom)} — {formatDate(rangeTo)}
             </span>
             <button onClick={() => { setRangeFrom(''); setRangeTo(''); setRangeApplied(false); setUserOverride(false); }}
-              className="flex items-center gap-0.5 px-2 py-1 rounded-full text-[9px] font-bold text-destructive/60 hover:text-destructive transition-colors">
-              <X className="w-3 h-3" /> Clear
+              className="flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-full text-xs font-bold text-destructive hover:bg-destructive/10 transition-colors">
+              <X className="w-3.5 h-3.5" /> Clear
             </button>
           </div>
         )}
@@ -802,14 +804,14 @@ function SubjectSettings({ subjects, excludedSubjects, toggleExclude, setExclude
       <div className="px-3.5 py-2.5 bg-gradient-to-r from-accent/10 to-primary/5 border-b border-border/10">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Settings2 className="w-3.5 h-3.5 text-accent" />
-            <span className="text-[10px] font-bold text-foreground uppercase tracking-wider">Visibility · {includedCount}/{totalSubjectCount}</span>
+            <Settings2 className="w-3.5 h-3.5 text-accent-ink" />
+            <span className="text-xs font-bold text-foreground uppercase tracking-wider">Visibility · {includedCount}/{totalSubjectCount}</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <button onClick={() => setExcludedSubjects(new Set())} className="text-[9px] font-bold px-2 py-1 rounded-full bg-secondary/10 text-secondary hover:bg-secondary/15 transition-colors">
+            <button onClick={() => setExcludedSubjects(new Set())} className="text-xs font-bold px-2.5 py-1.5 min-h-[36px] rounded-full bg-secondary/10 text-secondary hover:bg-secondary/15 transition-colors">
               <Eye className="w-3 h-3 inline mr-0.5" /> All
             </button>
-            <button onClick={() => setExcludedSubjects(new Set(subjects.map((s: any) => s.id)))} className="text-[9px] font-bold px-2 py-1 rounded-full bg-muted/15 text-muted-foreground hover:bg-muted/25 transition-colors">
+            <button onClick={() => setExcludedSubjects(new Set(subjects.map((s: any) => s.id)))} className="text-xs font-bold px-2.5 py-1.5 min-h-[36px] rounded-full bg-muted/20 text-muted-foreground hover:bg-muted/30 transition-colors">
               <EyeOff className="w-3 h-3 inline mr-0.5" /> None
             </button>
           </div>
@@ -820,13 +822,13 @@ function SubjectSettings({ subjects, excludedSubjects, toggleExclude, setExclude
       <div className="px-3.5 py-2.5 border-b border-border/8 bg-card/15">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            {calendarSync ? <Link2 className="w-3.5 h-3.5 text-primary" /> : <Unlink2 className="w-3.5 h-3.5 text-muted-foreground/40" />}
+            {calendarSync ? <Link2 className="w-3.5 h-3.5 text-primary" /> : <Unlink2 className="w-3.5 h-3.5 text-muted-foreground" />}
             <div>
-              <span className="text-[10px] font-bold text-foreground">Analytics Sync</span>
-              <span className="text-[8px] text-muted-foreground/50 block">{calendarSync ? 'Linked' : 'Independent'}</span>
+              <span className="text-xs font-bold text-foreground">Analytics Sync</span>
+              <span className="text-xs text-muted-foreground block">{calendarSync ? 'Linked' : 'Independent'}</span>
             </div>
           </div>
-          <motion.button whileTap={{ scale: 0.92 }}
+          <motion.button whileTap={{ scale: 0.92 }} role="switch" aria-checked={calendarSync} aria-label="Toggle Analytics Sync"
             onClick={() => {
               const newVal = !calendarSync;
               setCalendarSync(newVal);
@@ -837,9 +839,9 @@ function SubjectSettings({ subjects, excludedSubjects, toggleExclude, setExclude
                 setMonthOffset((t.getFullYear() - n.getFullYear()) * 12 + (t.getMonth() - n.getMonth()));
               }
             }}
-            className={`w-10 h-5 rounded-full flex items-center px-0.5 transition-all ${calendarSync ? 'bg-primary/25 border border-primary/35' : 'bg-muted/25 border border-border/15'}`}>
+            className={`w-11 h-6 rounded-full flex items-center px-0.5 transition-all ${calendarSync ? 'bg-primary/25 border border-primary/35' : 'bg-muted/25 border border-border/20'}`}>
             <motion.div animate={{ x: calendarSync ? 18 : 0 }} transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-              className={`w-4 h-4 rounded-full shadow-sm ${calendarSync ? 'bg-primary' : 'bg-muted-foreground/30'}`} />
+              className={`w-4 h-4 rounded-full shadow-sm ${calendarSync ? 'bg-primary' : 'bg-muted-foreground/50'}`} />
           </motion.button>
         </div>
       </div>
@@ -850,19 +852,19 @@ function SubjectSettings({ subjects, excludedSubjects, toggleExclude, setExclude
           <div className="flex items-center gap-2">
             <CalendarDays className="w-3.5 h-3.5 text-secondary" />
             <div>
-              <span className="text-[10px] font-bold text-foreground">Complete Week</span>
-              <span className="text-[8px] text-muted-foreground/50 block">{completeWeek ? 'Full 7-day grid' : 'Current month only'}</span>
+              <span className="text-xs font-bold text-foreground">Complete Week</span>
+              <span className="text-xs text-muted-foreground block">{completeWeek ? 'Full 7-day grid' : 'Current month only'}</span>
             </div>
           </div>
-          <motion.button whileTap={{ scale: 0.92 }}
+          <motion.button whileTap={{ scale: 0.92 }} role="switch" aria-checked={completeWeek} aria-label="Toggle Complete Week view"
             onClick={() => {
               const newVal = !completeWeek;
               localStorage.setItem('nursetrack-complete-week', String(newVal));
               setCompleteWeek(newVal);
             }}
-            className={`w-10 h-5 rounded-full flex items-center px-0.5 transition-all ${completeWeek ? 'bg-secondary/25 border border-secondary/35' : 'bg-muted/25 border border-border/15'}`}>
+            className={`w-11 h-6 rounded-full flex items-center px-0.5 transition-all ${completeWeek ? 'bg-secondary/25 border border-secondary/35' : 'bg-muted/25 border border-border/20'}`}>
             <motion.div animate={{ x: completeWeek ? 18 : 0 }} transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-              className={`w-4 h-4 rounded-full shadow-sm ${completeWeek ? 'bg-secondary' : 'bg-muted-foreground/30'}`} />
+              className={`w-4 h-4 rounded-full shadow-sm ${completeWeek ? 'bg-secondary' : 'bg-muted-foreground/50'}`} />
           </motion.button>
         </div>
       </div>
@@ -874,11 +876,11 @@ function SubjectSettings({ subjects, excludedSubjects, toggleExclude, setExclude
           const done = allT.filter((t: any) => t.completed).length;
           return (
             <button key={s.id} onClick={() => toggleExclude(s.id)}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all ${isExcluded ? 'opacity-35' : 'hover:bg-card/40'}`}>
-              <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${isExcluded ? 'opacity-30' : 'shadow-[0_0_4px_currentColor]'}`}
+              className={`w-full flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] rounded-xl transition-all ${isExcluded ? 'opacity-50' : 'hover:bg-card/40'}`}>
+              <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${isExcluded ? 'opacity-40' : 'shadow-[0_0_4px_currentColor]'}`}
                 style={{ backgroundColor: s.color, color: readableInk(s.color) }} />
-              <span className={`text-[11px] font-semibold flex-1 text-left truncate ${isExcluded ? 'text-muted-foreground line-through' : 'text-foreground'}`}>{s.shortName}</span>
-              <span className="text-[8px] font-mono text-muted-foreground/50">{done}/{allT.length}</span>
+              <span className={`text-xs font-semibold flex-1 text-left truncate ${isExcluded ? 'text-muted-foreground line-through' : 'text-foreground'}`}>{s.shortName}</span>
+              <span className="text-xs font-mono text-muted-foreground">{done}/{allT.length}</span>
             </button>
           );
         })}
@@ -890,11 +892,11 @@ function SubjectSettings({ subjects, excludedSubjects, toggleExclude, setExclude
 /* ── Range Mode Panel ── */
 function RangeModePanel({ rangeFrom, rangeTo, hasRange, rangeDays, setRangeFrom, setRangeTo, setRangeApplied, setRangeMode, setSelectedDate, setUserOverride, setMonthOffset }: any) {
   return (
-    <div className="mx-4 mb-3 rounded-2xl overflow-hidden border border-accent/20 bg-accent/5 shadow-md">
+    <div className="mx-4 mb-3 rounded-2xl overflow-hidden border border-accent/25 bg-accent/5 shadow-md">
       <div className="p-3 space-y-2.5">
         <div className="flex items-center gap-2">
-          <CalendarRange className="w-3.5 h-3.5 text-accent" />
-          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+          <CalendarRange className="w-3.5 h-3.5 text-accent-ink" />
+          <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
             {!rangeFrom ? 'Tap start date' : !rangeTo ? 'Tap end date' : 'Range selected'}
           </span>
         </div>
@@ -909,13 +911,13 @@ function RangeModePanel({ rangeFrom, rangeTo, hasRange, rangeDays, setRangeFrom,
               setRangeApplied(true); setRangeMode(false); setSelectedDate(null); setUserOverride(true);
               const n = new Date();
               setMonthOffset((from.getFullYear() - n.getFullYear()) * 12 + (from.getMonth() - n.getMonth()));
-            }} className="text-[10px] h-7 rounded-full font-semibold px-2.5">{p.label}</Button>
+            }} className="text-xs h-9 rounded-full font-semibold px-3">{p.label}</Button>
           ))}
         </div>
-        {rangeFrom && <p className="text-[10px] font-semibold text-accent text-center">{hasRange ? `${formatDate(rangeFrom)} — ${formatDate(rangeTo)}` : `Start: ${formatDate(rangeFrom)}`}</p>}
+        {rangeFrom && <p className="text-xs font-semibold text-accent-ink text-center">{hasRange ? `${formatDate(rangeFrom)} — ${formatDate(rangeTo)}` : `Start: ${formatDate(rangeFrom)}`}</p>}
         {hasRange && (
           <div className="flex justify-center">
-            <span className="text-[10px] font-bold text-primary bg-primary/8 px-2.5 py-1 rounded-full border border-primary/15">{rangeDays} day{rangeDays !== 1 ? 's' : ''}</span>
+            <span className="text-xs font-bold text-primary bg-primary/8 px-3 py-1 rounded-full border border-primary/15">{rangeDays} day{rangeDays !== 1 ? 's' : ''}</span>
           </div>
         )}
         <div className="flex items-center gap-2 justify-center">
@@ -925,9 +927,9 @@ function RangeModePanel({ rangeFrom, rangeTo, hasRange, rangeDays, setRangeFrom,
               const t = new Date(rangeFrom + 'T12:00:00'); const n = new Date();
               setMonthOffset((t.getFullYear() - n.getFullYear()) * 12 + (t.getMonth() - n.getMonth()));
             }
-          }} className="h-7 px-4 text-[10px] font-bold rounded-full">✓ Apply</Button>
+          }} className="h-9 px-4 text-xs font-bold rounded-full">✓ Apply</Button>
           <Button size="sm" variant="ghost" onClick={() => { setRangeFrom(''); setRangeTo(''); setRangeApplied(false); setRangeMode(false); setUserOverride(false); }}
-            className="h-7 px-3 text-[10px] font-bold rounded-full text-destructive hover:text-destructive">
+            className="h-9 px-3 text-xs font-bold rounded-full text-destructive hover:text-destructive">
             <X className="w-3 h-3 mr-0.5" /> Clear
           </Button>
         </div>

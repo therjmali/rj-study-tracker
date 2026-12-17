@@ -109,25 +109,25 @@ export default function SubjectRevisionCard({ subject, activeRound, onRoundChang
             <span className="flex items-center gap-1 min-w-0">
               {stats.rounds.map(r => (
                 <span key={r.key} title={`${r.key}: ${r.done}/${stats.completedTopics} · ${r.pct}%`}
-                  className={`px-1.5 h-5 inline-flex items-center rounded-md border text-[9px] font-black ${chipTone(r.pct)}`}>
+                  className={`px-2 h-6 inline-flex items-center rounded-md border text-xs font-black ${chipTone(r.pct)}`}>
                   {r.key}
                 </span>
               ))}
             </span>
             <span className="ml-auto flex items-center gap-2 shrink-0">
-              <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-chart-5 whitespace-nowrap">
+              <span className="flex items-center gap-1 text-xs font-mono font-bold text-chart-5 whitespace-nowrap">
                 <Clock className="w-3 h-3 shrink-0" />{formatStudyTime(stats.totalTime)}
               </span>
               {open ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
             </span>
           </button>
           <button type="button" onClick={() => setFilterOpen(p => !p)} aria-label="Filter revision statistics" aria-expanded={filterOpen}
-            className={`relative shrink-0 w-8 h-8 rounded-xl border flex items-center justify-center active:scale-90 transition-all ${
-              filterOpen || activeCount > 0 ? 'bg-primary/10 border-primary/30 text-primary' : 'bg-muted/20 border-border/15 text-muted-foreground'
+            className={`relative shrink-0 w-10 h-10 rounded-xl border flex items-center justify-center active:scale-90 transition-all ${
+              filterOpen || activeCount > 0 ? 'bg-primary/10 border-primary/30 text-primary' : 'bg-muted/20 border-border/20 text-muted-foreground'
             }`}>
-            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <SlidersHorizontal className="w-4 h-4" />
             {activeCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-black flex items-center justify-center">{activeCount}</span>
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-black flex items-center justify-center">{activeCount}</span>
             )}
           </button>
         </div>
@@ -141,17 +141,17 @@ export default function SubjectRevisionCard({ subject, activeRound, onRoundChang
                 <div className="flex items-center justify-between">
                   <span className={LABEL}>Narrow revision stats</span>
                   {activeCount > 0 && (
-                    <button type="button" onClick={() => setFilters(NO_FILTERS)} className="text-[10px] font-black text-primary active:scale-95">Reset</button>
+                    <button type="button" onClick={() => setFilters(NO_FILTERS)} className="text-xs font-black text-primary active:scale-95">Reset</button>
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <p className="text-[9px] font-black uppercase tracking-[0.14em] text-muted-foreground/60">Status</p>
+                  <p className="text-xs font-black uppercase tracking-[0.12em] text-muted-foreground">Status</p>
                   <div className="flex flex-wrap gap-1.5">
                     {STATUS_OPTIONS.map(o => {
                       const on = filters.status === o.id;
                       return (
                         <button key={o.id} type="button" onClick={() => setFilters(f => ({ ...f, status: o.id }))}
-                          className={`h-8 px-3 rounded-full border text-[11px] font-bold flex items-center gap-1.5 active:scale-95 transition-all ${on ? 'bg-primary text-primary-foreground border-primary shadow-sm' : 'bg-muted/15 border-border/15 text-muted-foreground'}`}>
+                          className={`h-9 px-3 rounded-full border text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all ${on ? 'bg-primary text-primary-foreground border-primary shadow-sm' : 'bg-muted/15 border-border/20 text-muted-foreground'}`}>
                           <span>{o.emoji}</span>{o.label}
                         </button>
                       );
@@ -159,15 +159,15 @@ export default function SubjectRevisionCard({ subject, activeRound, onRoundChang
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <p className="text-[9px] font-black uppercase tracking-[0.14em] text-muted-foreground/60">
-                    Round <span className="normal-case tracking-normal font-semibold text-muted-foreground/45">· {filters.round === 'any' ? 'across all rounds' : ROUND_NAME[filters.round]}</span>
+                  <p className="text-xs font-black uppercase tracking-[0.12em] text-muted-foreground">
+                    Round <span className="normal-case tracking-normal font-semibold text-muted-foreground">· {filters.round === 'any' ? 'across all rounds' : ROUND_NAME[filters.round]}</span>
                   </p>
                   <div className="grid grid-cols-5 gap-1.5">
                     {(['any', ...REVISION_KEYS] as ('any' | RevisionKey)[]).map(r => {
                       const on = filters.round === r;
                       return (
                         <button key={r} type="button" onClick={() => setFilters(f => ({ ...f, round: r }))}
-                          className={`h-8 rounded-xl border text-[11px] font-black active:scale-95 transition-all ${on ? 'bg-secondary/15 border-secondary/40 text-secondary' : 'bg-muted/15 border-border/15 text-muted-foreground'}`}>
+                          className={`h-9 rounded-xl border text-xs font-black active:scale-95 transition-all ${on ? 'bg-secondary/15 border-secondary/40 text-secondary' : 'bg-muted/15 border-border/20 text-muted-foreground'}`}>
                           {r === 'any' ? 'Any' : r}
                         </button>
                       );
@@ -175,7 +175,7 @@ export default function SubjectRevisionCard({ subject, activeRound, onRoundChang
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <p className="text-[9px] font-black uppercase tracking-[0.14em] text-muted-foreground/60">Topic</p>
+                  <p className="text-xs font-black uppercase tracking-[0.12em] text-muted-foreground">Topic</p>
                   <div className="flex flex-wrap gap-1.5">
                     {(['Easy', 'Medium', 'Hard'] as Diff[]).map(d => {
                       const on = filters.diffs.includes(d);
@@ -356,8 +356,8 @@ function RevisionBody({ subject, stats, activeRound, onRoundChange, onOpenTopicD
               className={`relative rounded-xl px-1 py-1.5 border text-center transition-all active:scale-95 ${
                 active ? `${ROUND_STYLE[r.key].badge} shadow-sm` : 'bg-muted/20 border-border/10 text-muted-foreground'
               }`}>
-              <span className="block text-[11px] font-black leading-none">{r.key}</span>
-              <span className="block text-[9px] font-mono font-bold mt-1 opacity-80">{r.pct}%</span>
+              <span className="block text-xs font-black leading-none">{r.key}</span>
+              <span className="block text-xs font-mono font-bold mt-1 opacity-85">{r.pct}%</span>
               {activeRound === r.key && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-accent" />}
             </button>
           );
@@ -378,7 +378,7 @@ function RevisionBody({ subject, stats, activeRound, onRoundChange, onOpenTopicD
             </div>
           ))}
         </div>
-        <p className="text-center text-[9px] font-bold text-muted-foreground/45 mt-1.5 tracking-wide">‹ Swipe left or right to switch round ›</p>
+        <p className="text-center text-xs font-bold text-muted-foreground mt-1.5 tracking-wide">‹ Swipe left or right to switch round ›</p>
       </div>
     </div>
   );
@@ -444,11 +444,11 @@ function RoundCard({ round: r, completedTopics, isFiltered, onToggleFilter, onOp
           <div className="flex items-center justify-between gap-2">
             <span className={LABEL}>Next up · {r.key}</span>
             {r.readyCount > r.nextUp.length && (
-              <span className="text-[9px] font-bold text-muted-foreground/50">+{r.readyCount - r.nextUp.length} more</span>
+              <span className="text-xs font-bold text-muted-foreground">+{r.readyCount - r.nextUp.length} more</span>
             )}
           </div>
           {r.nextUp.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground/70 font-medium text-center py-2">
+            <p className="text-xs text-muted-foreground font-medium text-center py-2">
               {finished
                 ? `🎉 ${r.key} is done for every completed topic`
                 : `${r.left} ${r.left === 1 ? 'topic needs' : 'topics need'} an earlier round first`}
@@ -457,12 +457,12 @@ function RoundCard({ round: r, completedTopics, isFiltered, onToggleFilter, onOp
             <div className="space-y-1">
               {r.nextUp.map(item => (
                 <button key={item.topic.id} type="button" onClick={() => onOpenTopic(item.topic, item.unitId)}
-                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl bg-card/50 border border-border/10 hover:bg-card/70 active:scale-[0.98] transition-all text-left group">
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl bg-card/50 border border-border/15 hover:bg-card/70 active:scale-[0.98] transition-all text-left group">
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-semibold text-foreground break-words group-hover:text-primary transition-colors">{getCleanName(item.topic.name)}</p>
-                    <p className="text-[9px] text-muted-foreground/60 truncate">{item.unitName}{item.inProgress ? ' · in progress' : ''}</p>
+                    <p className="text-xs text-muted-foreground truncate">{item.unitName}{item.inProgress ? ' · in progress' : ''}</p>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/30 group-hover:text-primary/60 shrink-0" />
+                  <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/60 group-hover:text-primary shrink-0" />
                 </button>
               ))}
             </div>
@@ -474,11 +474,11 @@ function RoundCard({ round: r, completedTopics, isFiltered, onToggleFilter, onOp
           <div className="flex items-center justify-between gap-2">
             <span className={LABEL}>Least revised units</span>
             {r.unitsPending > r.units.length && (
-              <span className="text-[9px] font-bold text-muted-foreground/50">+{r.unitsPending - r.units.length} more</span>
+              <span className="text-xs font-bold text-muted-foreground">+{r.unitsPending - r.units.length} more</span>
             )}
           </div>
           {r.units.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground/70 font-medium text-center py-1.5">Every unit has finished {r.key} ✓</p>
+            <p className="text-xs text-muted-foreground font-medium text-center py-1.5">Every unit has finished {r.key} ✓</p>
           ) : (
             <div className="space-y-1">
               {r.units.map(u => (

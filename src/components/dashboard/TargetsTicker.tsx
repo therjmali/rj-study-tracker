@@ -10,6 +10,7 @@ import { getCurrentWeekStart, getCurrentMonthStart, formatStudyHours, getEffecti
 import { useToday } from '../../hooks/useToday';
 import { useStreak } from '../../hooks/useStreak';
 import { completionsOn, completionsInRange } from '../../lib/topicActivity';
+import { getMonthlyTopicGoal } from '../../lib/goalTargets';
 
 interface Props {
   studyGoals: StudyGoals;
@@ -115,11 +116,12 @@ export default function TargetsTicker({ studyGoals, subjects, dailyLogs, exams, 
   useEffect(() => { localStorage.setItem(TICKER_KEY, JSON.stringify(tickerPrefs)); }, [tickerPrefs]);
   const togglePref = (key: TickerItem) => setTickerPrefs(p => ({ ...p, [key]: !p[key] }));
 
+  const monthlyTopicTarget = getMonthlyTopicGoal(studyGoals);
   const tickerItems: { key: TickerItem; label: string; emoji: string; text: string }[] = [
     { key: 'dailyTopics', label: 'Daily Topics', emoji: '📅', text: `Daily: ${stats.todayT}/${studyGoals.dailyTopics} topics (${pct(stats.todayT, studyGoals.dailyTopics)}%)` },
     { key: 'dailyHours', label: 'Daily Hours', emoji: '⏱️', text: `${formatStudyHours(todayHours)}/${formatStudyHours(studyGoals.dailyHours)} studied` },
     { key: 'weekly', label: 'Weekly Progress', emoji: '📆', text: `Weekly: ${stats.weekT}/${studyGoals.weeklyTopics} (${pct(stats.weekT, studyGoals.weeklyTopics)}%)` },
-    { key: 'monthly', label: 'Monthly Progress', emoji: '🗓️', text: `Monthly: ${stats.monthT}/${studyGoals.monthlyTopics} (${pct(stats.monthT, studyGoals.monthlyTopics)}%)` },
+    { key: 'monthly', label: 'Monthly Progress', emoji: '🗓️', text: `Monthly: ${stats.monthT}/${monthlyTopicTarget} (${pct(stats.monthT, monthlyTopicTarget)}%)` },
     { key: 'nextExam', label: 'Next Exam', emoji: '🎯', text: closestExam ? `Next: ${closestExam.emoji} ${closestExam.label} in ${closestExam.days}d` : '' },
     { key: 'streak', label: 'Streak', emoji: '🔥', text: `${streak}d streak` },
   ];
@@ -153,31 +155,32 @@ export default function TargetsTicker({ studyGoals, subjects, dailyLogs, exams, 
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive-foreground opacity-60" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-destructive-foreground" />
           </span>
-          <span className="text-[10px] font-black text-destructive-foreground tracking-wider">📰 LIVE</span>
+          <span className="text-xs font-black text-destructive-foreground tracking-wider">📰 LIVE</span>
         </div>
 
         {/* Marquee area — clickable to open stats popup */}
         <button
           onClick={() => setStatsOpen(true)}
-          className="flex-1 overflow-hidden relative h-9 text-left cursor-pointer hover:bg-destructive-foreground/5 transition-colors min-w-0 [contain:paint]"
+          aria-label="Open study targets summary"
+          className="flex-1 overflow-hidden relative h-10 text-left cursor-pointer hover:bg-destructive-foreground/5 transition-colors min-w-0 [contain:paint]"
         >
-          <div className="news-ticker-track whitespace-nowrap text-[11px] font-bold text-destructive-foreground leading-9">
+          <div className="news-ticker-track whitespace-nowrap text-xs font-bold text-destructive-foreground leading-10">
             <span className="inline-block news-ticker-item">{tickerText}</span>
             <span className="inline-block news-ticker-item ml-24">{tickerText}</span>
           </div>
         </button>
 
         {/* Ticker settings button */}
-        <Button variant="ghost" size="icon" onClick={() => setTickerSettingsOpen(true)}
-          className="w-8 h-8 shrink-0 text-destructive-foreground hover:bg-destructive-foreground/10">
-          <Settings2 className="w-3 h-3" />
+        <Button variant="ghost" size="icon" aria-label="Ticker display settings" onClick={() => setTickerSettingsOpen(true)}
+          className="w-10 h-10 shrink-0 text-destructive-foreground hover:bg-destructive-foreground/10">
+          <Settings2 className="w-4 h-4" />
         </Button>
 
         {/* Edit button (quick access) */}
         <Sheet open={editOpen} onOpenChange={(v) => { setEditOpen(v); if (v) setDraft(studyGoals); }}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="w-8 h-8 shrink-0 mr-1 text-destructive-foreground hover:bg-destructive-foreground/10">
-              <Pencil className="w-3 h-3" />
+            <Button variant="ghost" size="icon" aria-label="Edit study targets" className="w-10 h-10 shrink-0 mr-1 text-destructive-foreground hover:bg-destructive-foreground/10">
+              <Pencil className="w-4 h-4" />
             </Button>
           </SheetTrigger>
           <SheetContent side="bottom" className="rounded-t-2xl">
@@ -187,9 +190,9 @@ export default function TargetsTicker({ studyGoals, subjects, dailyLogs, exams, 
             <div className="grid grid-cols-2 gap-3 mt-4">
               {goalFields.map(f => (
                 <div key={f.key}>
-                  <Label className="text-[10px] text-muted-foreground">{f.label}</Label>
+                  <Label className="text-xs text-muted-foreground">{f.label}</Label>
                   <Input type="number" min={f.step} step={f.step}
-                    value={draft[f.key]} className="h-8 text-xs mt-0.5"
+                    value={draft[f.key]} className="h-9 text-xs mt-0.5"
                     onChange={e => setDraft({ ...draft, [f.key]: Math.max(f.step, parseFloat(e.target.value) || f.step) })} />
                 </div>
               ))}
@@ -241,7 +244,7 @@ export default function TargetsTicker({ studyGoals, subjects, dailyLogs, exams, 
 
             {/* Monthly */}
             <GoalSection emoji="🗓️" title="Monthly" items={[
-              { label: 'Topics', current: stats.monthT, target: studyGoals.monthlyTopics, color: 'primary' },
+              { label: 'Topics', current: stats.monthT, target: monthlyTopicTarget, color: 'primary' },
               { label: 'Hours', current: periodHours.monthHours, target: studyGoals.monthlyHours, color: 'secondary', isHours: true },
             ]} />
 
@@ -250,19 +253,19 @@ export default function TargetsTicker({ studyGoals, subjects, dailyLogs, exams, 
               <div className="rounded-xl border border-chart-4/20 bg-chart-4/5 p-3 text-center">
                 <Flame className="w-5 h-5 text-chart-4 mx-auto mb-1" />
                 <p className="text-2xl font-black text-foreground font-mono leading-none">{streak}</p>
-                <p className="text-[9px] text-muted-foreground font-semibold mt-1">day streak 🔥</p>
+                <p className="text-xs text-muted-foreground font-semibold mt-1">day streak 🔥</p>
               </div>
               <div className="rounded-xl border border-accent/20 bg-accent/5 p-3 text-center">
-                <GraduationCap className="w-5 h-5 text-accent mx-auto mb-1" />
+                <GraduationCap className="w-5 h-5 text-accent-ink mx-auto mb-1" />
                 {closestExam ? (
                   <>
                     <p className="text-2xl font-black text-foreground font-mono leading-none">{closestExam.days}<span className="text-sm">d</span></p>
-                    <p className="text-[9px] text-muted-foreground font-semibold mt-1 truncate">{closestExam.emoji} {closestExam.label}</p>
+                    <p className="text-xs text-muted-foreground font-semibold mt-1 truncate">{closestExam.emoji} {closestExam.label}</p>
                   </>
                 ) : (
                   <>
                     <p className="text-sm font-bold text-muted-foreground mt-1">—</p>
-                    <p className="text-[9px] text-muted-foreground font-semibold mt-1">No exams set</p>
+                    <p className="text-xs text-muted-foreground font-semibold mt-1">No exams set</p>
                   </>
                 )}
               </div>
@@ -285,7 +288,7 @@ export default function TargetsTicker({ studyGoals, subjects, dailyLogs, exams, 
                 <Settings2 className="w-4 h-4 text-primary" /> Ticker Display
               </DialogTitle>
             </DialogHeader>
-            <p className="text-[10px] text-muted-foreground">Choose what appears in the live news ticker</p>
+            <p className="text-xs text-muted-foreground">Choose what appears in the live news ticker</p>
             <div className="space-y-1">
               {tickerItems.map(item => (
                 <label key={item.key}
@@ -295,7 +298,7 @@ export default function TargetsTicker({ studyGoals, subjects, dailyLogs, exams, 
                     className="w-4 h-4 rounded accent-primary shrink-0" />
                   <span className="text-sm">{item.emoji}</span>
                   <span className="text-xs font-semibold text-foreground">{item.label}</span>
-                  {tickerPrefs[item.key] && <span className="ml-auto text-[8px] text-primary font-bold">ON</span>}
+                  {tickerPrefs[item.key] && <span className="ml-auto text-xs text-primary font-bold">ON</span>}
                 </label>
               ))}
             </div>

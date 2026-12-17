@@ -97,14 +97,14 @@ function Pill({ icon, label, sub, active, onClick, onDropdown, dropdownOpen }: {
         }`}
       >
         <span className={active ? 'text-primary' : 'text-muted-foreground'}>{icon}</span>
-        <span className="max-w-full truncate text-[10px] font-extrabold leading-none">{label}</span>
-        <span className={`max-w-full truncate text-[8px] font-semibold leading-none ${active ? 'text-primary/80' : 'text-muted-foreground/70'}`}>{sub}</span>
+        <span className="max-w-full truncate text-xs font-extrabold leading-none">{label}</span>
+        <span className={`max-w-full truncate text-[11px] font-semibold leading-none ${active ? 'text-primary' : 'text-muted-foreground'}`}>{sub}</span>
       </button>
       {onDropdown && (
         <button
           type="button" aria-label={`Choose ${label.toLowerCase()}`} aria-expanded={dropdownOpen}
           onClick={e => { e.stopPropagation(); onDropdown(); }}
-          className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground active:bg-muted/40"
+          className="absolute right-0.5 top-0.5 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground active:bg-muted/40"
         >
           <ChevronDown className={`h-3 w-3 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
         </button>
@@ -192,7 +192,7 @@ export default function TimeFilterPills({
           </div>
         </PopoverAnchor>
         <PopoverContent className="w-64 rounded-xl p-2" align="center" sideOffset={6}>
-          <p className="px-2 py-1.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground">Select Week</p>
+          <p className="px-2 py-1.5 text-xs font-black uppercase tracking-wider text-muted-foreground">Select Week</p>
           <div className="mb-1.5 space-y-1">
             {weekOptions.filter(o => o.isCurrent || o.isLastWeek).sort((a) => (a.isCurrent ? -1 : 1)).map(opt => {
               const isSelected = selectedWeekFrom === opt.from;
@@ -202,8 +202,8 @@ export default function TimeFilterPills({
                     isSelected ? 'border-primary/30 bg-primary/15' : opt.isCurrent ? 'border-primary/15 bg-primary/8' : 'border-accent/15 bg-accent/8'
                   }`}>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-foreground">{opt.label}</span>
-                    <span className={`rounded-full px-1.5 py-0.5 text-[8px] font-black ${opt.isCurrent ? 'bg-primary/15 text-primary' : 'bg-accent/15 text-accent'}`}>
+                    <span className="text-xs font-bold text-foreground">{opt.label}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-black ${opt.isCurrent ? 'bg-primary/15 text-primary' : 'bg-accent/15 text-accent-ink'}`}>
                       ● {opt.isCurrent ? 'this week' : 'last week'}
                     </span>
                   </div>
@@ -217,9 +217,9 @@ export default function TimeFilterPills({
               const isSelected = selectedWeekFrom === opt.from;
               return (
                 <button key={opt.from} onClick={() => handleWeekSelect(opt)}
-                  className={`w-full rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${isSelected ? 'bg-primary/15 font-bold text-primary ring-1 ring-primary/30' : 'text-foreground hover:bg-muted/20'}`}>
+                  className={`w-full rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors ${isSelected ? 'bg-primary/15 font-bold text-primary ring-1 ring-primary/30' : 'text-foreground hover:bg-muted/20'}`}>
                   {opt.label}
-                  {isSelected && <span className="ml-1 text-[8px] text-primary/60">● selected</span>}
+                  {isSelected && <span className="ml-1 text-xs text-primary">● selected</span>}
                 </button>
               );
             })}
@@ -235,18 +235,18 @@ export default function TimeFilterPills({
           </div>
         </PopoverAnchor>
         <PopoverContent className="w-52 rounded-xl p-2" align="center" sideOffset={6}>
-          <p className="px-2 py-1.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground">Select Month</p>
+          <p className="px-2 py-1.5 text-xs font-black uppercase tracking-wider text-muted-foreground">Select Month</p>
           <div className="max-h-56 space-y-0.5 overflow-y-auto">
             {monthOptions.map(opt => {
               const isSelected = selectedMonthFrom === opt.from;
               return (
                 <button key={opt.label} onClick={() => handleMonthSelect(opt)}
-                  className={`w-full rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${
+                  className={`w-full rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors ${
                     isSelected ? 'bg-primary/15 font-bold text-primary ring-1 ring-primary/30' : opt.isCurrent ? 'bg-primary/8 font-bold text-primary' : 'text-foreground hover:bg-muted/20'
                   }`}>
                   {opt.label}
-                  {opt.isCurrent && <span className="ml-1 text-[8px] text-primary/60">● current</span>}
-                  {isSelected && !opt.isCurrent && <span className="ml-1 text-[8px] text-primary/60">● selected</span>}
+                  {opt.isCurrent && <span className="ml-1 text-xs text-primary">● current</span>}
+                  {isSelected && !opt.isCurrent && <span className="ml-1 text-xs text-primary">● selected</span>}
                 </button>
               );
             })}

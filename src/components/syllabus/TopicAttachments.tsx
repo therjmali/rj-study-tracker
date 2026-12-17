@@ -159,6 +159,9 @@ export default function TopicAttachments({ attachments, onChange, compact = fals
           {attachments.map(att => (
             <AttachmentCard key={att.id} attachment={att} onDelete={() => removeAttachment(att.id)} onPreview={() => isImageFile(att.name) && setLightboxUrl(att.url)} />
           ))}
+          <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5 font-medium">
+            📱 Device-only: attachments stay on this phone and are not synced to the cloud. Use Profile → Backup to include them.
+          </p>
         </div>
       )}
 

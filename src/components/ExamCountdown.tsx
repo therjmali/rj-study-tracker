@@ -9,6 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { toast } from 'sonner';
 import { useClock } from '../hooks/useClock';
 import { useUpload } from '@/platform/upload';
+import { isLocalImageSrc } from '../lib/localMedia';
 import type { Subject, ExamConfig } from '../types';
 import BottomSheet from './shared/BottomSheet';
 import GlowCard from './shared/GlowCard';
@@ -205,8 +206,20 @@ function ImageUploadField({ label, helperText, value, onChange, placeholder }: {
     <div>
       <label className="text-xs text-muted-foreground mb-1 block">{label} {helperText && <span className="text-muted-foreground/60">{helperText}</span>}</label>
       <div className="flex gap-2">
-        <Input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder || 'https://example.com/image.png'} className="text-xs flex-1" />
-        <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={isUploading} className="gap-1 text-[10px] shrink-0">
+        <Input
+          value={value}
+          onChange={e => {
+            const v = e.target.value;
+            if (/^https?:\/\//i.test(v.trim())) {
+              toast.error('External image URLs are blocked by privacy policy — please upload a local image file.');
+              return;
+            }
+            onChange(v);
+          }}
+          placeholder={placeholder && isLocalImageSrc(placeholder) ? placeholder : 'Upload a local image'}
+          className="text-xs flex-1"
+        />
+        <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={isUploading} className="gap-1 text-xs shrink-0">
           <Upload className="w-3 h-3" />
           {isUploading ? 'Uploading…' : 'Upload'}
         </Button>

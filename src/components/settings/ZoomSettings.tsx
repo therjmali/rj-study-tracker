@@ -19,7 +19,7 @@ function Preview({ percent, applied }: { percent: number; applied: number }) {
         <div className="origin-top-left p-3 space-y-2.5" style={{ zoom: rel, width: `${100 / rel}%` }}>
           <div className="flex items-center gap-2">
             <span className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center text-sm">🩺</span>
-            <span className="text-sm font-black text-foreground">NurseTrack</span>
+            <span className="text-sm font-black text-foreground">RJ Tracker</span>
             <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">Lv.7</span>
           </div>
           <div className="rounded-xl border border-border/20 bg-card/50 p-2.5">

@@ -11,6 +11,7 @@ import { computeStreak as computeStreakInfo } from '../hooks/useStreak';
 import { completionsInRange } from './topicActivity';
 import { forEachRevisionCompletion, forEachRevisionEntry } from './topicActivity';
 import { indexStudyDays } from './studySlices';
+import { computePeriodGoalTargets } from './goalTargets';
 
 export type PeriodId = 'today' | 'yesterday' | 'week' | 'month' | 'custom' | 'all';
 
@@ -182,10 +183,11 @@ export function buildReport(input: ReportInput, period: PeriodId, custom?: { fro
   const best = dayVals.reduce<{ date: string; minutes: number } | null>((b, [date, minutes]) => (minutes > 0 && (!b || minutes > b.minutes) ? { date, minutes } : b), null);
   const sessions = (input.dbSessions ?? []).filter(s => s.date >= from && s.date <= to).length;
 
-  // Goals scale with the length of the period (weekly / monthly goals when they match exactly)
+  // Goals scale via the shared period target helper (monthly / weekly goals match Home & Stats)
   const g = input.goals;
-  const goalMinutes = Math.round((days === 7 && g.weeklyHours ? g.weeklyHours : days === 30 && g.monthlyHours ? g.monthlyHours : g.dailyHours * days) * 60);
-  const goalTopics = days === 7 && g.weeklyTopics ? g.weeklyTopics : days === 30 && g.monthlyTopics ? g.monthlyTopics : g.dailyTopics * days;
+  const targets = computePeriodGoalTargets(g, days, { isMonthPeriod: period === 'month' || days === 30 });
+  const goalMinutes = Math.round(targets.hoursGoal * 60);
+  const goalTopics = targets.topicsGoal;
   const parts: number[] = [];
   if (goalMinutes > 0) parts.push(Math.min(1, total / goalMinutes));
   if (goalTopics > 0) parts.push(Math.min(1, topics / goalTopics));

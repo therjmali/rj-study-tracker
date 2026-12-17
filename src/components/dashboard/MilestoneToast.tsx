@@ -10,9 +10,10 @@ interface Props {
   subjects: Subject[];
   dailyLogs: DailyLog[];
   studyGoals: StudyGoals;
+  suppressed?: boolean;
 }
 
-export default function MilestoneToast({ subjects, dailyLogs, studyGoals, dbSessions }: Props) {
+export default function MilestoneToast({ subjects, dailyLogs, studyGoals, dbSessions, suppressed = false }: Props) {
   const { push } = useNotifications();
   const shownRef = useRef<Set<string>>(new Set());
   const today = useToday();
@@ -29,6 +30,7 @@ export default function MilestoneToast({ subjects, dailyLogs, studyGoals, dbSess
   })));
 
   useEffect(() => {
+    if (suppressed) return;
     const milestones: { id: string; emoji: string; title: string; subtitle: string }[] = [];
 
     if (todayTopics >= studyGoals.dailyTopics && studyGoals.dailyTopics > 0) {
@@ -57,7 +59,7 @@ export default function MilestoneToast({ subjects, dailyLogs, studyGoals, dbSess
         duration: 4000,
       });
     }
-  }, [todayTopics, todayHours, weeklyTopics, studyGoals, today, ws, subjects, push]);
+  }, [todayTopics, todayHours, weeklyTopics, studyGoals, today, ws, subjects, push, suppressed]);
 
   return null; // rendering handled by NotificationContainer
 }

@@ -62,15 +62,15 @@ function BottomNavInner({ activeTab, onTabChange, srsDueCount = 0, onOpenProfile
   }, [handleSwipe]);
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 px-3 pt-2 touch-pan-x pointer-events-auto" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0.5rem))', touchAction: 'pan-x' }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <nav className="fixed bottom-0 left-0 right-0 z-50 px-3 pt-2 touch-pan-x pointer-events-auto lg:hidden" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom, 0.5rem))', touchAction: 'pan-x' }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="glass-nav relative rounded-[28px] mx-auto max-w-lg md:max-w-xl overflow-hidden shadow-2xl backdrop-blur-xl border border-white/10">
         <div className="flex items-center h-[60px] px-1">
           {TABS.map(tab => {
             const isProfile = tab.id === 'profile';
             const isActive = isProfile ? profileOpen : activeTab === tab.id && !profileOpen;
             return (
-              <button key={tab.id} onClick={() => (isProfile ? onOpenProfile?.() : onTabChange(tab.id as AppTab))}
-                className="relative flex flex-col items-center justify-center gap-[3px] flex-1 py-2 active:scale-90 transition-transform duration-100"
+              <button key={tab.id} type="button" onClick={() => (isProfile ? onOpenProfile?.() : onTabChange(tab.id as AppTab))}
+                className="relative flex flex-col items-center justify-center gap-[3px] flex-1 min-h-[48px] py-1.5 active:scale-90 transition-transform duration-100"
                 aria-label={tab.label}>
                 <span
                   aria-hidden="true"
@@ -80,13 +80,13 @@ function BottomNavInner({ activeTab, onTabChange, srsDueCount = 0, onOpenProfile
                   const Icon = tab.icon;
                   return (
                     <div
-                      className={`relative z-10 transition-[transform,color] duration-150 ease-out ${isActive ? 'text-primary scale-110 -translate-y-px' : 'text-foreground/45 scale-100 translate-y-0'}`}
+                      className={`relative z-10 transition-[transform,color] duration-150 ease-out ${isActive ? 'text-primary scale-110 -translate-y-px' : 'text-foreground/70 scale-100 translate-y-0'}`}
                     >
                       <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.8} />
                     </div>
                   );
                 })()}
-                <span className={`text-[9px] font-bold tracking-wide relative z-10 transition-colors duration-150 ${isActive ? 'text-primary' : 'text-muted-foreground/40'}`}>
+                <span className={`text-xs font-bold tracking-wide relative z-10 transition-colors duration-150 ${isActive ? 'text-primary' : 'text-muted-foreground'}`}>
                   {tab.label}
                 </span>
                 <span
@@ -94,7 +94,7 @@ function BottomNavInner({ activeTab, onTabChange, srsDueCount = 0, onOpenProfile
                   className={`absolute -bottom-0 w-5 h-[2.5px] rounded-full bg-primary transition-[transform,opacity] duration-200 ease-out pointer-events-none ${isActive ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'}`}
                 />
                 {tab.id === 'revision' && srsDueCount > 0 && (
-                  <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-0.5 rounded-full bg-destructive text-[8px] font-bold text-destructive-foreground flex items-center justify-center shadow-sm shadow-destructive/30 border border-background/50">
+                  <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-[11px] font-bold text-destructive-foreground flex items-center justify-center shadow-sm shadow-destructive/30 border border-background/50">
                     {srsDueCount > 9 ? '9+' : srsDueCount}
                   </span>
                 )}

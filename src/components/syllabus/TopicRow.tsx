@@ -155,39 +155,39 @@ const TopicRow = memo(function TopicRow({
             }}>
             {!selectMode && showTopicNumbers && displayNumber && (
               <button onClick={handleCopySR} aria-label="Copy topic name"
-                className="inline-flex items-center justify-center min-w-[22px] h-[18px] px-1 rounded-md mr-1.5 align-[1px] font-mono text-[10px] font-bold bg-muted/60 text-muted-foreground active:scale-90 transition-transform">
+                className="inline-flex items-center justify-center min-w-[24px] h-5 px-1.5 rounded-md mr-1.5 align-[1px] font-mono text-xs font-bold bg-muted/60 text-muted-foreground active:scale-90 transition-transform">
                 {displayNumber}
               </button>
             )}
             <HighlightText text={getDisplayTopicName(topic.name, hideHashSuffix)} query={searchQuery || ''} />
           </h3>
 
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5 text-[11.5px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1 font-medium">
-              <Clock className="w-3 h-3 opacity-60" />{hasTime ? formatStudyTime(topic.timeSpent) : '0m'}
+              <Clock className="w-3 h-3 opacity-70" />{hasTime ? formatStudyTime(topic.timeSpent) : '0m'}
             </span>
             <span className="inline-flex items-center gap-1 font-medium">
-              <Calendar className="w-3 h-3 opacity-60" />{hasDate ? formatDate(topic.completedDate!) : '—'}
+              <Calendar className="w-3 h-3 opacity-70" />{hasDate ? formatDate(topic.completedDate!) : '—'}
             </span>
             {isComplete && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-px rounded-full text-[10px] font-bold" style={{ background: 'hsl(var(--state-complete-border) / 0.14)', color: 'hsl(var(--state-complete-accent))' }}>✓ Completed</span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold" style={{ background: 'hsl(var(--state-complete-border) / 0.14)', color: 'hsl(var(--state-complete-accent))' }}>✓ Completed</span>
             )}
             {isInProgress && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-px rounded-full text-[10px] font-bold" style={{ background: 'hsl(var(--state-progress-border) / 0.16)', color: 'hsl(var(--state-progress-accent))' }}>⟳ In progress</span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold" style={{ background: 'hsl(var(--state-progress-border) / 0.16)', color: 'hsl(var(--state-progress-accent))' }}>⟳ In progress</span>
             )}
           </div>
         </div>
 
         {/* Right column: star + difficulty */}
         {!selectMode && (
-          <div className="shrink-0 flex flex-col items-center gap-1.5">
+          <div className="shrink-0 flex flex-col items-center gap-1">
             <button onClick={(e) => { e.stopPropagation(); navigator.vibrate?.(15); onToggleImportant(); }}
               aria-label={topic.important ? 'Remove from important' : 'Mark important'}
-              className="p-0.5 transition-transform active:scale-[1.3]">
+              className="p-1.5 -m-1 transition-transform active:scale-[1.3] rounded-lg">
               <Star className={`w-[17px] h-[17px] ${topic.important ? 'fill-current' : ''}`}
-                style={{ color: topic.important ? 'hsl(var(--star-gold))' : 'hsl(var(--muted-foreground) / 0.35)', filter: topic.important ? 'drop-shadow(0 1px 3px hsl(var(--star-gold) / 0.4))' : undefined }} />
+                style={{ color: topic.important ? 'hsl(var(--star-gold))' : 'hsl(var(--muted-foreground) / 0.65)', filter: topic.important ? 'drop-shadow(0 1px 3px hsl(var(--star-gold) / 0.4))' : undefined }} />
             </button>
-            <button onClick={handleDifficultyCycle} className="text-[13px] leading-none select-none active:scale-[0.7] transition-transform" title={`${topic.difficulty} — tap to change`}>
+            <button onClick={handleDifficultyCycle} aria-label={`Difficulty: ${topic.difficulty} — tap to change`} className="p-1.5 -m-1 text-[13px] leading-none select-none active:scale-[0.7] transition-transform rounded-lg" title={`${topic.difficulty} — tap to change`}>
               {diffEmoji}
             </button>
           </div>

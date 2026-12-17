@@ -52,29 +52,29 @@ function ChartTooltip({ active, payload }: any) {
   if (!d) return null;
   return (
     <div className="rounded-xl bg-card/95 backdrop-blur-xl border border-border/25 shadow-xl p-3 min-w-[140px]">
-      <p className="text-[10px] font-bold text-foreground mb-1.5">📅 {d.fullDate}</p>
+      <p className="text-xs font-bold text-foreground mb-1.5">📅 {d.fullDate}</p>
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-chart-4" />
-          <span className="text-[10px] text-muted-foreground flex-1">Topics</span>
-          <span className="text-[11px] font-black font-mono text-foreground">{d.topics}</span>
+          <span className="text-xs text-muted-foreground flex-1">Topics</span>
+          <span className="text-xs font-black font-mono text-foreground">{d.topics}</span>
         </div>
         {d.revised > 0 && (
           <div className="flex items-center gap-2 pl-4">
-            <span className="text-[9px] text-muted-foreground flex-1">🔁 of which revision</span>
-            <span className="text-[10px] font-black font-mono text-chart-2">{d.revised}</span>
+            <span className="text-xs text-muted-foreground flex-1">🔁 of which revision</span>
+            <span className="text-xs font-black font-mono text-chart-2">{d.revised}</span>
           </div>
         )}
         {d.studied > d.topics && (
           <div className="flex items-center gap-2 pl-4">
-            <span className="text-[9px] text-muted-foreground flex-1">📖 studied (any time logged)</span>
-            <span className="text-[10px] font-black font-mono text-muted-foreground">{d.studied}</span>
+            <span className="text-xs text-muted-foreground flex-1">📖 studied (any time logged)</span>
+            <span className="text-xs font-black font-mono text-muted-foreground">{d.studied}</span>
           </div>
         )}
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-sm bg-primary" />
-          <span className="text-[10px] text-muted-foreground flex-1">Hours</span>
-          <span className="text-[11px] font-black font-mono text-foreground">{formatStudyHours(d.hours)}</span>
+          <span className="text-xs text-muted-foreground flex-1">Hours</span>
+          <span className="text-xs font-black font-mono text-foreground">{formatStudyHours(d.hours)}</span>
         </div>
       </div>
     </div>
@@ -397,34 +397,34 @@ export default function TrendAnalysis({ subjects, dailyLogs, dbSessions, range, 
                           {units.map(({ unit: u, done, total: uTotal }) => (
                             <div key={u.id} className="ml-6 rounded-xl bg-card/20 border border-border/10 p-2.5">
                               <div className="flex items-center gap-2 mb-1.5">
-                                <span className="text-[10px] font-bold text-foreground">{u.name}</span>
-                                <span className="text-[8px] font-mono text-muted-foreground ml-auto">{done.length}/{uTotal}</span>
+                                <span className="text-xs font-bold text-foreground">{u.name}</span>
+                                <span className="text-xs font-mono text-muted-foreground ml-auto">{done.length}/{uTotal}</span>
                               </div>
                               <div className="space-y-0.5">
                                 {done.map(t => (
                                   <button
                                     key={t.id}
                                     onClick={() => onOpenTopicDetail?.(t, s.id, u.id)}
-                                    className="flex items-center gap-1.5 w-full py-1 px-1.5 rounded-md hover:bg-card/40 transition-colors group text-left"
+                                    className="flex items-center gap-1.5 w-full py-1.5 px-1.5 rounded-md hover:bg-card/40 transition-colors group text-left"
                                   >
-                                    <CheckCircle2 className="w-3 h-3 text-secondary shrink-0" />
-                                    <span className="text-[10px] text-foreground flex-1 truncate group-hover:text-primary transition-colors">{t.name}</span>
-                                    <span className={`text-[7px] px-1 py-0.5 rounded font-bold shrink-0 ${
-                                      t.difficulty === 'Easy' ? 'bg-emerald-500/15 text-emerald-500'
-                                      : t.difficulty === 'Medium' ? 'bg-amber-500/15 text-amber-500'
-                                      : 'bg-red-500/15 text-red-500'
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-secondary shrink-0" />
+                                    <span className="text-xs text-foreground flex-1 truncate group-hover:text-primary transition-colors">{t.name}</span>
+                                    <span className={`text-xs px-1.5 py-0.5 rounded font-bold shrink-0 ${
+                                      t.difficulty === 'Easy' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : t.difficulty === 'Medium' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                      : 'bg-red-500/15 text-red-700 dark:text-red-300'
                                     }`}>{t.difficulty?.[0] || 'M'}</span>
                                     {t.completedDate && (
-                                      <span className="text-[8px] text-muted-foreground/50 font-mono">{formatDate(t.completedDate)}</span>
+                                      <span className="text-xs text-muted-foreground font-mono">{formatDate(t.completedDate)}</span>
                                     )}
-                                    <ChevronRight className="w-3 h-3 text-muted-foreground/30 group-hover:text-primary/50 shrink-0" />
+                                    <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary shrink-0" />
                                   </button>
                                 ))}
                               </div>
                             </div>
                           ))}
                           {units.length === 0 && (
-                            <p className="text-[10px] text-muted-foreground/50 italic ml-6 py-2">No unit completions in this period</p>
+                            <p className="text-xs text-muted-foreground italic ml-6 py-2">No unit completions in this period</p>
                           )}
                         </div>
                       </motion.div>
@@ -445,11 +445,11 @@ function StatShelfCard({ icon, label, value, sub, accent }: {
   icon: React.ReactNode; label: string; value: string; sub?: string; accent: string;
 }) {
   return (
-    <div className={`shrink-0 min-w-[80px] rounded-xl bg-${accent}/8 border border-${accent}/15 px-3 py-2 text-center backdrop-blur-sm`}>
+    <div className={`shrink-0 min-w-[88px] rounded-xl bg-${accent}/8 border border-${accent}/15 px-3 py-2 text-center backdrop-blur-sm`}>
       <div className="flex items-center justify-center mb-0.5">{icon}</div>
       <p className="text-base font-black font-mono text-foreground leading-none">{value}</p>
-      <p className="text-[7px] text-muted-foreground font-bold mt-0.5 uppercase tracking-wider whitespace-nowrap">{label}</p>
-      {sub && <p className="text-[7px] text-muted-foreground/50 leading-tight whitespace-nowrap">{sub}</p>}
+      <p className="text-xs text-muted-foreground font-bold mt-0.5 uppercase tracking-wider whitespace-nowrap">{label}</p>
+      {sub && <p className="text-xs text-muted-foreground leading-tight whitespace-nowrap">{sub}</p>}
     </div>
   );
 }

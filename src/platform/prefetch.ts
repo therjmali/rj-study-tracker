@@ -9,14 +9,15 @@
  */
 type Loader = () => Promise<unknown>;
 
+// Light, frequently visited tabs warm first; heavy editor/chart chunks load last only on fast devices.
 const QUEUE: Loader[] = [
   () => import('../components/SyllabusTracker'),
-  () => import('../components/ChartsView'),
-  () => import('../components/syllabus/TopicDetailSheet'),
   () => import('../components/RevisionPanel'),
   () => import('../components/DailyTracker'),
   () => import('../components/profile/ProfilePage'),
   () => import('../components/FocusTimer'),
+  () => import('../components/ChartsView'),
+  () => import('../components/syllabus/TopicDetailSheet'),
   () => import('../components/AIChat'),
   () => import('../components/MCQPractice'),
   () => import('../components/FlashcardDeck'),
@@ -31,22 +32,27 @@ const idle = (cb: () => void) => {
   else setTimeout(cb, 800);
 };
 
-function weakConnection(): boolean {
-  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+function isConstrainedDevice(): boolean {
+  try {
+    if (localStorage.getItem('rj-perf-lite') === '1') return true;
+  } catch { /* ignore */ }
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number };
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory <= 2) return true;
+  const c = nav.connection;
   return !!c && (c.saveData === true || c.effectiveType === 'slow-2g' || c.effectiveType === '2g');
 }
 
 export function startPrefetch(): void {
   if (started || typeof window === 'undefined') return;
   started = true;
-  if (weakConnection()) return;
+  if (isConstrainedDevice()) return;
   const next = () => {
     if (document.hidden) { setTimeout(() => idle(next), 3000); return; }
     const load = QUEUE.shift();
     if (!load) return;
-    load().catch(() => { /* offline / evicted: it will load on demand */ }).finally(() => setTimeout(() => idle(next), 250));
+    load().catch(() => { /* offline / evicted: it will load on demand */ }).finally(() => setTimeout(() => idle(next), 350));
   };
-  const begin = () => setTimeout(() => idle(next), 1500);
+  const begin = () => setTimeout(() => idle(next), 2000);
   if (document.readyState === 'complete') begin();
   else window.addEventListener('load', begin, { once: true });
 }

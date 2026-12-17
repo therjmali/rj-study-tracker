@@ -78,41 +78,41 @@ export default function TodaySessions({ subjects, dbSessions, onUpdateSession, o
 
   return (
     <div className="glass-card overflow-hidden">
-      <button
-        onClick={() => setExpanded(p => !p)}
-        className="w-full flex items-center gap-3 p-4 text-left hover:bg-card/30 transition-colors active:scale-[0.998]"
-      >
-        <div className="w-8 h-8 rounded-xl bg-secondary/10 border border-secondary/15 flex items-center justify-center shrink-0">
-          <ListChecks className="w-4 h-4 text-secondary" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <h2 className="text-sm font-bold text-foreground leading-tight">Today's Sessions</h2>
-          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
-            {todaySessions.length} session{todaySessions.length !== 1 ? 's' : ''} · {formatStudyTime(totalMins)}
-            {subjectBreakdown.length > 1 && (
-              <span className="ml-1.5">
-                ({subjectBreakdown.map(s => `${s.name} ${formatStudyTime(s.mins)}`).join(' · ')})
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {onOpenCalendar && (
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={e => { e.stopPropagation(); onOpenCalendar(); }}
-              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onOpenCalendar(); } }}
-              className="inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-2.5 py-1 text-[10px] font-bold text-primary hover:bg-primary/15"
-            >
-              <CalendarDays className="w-3 h-3" /> Calendar
-            </span>
-          )}
+      <div className="flex items-center gap-2 p-4 hover:bg-card/30 transition-colors">
+        <button
+          type="button"
+          onClick={() => setExpanded(p => !p)}
+          aria-expanded={expanded}
+          className="flex-1 min-w-0 flex items-center gap-3 text-left active:scale-[0.998] rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <div className="w-8 h-8 rounded-xl bg-secondary/10 border border-secondary/15 flex items-center justify-center shrink-0">
+            <ListChecks className="w-4 h-4 text-secondary" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h2 className="text-sm font-bold text-foreground leading-tight">Today's Sessions</h2>
+            <p className="text-xs text-muted-foreground font-medium mt-0.5">
+              {todaySessions.length} session{todaySessions.length !== 1 ? 's' : ''} · {formatStudyTime(totalMins)}
+              {subjectBreakdown.length > 1 && (
+                <span className="ml-1.5">
+                  ({subjectBreakdown.map(s => `${s.name} ${formatStudyTime(s.mins)}`).join(' · ')})
+                </span>
+              )}
+            </p>
+          </div>
           <motion.div animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
             <ChevronDown className="w-4 h-4 text-muted-foreground" />
           </motion.div>
-        </div>
-      </button>
+        </button>
+        {onOpenCalendar && (
+          <button
+            type="button"
+            onClick={onOpenCalendar}
+            className="shrink-0 inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-3 min-h-[36px] text-xs font-bold text-primary hover:bg-primary/15 active:scale-95"
+          >
+            <CalendarDays className="w-3.5 h-3.5" /> Calendar
+          </button>
+        )}
+      </div>
 
       <AnimatePresence>
         {expanded && (
@@ -202,21 +202,21 @@ function SessionCard({ session, subjectInfo, onUpdate, onDelete, index }: {
       {/* Info */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-bold text-foreground truncate">
+          <span className="text-xs font-bold text-foreground truncate">
             {subjectInfo?.shortName || session.subjectName || 'Study'}
           </span>
           {activityType ? (
-            <span className={`text-[8px] px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${actColor}`}>
+            <span className={`text-xs px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${actColor}`}>
               {activityType}
             </span>
           ) : (
-            <span className={`text-[8px] px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${badge.color}`}>
+            <span className={`text-xs px-1.5 py-0.5 rounded-md border font-bold shrink-0 ${badge.color}`}>
               {badge.emoji} {badge.label}
             </span>
           )}
         </div>
         {session.description && (
-          <p className="text-[9px] text-muted-foreground truncate mt-0.5">{session.description}</p>
+          <p className="text-xs text-muted-foreground truncate mt-0.5">{session.description}</p>
         )}
       </div>
 
@@ -229,23 +229,23 @@ function SessionCard({ session, subjectInfo, onUpdate, onDelete, index }: {
             max={600}
             value={editMins}
             onChange={e => setEditMins(e.target.value)}
-            className="w-16 h-7 text-xs text-center font-mono"
+            className="w-16 h-8 text-xs text-center font-mono"
             autoFocus
             onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') handleCancel(); }}
           />
-          <span className="text-[9px] text-muted-foreground">min</span>
-          <button onClick={handleSave} className="w-6 h-6 rounded-lg bg-secondary/15 text-secondary flex items-center justify-center hover:bg-secondary/25 transition-colors">
-            <Check className="w-3 h-3" />
+          <span className="text-xs text-muted-foreground">min</span>
+          <button onClick={handleSave} aria-label="Save duration" className="w-8 h-8 rounded-lg bg-secondary/15 text-secondary flex items-center justify-center hover:bg-secondary/25 transition-colors">
+            <Check className="w-3.5 h-3.5" />
           </button>
-          <button onClick={handleCancel} className="w-6 h-6 rounded-lg bg-muted/15 text-muted-foreground flex items-center justify-center hover:bg-muted/25 transition-colors">
-            <X className="w-3 h-3" />
+          <button onClick={handleCancel} aria-label="Cancel duration edit" className="w-8 h-8 rounded-lg bg-muted/15 text-muted-foreground flex items-center justify-center hover:bg-muted/25 transition-colors">
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       ) : (
         <div className="flex items-center gap-1.5 shrink-0">
           {/* Time */}
           {session.startTime && (
-            <span className="text-[9px] font-mono text-muted-foreground">
+            <span className="text-xs font-mono text-muted-foreground">
               {formatTime12h(session.startTime)}
             </span>
           )}

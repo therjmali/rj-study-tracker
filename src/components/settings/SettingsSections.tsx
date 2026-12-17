@@ -104,12 +104,12 @@ export function StudentModeSettings({ settings, onUpdate }: { settings: UserSett
 
   const modes: { id: StudentMode; name: string; subtitle: string; desc: string; icon: React.ReactNode; emoji: string; examLabel: string }[] = [
     {
-      id: 'nursing', name: 'Nursing Students', subtitle: 'NurseTrack Pro',
+      id: 'nursing', name: 'Nursing Students', subtitle: 'RJ Tracker Pro · Nursing',
       desc: `${nursingLabel}, AIIMS, nursing competitive exam prep with clinical topics & anatomy`,
       icon: <Stethoscope className="w-6 h-6" />, emoji: '🏥', examLabel: nursingLabel,
     },
     {
-      id: 'agriculture', name: 'Agriculture Students', subtitle: 'SP AGRO Pro',
+      id: 'agriculture', name: 'Agriculture Students', subtitle: 'RJ Tracker Pro · Agriculture',
       desc: `ICAR, JRF, SRF & agriculture competitive exam prep with crop science topics`,
       icon: <Wheat className="w-6 h-6" />, emoji: '🌾', examLabel: agriLabel,
     },

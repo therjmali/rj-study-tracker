@@ -45,87 +45,96 @@ export default function WhatToStudyNext({ subjects, difficultyFilter, onToggleTo
 
       <div className="relative z-10">
         <div className="flex items-center gap-2 mb-3">
-          <Zap className="w-4 h-4 text-accent" />
+          <Zap className="w-4 h-4 text-accent-ink" />
           <h3 className="text-sm font-bold text-foreground">What to Study Next</h3>
         </div>
-        <p className="text-[9px] text-muted-foreground mb-3">
+        <p className="text-xs text-muted-foreground mb-3">
           AI-ranked by exam proximity, difficulty, importance & SRS schedule
         </p>
 
         <div className="space-y-2">
           {suggestions.map((s, idx) => {
             const dc = DIFF_COLORS[s.topic.difficulty] || DIFF_COLORS.Medium;
+            const openSuggested = () => {
+              if (onOpenTopicDetail) {
+                const subj = subjects.find(x => x.id === s.subjectId);
+                const unit = subj?.units.find(x => x.id === s.unitId);
+                const topic = unit?.subTopics.find(x => x.id === s.topic.id);
+                if (topic) {
+                  onOpenTopicDetail(topic, s.subjectId, s.unitId);
+                }
+              } else {
+                onToggleTopic?.(s.subjectId, s.unitId, s.topic.id);
+              }
+            };
             return (
-              <motion.button
+              <motion.div
                 key={s.topic.id}
                 initial={{ opacity: 0, x: -12 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: idx * 0.05 }}
-                onClick={() => {
-                  if (onOpenTopicDetail) {
-                    // Find full topic object from subjects
-                    const subj = subjects.find(x => x.id === s.subjectId);
-                    const unit = subj?.units.find(x => x.id === s.unitId);
-                    const topic = unit?.subTopics.find(x => x.id === s.topic.id);
-                    if (topic) {
-                      onOpenTopicDetail(topic, s.subjectId, s.unitId);
-                    }
-                  } else {
-                    onToggleTopic?.(s.subjectId, s.unitId, s.topic.id);
-                  }
-                }}
-                className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-border/15 bg-card/30 hover:bg-card/50 hover:border-border/30 transition-all active:scale-[0.98] text-left group"
+                className="w-full rounded-xl border border-border/20 bg-card/30 hover:bg-card/50 hover:border-border/35 transition-all group p-2.5"
               >
-                <div className="flex items-center justify-center w-6 h-6 rounded-full bg-muted/20 shrink-0">
-                  <span className="text-[10px] font-bold font-mono text-muted-foreground">#{idx + 1}</span>
-                </div>
-
-                {onOpenTopicDetail ? (
-                  <ExternalLink className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary shrink-0 transition-colors" />
-                ) : (
-                  <Circle className="w-4 h-4 text-muted-foreground/30 group-hover:text-primary shrink-0 transition-colors" />
-                )}
-
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-foreground truncate">{s.topic.name}</p>
-                  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                    <SubjectLink shortName={s.subjectShortName} color={s.subjectColor} subjectId={s.subjectId} onNavigate={onNavigate} className="text-[8px]" />
-                    <span className={`text-[8px] px-1.5 py-0.5 rounded ${dc.bg} ${dc.text}`}
-                      style={{ boxShadow: dc.glow }}>
-                      {s.topic.difficulty}
-                    </span>
-                    {s.reasons.slice(0, 2).map((r, i) => (
-                      <span key={i} className="text-[7px] text-muted-foreground/60">{r}</span>
-                    ))}
-                  </div>
-                </div>
-
-                {s.topic.important && <Star className="w-3 h-3 fill-chart-4 text-chart-4 shrink-0" />}
-
-                <div className="text-[9px] font-mono text-accent font-bold shrink-0">
-                  {s.score}pt
-                </div>
-
-                {onAddTodo && (
-                  <motion.button
-                    whileTap={{ scale: 0.85 }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onAddTodo({
-                        text: `📖 Study: ${s.topic.name} (${s.subjectShortName})`,
-                        priority: 'high',
-                        dueDate: getLocalDateStr(),
-                        category: 'Study',
-                      });
-                      toast.success('✅ Added to today\'s tasks');
-                    }}
-                    className="w-7 h-7 rounded-lg bg-secondary/10 border border-secondary/15 flex items-center justify-center shrink-0 hover:bg-secondary/20 active:bg-secondary/25 transition-all sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
-                    title="Add to today's tasks"
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={openSuggested}
+                    className="flex-1 min-w-0 flex items-center gap-3 text-left rounded-lg active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
-                    <Plus className="w-3.5 h-3.5 text-secondary" />
-                  </motion.button>
-                )}
-              </motion.button>
+                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-muted/30 shrink-0">
+                      <span className="text-xs font-bold font-mono text-muted-foreground">#{idx + 1}</span>
+                    </div>
+
+                    {onOpenTopicDetail ? (
+                      <ExternalLink aria-hidden="true" className="w-4 h-4 text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
+                    ) : (
+                      <Circle aria-hidden="true" className="w-4 h-4 text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
+                    )}
+
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-semibold text-foreground truncate">{s.topic.name}</p>
+                    </div>
+                  </button>
+
+                  {s.topic.important && <Star className="w-3.5 h-3.5 fill-chart-4 text-chart-4 shrink-0" aria-label="Important" />}
+
+                  <div className="text-xs font-mono text-accent-ink font-bold shrink-0">
+                    {s.score}pt
+                  </div>
+
+                  {onAddTodo && (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.85 }}
+                      onClick={() => {
+                        onAddTodo({
+                          text: `📖 Study: ${s.topic.name} (${s.subjectShortName})`,
+                          priority: 'high',
+                          dueDate: getLocalDateStr(),
+                          category: 'Study',
+                        });
+                        toast.success('✅ Added to today\'s tasks');
+                      }}
+                      className="w-10 h-10 rounded-lg bg-secondary/10 border border-secondary/20 flex items-center justify-center shrink-0 hover:bg-secondary/20 active:bg-secondary/25 transition-all"
+                      title="Add to today's tasks"
+                      aria-label={`Add ${s.topic.name} to today's tasks`}
+                    >
+                      <Plus className="w-4 h-4 text-secondary" />
+                    </motion.button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 mt-1.5 pl-10 flex-wrap">
+                  <SubjectLink shortName={s.subjectShortName} color={s.subjectColor} subjectId={s.subjectId} onNavigate={onNavigate} />
+                  <span className={`text-xs px-1.5 py-0.5 rounded font-semibold ${dc.bg} ${dc.text}`}
+                    style={{ boxShadow: dc.glow }}>
+                    {s.topic.difficulty}
+                  </span>
+                  {s.reasons.slice(0, 2).map((r, i) => (
+                    <span key={i} className="text-xs text-muted-foreground">{r}</span>
+                  ))}
+                </div>
+              </motion.div>
             );
           })}
         </div>

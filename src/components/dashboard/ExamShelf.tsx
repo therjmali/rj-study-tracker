@@ -137,14 +137,16 @@ export default function ExamShelf({ exams, subjects, onNavigate, onManageExams }
           <div className="flex items-center justify-center gap-1.5 py-2.5">
             {list.map((_, i) => (
               <button key={i} onClick={() => goTo(i)}
+                aria-label={`View exam ${i + 1} of ${list.length}`}
+                aria-current={i === activeIdx ? 'true' : undefined}
                 className={`rounded-full transition-all duration-300 ${
                   i === activeIdx
-                    ? 'w-5 h-2 bg-primary shadow-sm shadow-primary/30'
-                    : 'w-2 h-2 bg-muted-foreground/20 hover:bg-muted-foreground/35'
+                    ? 'w-5 h-2.5 bg-primary shadow-sm shadow-primary/30'
+                    : 'w-2.5 h-2.5 bg-muted-foreground/30 hover:bg-muted-foreground/50'
                 }`}
               />
             ))}
-            <span className="ml-2.5 text-[10px] font-mono font-bold text-muted-foreground">
+            <span className="ml-2.5 text-xs font-mono font-bold text-muted-foreground">
               {activeIdx + 1} / {list.length}
             </span>
           </div>
@@ -226,14 +228,14 @@ function ShelfHeader({ listLen, expanded, onExpand, onManageExams }: {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-extrabold text-foreground tracking-tight uppercase">Exam Shelf</h3>
-          <span className="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-primary/15 text-primary leading-none">Auto</span>
+          <span className="text-xs font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-primary/15 text-primary leading-none">Auto</span>
           {onManageExams && (
-            <button onClick={onManageExams} className="text-muted-foreground hover:text-foreground transition-colors">
-              <Settings className="w-3.5 h-3.5" />
+            <button onClick={onManageExams} aria-label="Manage exams" className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors">
+              <Settings className="w-4 h-4" />
             </button>
           )}
         </div>
-        <p className="text-[10px] text-muted-foreground font-medium mt-0.5">Nearest exam · Auto swipes every 5s</p>
+        <p className="text-xs text-muted-foreground font-medium mt-0.5">Nearest exam · Auto swipes every 5s</p>
       </div>
 
       {/* Expand button */}
@@ -264,7 +266,8 @@ function BottomBar({ exam, listLen, onPrev, onNext, onNavigate }: {
     <div className="flex items-center gap-2 px-4 pb-2">
       {listLen > 1 && (
         <button onClick={(e) => { e.stopPropagation(); onPrev(); }}
-          className="w-8 h-8 rounded-full bg-card/50 border border-border/15 flex items-center justify-center hover:bg-card/80 transition-all active:scale-90 shrink-0">
+          aria-label="Previous exam"
+          className="w-10 h-10 rounded-full bg-card/50 border border-border/20 flex items-center justify-center hover:bg-card/80 transition-all active:scale-90 shrink-0">
           <ChevronLeft className="w-4 h-4 text-muted-foreground" />
         </button>
       )}
@@ -272,7 +275,7 @@ function BottomBar({ exam, listLen, onPrev, onNext, onNavigate }: {
         onClick={(e) => { e.stopPropagation(); onNavigate('charts'); }}
         className="flex-1 min-w-0 hover:opacity-80 transition-opacity"
       >
-        <div className="flex items-center justify-between text-[10px] mb-1">
+        <div className="flex items-center justify-between text-xs mb-1">
           <span className="text-muted-foreground font-medium">
             <span className="font-bold text-primary">{exam.done}</span> / {exam.total} topics completed
           </span>
@@ -292,7 +295,8 @@ function BottomBar({ exam, listLen, onPrev, onNext, onNavigate }: {
       </button>
       {listLen > 1 && (
         <button onClick={(e) => { e.stopPropagation(); onNext(); }}
-          className="w-8 h-8 rounded-full bg-card/50 border border-border/15 flex items-center justify-center hover:bg-card/80 transition-all active:scale-90 shrink-0">
+          aria-label="Next exam"
+          className="w-10 h-10 rounded-full bg-card/50 border border-border/20 flex items-center justify-center hover:bg-card/80 transition-all active:scale-90 shrink-0">
           <ChevronRight className="w-4 h-4 text-muted-foreground" />
         </button>
       )}

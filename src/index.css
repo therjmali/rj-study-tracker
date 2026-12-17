@@ -50,12 +50,12 @@
     --secondary-foreground: 40 40% 96%;
 
     --muted: 36 25% 85%;
-    --muted-foreground: 30 12% 38%;
+    --muted-foreground: 30 14% 34%;
 
     /* Warm Ochre — accent */
     --accent: 32 55% 45%;
     --accent-foreground: 24 20% 9%;
-    --accent-ink: 32 55% 28%;
+    --accent-ink: 32 60% 25%;
 
     /* Blood Red — destructive */
     --destructive: 0 65% 45%;
@@ -69,12 +69,12 @@
     --chart-1: 13 62% 43%;
     --chart-2: 30 18% 25%;
     --chart-3: 32 55% 45%;
-    --chart-4: 150 35% 32%;
+    --chart-4: 150 42% 28%;
     --chart-5: 345 45% 40%;
 
     /* Difficulty Colors */
-    --diff-easy: 150 40% 34%;
-    --diff-medium: 38 60% 48%;
+    --diff-easy: 150 42% 30%;
+    --diff-medium: 38 72% 33%;
     --diff-hard: 0 65% 45%;
 
     /* Print-like: sharper corners */
@@ -509,7 +509,7 @@ html.amoled-mode {
   --popover-foreground: 38 20% 92%;
 
   --muted: 0 0% 10%;
-  --muted-foreground: 24 8% 60%;
+  --muted-foreground: 24 8% 66%;
 
   --border: 0 0% 14%;
   --input: 0 0% 10%;
@@ -535,14 +535,14 @@ html.amoled-mode {
 
   --ring: 13 65% 50%;
 
-  --diff-easy: 150 45% 48%;
-  --diff-medium: 38 60% 55%;
-  --diff-hard: 0 65% 55%;
+  --diff-easy: 150 48% 52%;
+  --diff-medium: 38 65% 58%;
+  --diff-hard: 0 68% 60%;
 
-  --chart-1: 13 65% 52%;
-  --chart-2: 30 18% 40%;
-  --chart-3: 32 55% 52%;
-  --chart-4: 150 40% 45%;
+  --chart-1: 13 65% 55%;
+  --chart-2: 30 22% 52%;
+  --chart-3: 32 58% 56%;
+  --chart-4: 150 45% 48%;
   --chart-5: 345 45% 50%;
 
   --sidebar-background: 0 0% 0%;
@@ -1130,37 +1130,31 @@ html {
 /* ── Global Text Contrast Boost ──
    Ensure low-opacity text classes remain readable in all themes */
 
-/* Boost text-muted-foreground/70 and similar — critical info text */
-[class*="text-muted-foreground/7"] {
+/* Boost text-muted-foreground/40..70 — keep contrast >= 4.5:1 across all themes */
+[class*="text-muted-foreground/7"],
+[class*="text-muted-foreground/6"],
+[class*="text-muted-foreground/5"],
+[class*="text-muted-foreground/4"] {
   color: hsl(var(--muted-foreground));
 }
-/* Boost text-foreground/40, /35 — ensure not invisible */
+/* Boost text-foreground/30, /40 — ensure readable on card & muted surfaces */
 [class*="text-foreground/3"],
 [class*="text-foreground/4"] {
-  color: hsl(var(--foreground) / 0.60);
+  color: hsl(var(--foreground) / 0.75);
 }
-/* Boost text-foreground/2 — very low, bump up */
+/* Boost text-foreground/2 — avoid invisible labels */
 [class*="text-foreground/2"] {
-  color: hsl(var(--foreground) / 0.50);
+  color: hsl(var(--foreground) / 0.68);
 }
 /* Boost text-foreground/5, /6 */
 [class*="text-foreground/5"],
 [class*="text-foreground/6"] {
-  color: hsl(var(--foreground) / 0.72);
+  color: hsl(var(--foreground) / 0.82);
 }
-/* Boost muted-foreground/40, /50 for labels */
-[class*="text-muted-foreground/4"],
-[class*="text-muted-foreground/5"] {
-  color: hsl(var(--muted-foreground) / 0.78);
-}
-/* Boost muted-foreground/20, /25, /30 — separators and faint icons are fine, but text should be readable */
+/* Boost muted-foreground/20, /30 — separators & faint labels remain legible */
 [class*="text-muted-foreground/2"],
 [class*="text-muted-foreground/3"] {
-  color: hsl(var(--muted-foreground) / 0.65);
-}
-/* Boost muted-foreground/6 */
-[class*="text-muted-foreground/6"] {
-  color: hsl(var(--muted-foreground) / 0.82);
+  color: hsl(var(--muted-foreground) / 0.85);
 }
 
 /* Ensure card-foreground text is always readable */
@@ -1794,11 +1788,11 @@ html.bitchord-mode .mesh-gradient {
 }
 html.bitchord-mode ::selection { background: hsl(var(--primary) / 0.22); }
 html.bitchord-mode button:active { transition-timing-function: var(--bc-spring); }
-html.bitchord-mode.light-mode [class*="text-muted-foreground"] { color: hsl(240 2% 44%); }
-html.bitchord-mode.amoled-mode [class*="text-muted-foreground"] { color: hsl(240 4% 62%); }
+html.bitchord-mode.light-mode [class*="text-muted-foreground"] { color: hsl(240 3% 35%); }
+html.bitchord-mode.amoled-mode [class*="text-muted-foreground"] { color: hsl(240 5% 66%); }
 html.bitchord-mode.amoled-mode [class*="text-muted-foreground/2"],
 html.bitchord-mode.amoled-mode [class*="text-muted-foreground/3"],
-html.bitchord-mode.amoled-mode [class*="text-muted-foreground/4"] { color: hsl(240 4% 58%); }
+html.bitchord-mode.amoled-mode [class*="text-muted-foreground/4"] { color: hsl(240 5% 62%); }
 html.bitchord-mode.amoled-mode .clock-digit {
   background: linear-gradient(180deg, #1c1c1e 0%, #0d0d0f 100%);
   border-color: rgba(255, 255, 255, 0.14);

@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint & typecheck
+        run: npm run lint && npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Screen smoke tests
+        run: npm run test:smoke
+
+      - name: Widget layout check
+        run: npm run check:widgets
+
+      - name: Production build & CSP check
+        env:
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: VITE_BASE=/ npm run build

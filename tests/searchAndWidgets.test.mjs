@@ -31,9 +31,9 @@ test('Android widget XMLs share consistent sans-serif fonts and Sonner enables r
     assert.ok(xml.includes('android:fontFamily="sans-serif'), `${name} must declare android:fontFamily`);
     assert.ok(xml.includes('android:fontFeatureSettings="tnum"'), `${name} must enable tabular numerals`);
   }
-  const sonner = fs.readFileSync(path.join(root, 'packages', 'components', 'ui', 'sonner.tsx'), 'utf8');
-  assert.ok(sonner.includes('closeButton'), 'Sonner wrapper must pass closeButton');
-  assert.ok(sonner.includes("'left', 'right'") || sonner.includes('"left", "right"'), 'Sonner wrapper must configure left/right swipeDirections');
+  const app = fs.readFileSync(path.join(root, 'src', 'App.tsx'), 'utf8');
+  assert.ok(app.includes('closeButton'), 'Sonner Toaster in App.tsx must pass closeButton');
+  assert.ok(app.includes("'left', 'right'") || app.includes('"left", "right"'), 'Sonner Toaster in App.tsx must configure left/right swipeDirections');
 
   const css = fs.readFileSync(path.join(root, 'src', 'index.css'), 'utf8');
   assert.ok(css.includes('[data-sonner-toast] [data-close-button]') && css.includes('right: 9px'), 'Sonner close button CSS must shift to right corner');

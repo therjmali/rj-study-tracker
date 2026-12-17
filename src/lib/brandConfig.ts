@@ -13,13 +13,16 @@ export interface BrandConfig {
   stats: { value: string; label: string }[];
 }
 
+export const APP_SHORT_NAME = 'RJ Tracker';
+export const APP_FULL_NAME = 'RJ Tracker Pro';
+
 const NURSING_BRAND: BrandConfig = {
-  appName: 'NurseTrack',
+  appName: APP_SHORT_NAME,
   tagline: 'study · practice · master',
   heroTitle: 'Ace your <em>nursing exams</em> with AI.',
-  heroSubtitle: 'NurseTrack Pro',
+  heroSubtitle: APP_FULL_NAME,
   heroDesc: 'The all-in-one study companion that tracks your syllabus, generates MCQs, schedules reviews, and keeps you motivated — so you focus on learning, not planning.',
-  footerText: '© 2026 NurseTrack Pro · AI-powered study companion',
+  footerText: '© 2026 RJ Tracker Pro · AI-powered study companion',
   eyebrow: 'features · what you get',
   ctaText: 'join us · get started',
   features: [
@@ -40,12 +43,12 @@ const NURSING_BRAND: BrandConfig = {
 };
 
 const AGRICULTURE_BRAND: BrandConfig = {
-  appName: 'SP AGRO',
+  appName: APP_SHORT_NAME,
   tagline: 'learn · grow · succeed',
   heroTitle: 'Master your <em>agriculture exams</em> with AI.',
-  heroSubtitle: 'SP AGRO Pro',
+  heroSubtitle: APP_FULL_NAME,
   heroDesc: 'The ultimate study companion for agriculture students — track your syllabus, practice MCQs, and ace ICAR, JRF, SRF & competitive exams with smart AI-powered tools.',
-  footerText: '© 2026 SP AGRO Pro · AI-powered study companion',
+  footerText: '© 2026 RJ Tracker Pro · AI-powered study companion',
   eyebrow: 'features · built for agri students',
   ctaText: 'join us · start growing',
   features: [
@@ -66,12 +69,12 @@ const AGRICULTURE_BRAND: BrandConfig = {
 };
 
 const GENERIC_BRAND: BrandConfig = {
-  appName: 'RJ TRACKER',
+  appName: APP_SHORT_NAME,
   tagline: 'track · learn · achieve',
   heroTitle: 'Ace your <em>exams</em> with AI.',
-  heroSubtitle: 'RJ TRACKER Pro',
+  heroSubtitle: APP_FULL_NAME,
   heroDesc: 'The all-in-one AI study companion for serious students — track syllabus, generate MCQs, schedule reviews, and stay motivated with gamification. Built for nursing & agriculture students.',
-  footerText: '© 2026 RJ TRACKER Pro · AI-powered study companion',
+  footerText: '© 2026 RJ Tracker Pro · AI-powered study companion',
   eyebrow: 'features · everything you need',
   ctaText: 'join us · get started',
   features: [
@@ -97,8 +100,6 @@ export function getBrandConfig(mode?: StudentMode | null): BrandConfig {
   return GENERIC_BRAND;
 }
 
-export function getAppName(mode?: StudentMode | null): string {
-  if (mode === 'agriculture') return 'SP AGRO';
-  if (mode === 'nursing') return 'NurseTrack';
-  return 'RJ TRACKER';
+export function getAppName(_mode?: StudentMode | null): string {
+  return APP_SHORT_NAME;
 }

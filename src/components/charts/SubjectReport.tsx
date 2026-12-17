@@ -83,7 +83,7 @@ export default function SubjectReport({ subjects, onNavigate, dbSessions, dailyL
         </div>
         <div className="flex-1 min-w-0">
           <h2 className="text-sm font-bold text-foreground leading-tight">Subject Analysis</h2>
-          <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
+          <p className="text-xs text-muted-foreground font-medium mt-0.5">
             {overall.done}/{overall.total} topics · {overall.pct}% complete · {subjects.length} subject{subjects.length !== 1 ? 's' : ''}
           </p>
         </div>

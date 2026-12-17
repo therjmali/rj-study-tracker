@@ -237,7 +237,7 @@ export default function ReportBuilder({ open, onClose, subjects, preSelectSubjec
       }
       return `${sanitizeFilename(s.name)}-Report-${dateStr}.pdf`;
     }
-    return `NurseTrack-Full-Report-${dateStr}.pdf`;
+    return `RJ-Tracker-Pro-Full-Report-${dateStr}.pdf`;
   }, [subjects, config, folderInfo]);
 
   const handleDownloadPdf = useCallback(async () => {

@@ -1,6 +1,6 @@
 import { reportStorageWriteFailure } from '../lib/storageHealth';
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { isSyncWriteGuarded, notifyLocalChange, registerFlusher, flushPendingWrites } from '@/platform/cloud/changeBus';
+import { isSyncWriteGuarded, notifyLocalChange, registerFlusher, flushPendingWrites } from '../platform/cloud/changeBus';
 
 // Keys that hold large data get a longer debounce
 const HEAVY_KEYS = new Set(['nursing-tracker-v6', 'nursing-history-v1']);

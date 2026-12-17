@@ -33,7 +33,8 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const { data, error } = await getSupabase().rpc(fn, args).abortSignal(controller.signal);
+    const sb = await getSupabase();
+    const { data, error } = await sb.rpc(fn, args).abortSignal(controller.signal);
     if (error) throw toCloudError(error);
     return data as T;
   } catch (err) {

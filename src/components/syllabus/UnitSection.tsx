@@ -132,6 +132,9 @@ const UnitSection = memo(function UnitSection({
   const [newModuleName, setNewModuleName] = useState('');
   const [addSubModuleFor, setAddSubModuleFor] = useState<string | null>(null);
   const [newSubModuleName, setNewSubModuleName] = useState('');
+  const TOPIC_PAGE = 30;
+  const [topicLimit, setTopicLimit] = useState(TOPIC_PAGE);
+  const topicSentinelRef = useRef<HTMLDivElement>(null);
 
   // ── Module & Sub-Module CRUD handlers ──
   const handleRenameModule = (oldName: string) => {
@@ -250,6 +253,24 @@ const UnitSection = memo(function UnitSection({
   const hasModules = moduleGroups.some(g => !g.name.startsWith('__ungrouped__'));
   const hasSubModules = moduleGroups.some(g => g.subModules.length > 0);
 
+  useEffect(() => {
+    setTopicLimit(TOPIC_PAGE);
+  }, [unit.id, search, filters]);
+
+  useEffect(() => {
+    if (!expanded || hasModules || hasSubModules || topicLimit >= filtered.length) return;
+    if (typeof IntersectionObserver !== 'function') return;
+    const node = topicSentinelRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) {
+        setTopicLimit(n => Math.min(filtered.length, n + TOPIC_PAGE));
+      }
+    }, { rootMargin: '200px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [expanded, hasModules, hasSubModules, topicLimit, filtered.length]);
+
   const filteredDone = useMemo(() => {
     if (filters.difficulty === 'all') return unit.subTopics.filter(t => t.completed).length;
     return unit.subTopics.filter(t => t.difficulty === filters.difficulty && t.completed).length;
@@ -354,43 +375,46 @@ const UnitSection = memo(function UnitSection({
           }}
         >
           {isEditingSM ? (
-            <div className="flex items-center gap-1 flex-1 px-3 py-2">
-              <Input value={editSubModuleName} onChange={e => setEditSubModuleName(e.target.value)} className="h-6 text-[10px] flex-1"
+            <div className="flex items-center gap-1.5 flex-1 px-3 py-2">
+              <Input value={editSubModuleName} onChange={e => setEditSubModuleName(e.target.value)} className="h-8 text-xs flex-1"
                 onKeyDown={e => { if (e.key === 'Enter') handleRenameSubModule(parentModule, subGroup.name); if (e.key === 'Escape') setEditingSubModule(null); }} autoFocus />
-              <Button size="icon" variant="ghost" className="h-5 w-5" onClick={() => handleRenameSubModule(parentModule, subGroup.name)}><Check className="w-2.5 h-2.5" /></Button>
-              <Button size="icon" variant="ghost" className="h-5 w-5" onClick={() => setEditingSubModule(null)}><X className="w-2.5 h-2.5" /></Button>
+              <Button size="icon" variant="ghost" aria-label="Save sub-module name" className="h-8 w-8" onClick={() => handleRenameSubModule(parentModule, subGroup.name)}><Check className="w-3.5 h-3.5" /></Button>
+              <Button size="icon" variant="ghost" aria-label="Cancel sub-module rename" className="h-8 w-8" onClick={() => setEditingSubModule(null)}><X className="w-3.5 h-3.5" /></Button>
             </div>
           ) : (
-            <div onClick={() => toggleSubModule(smKey)} style={{ padding: '12px 14px 10px' }}>
+            <div style={{ padding: '12px 14px 10px' }}>
               {/* Top: folder emoji + title + collapse */}
               <div className="flex items-start gap-2">
-                <span className="text-base shrink-0 mt-0.5 select-none cursor-pointer active:scale-[0.85] transition-all"
-                  onClick={(e) => {
-                    e.stopPropagation();
+                <button type="button" className="text-base shrink-0 mt-0.5 select-none cursor-pointer active:scale-[0.85] transition-all"
+                  onClick={() => {
                     navigator.vibrate?.(25);
                     const content = formatSubModuleSyllabus(subGroup.name, subGroup.topics);
                     navigator.clipboard?.writeText(content);
                     toast('📂 Subfolder copied', { icon: '📋', duration: 1500 });
                   }}
+                  aria-label={`Copy ${subGroup.name} topics`}
                   title="Tap to copy subfolder content"
-                >📁</span>
+                >📁</button>
 
-                <h5 className="flex-1 min-w-0 font-bold uppercase leading-tight"
-                  style={{ fontSize: getSubjectFontSize('module', subjectModuleFontSize) || 'var(--text-size-module, 14px)', letterSpacing: '0.2px', color: 'hsl(var(--foreground))', overflowWrap: 'break-word', wordBreak: 'normal', hyphens: 'none' }}>
-                  {subGroup.name}
-                </h5>
+                <button type="button" onClick={() => toggleSubModule(smKey)} aria-expanded={!isCollapsed} className="flex-1 min-w-0 text-left">
+                  <h5 className="font-bold uppercase leading-tight"
+                    style={{ fontSize: getSubjectFontSize('module', subjectModuleFontSize) || 'var(--text-size-module, 14px)', letterSpacing: '0.2px', color: 'hsl(var(--foreground))', overflowWrap: 'break-word', wordBreak: 'normal', hyphens: 'none' }}>
+                    {subGroup.name}
+                  </h5>
+                </button>
 
                 <div className="flex items-center gap-0.5 shrink-0">
                   {onUpdateTopicsModule && (
-                    <div className="flex items-center gap-0.5 opacity-0 group-hover/smhdr:opacity-100 transition-opacity">
-                      <button onClick={(e) => { e.stopPropagation(); setEditSubModuleName(subGroup.name); setEditingSubModule(smKey); }}
-                        className="w-5 h-5 rounded flex items-center justify-center hover:bg-muted/30 transition-colors" title="Rename sub-module">
-                        <Pencil className="w-2.5 h-2.5 text-muted-foreground" />
+                    <div className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover/smhdr:opacity-100 focus-within:opacity-100 transition-opacity">
+                      <button type="button" onClick={() => { setEditSubModuleName(subGroup.name); setEditingSubModule(smKey); }}
+                        aria-label={`Rename ${subGroup.name}`}
+                        className="w-8 h-8 rounded flex items-center justify-center hover:bg-muted/30 transition-colors" title="Rename sub-module">
+                        <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
                       </button>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <button onClick={(e) => e.stopPropagation()} className="w-5 h-5 rounded flex items-center justify-center hover:bg-destructive/15 transition-colors" title="Delete sub-module">
-                            <Trash2 className="w-2.5 h-2.5 text-destructive/60" />
+                          <button type="button" aria-label={`Delete ${subGroup.name}`} className="w-8 h-8 rounded flex items-center justify-center hover:bg-destructive/15 transition-colors" title="Delete sub-module">
+                            <Trash2 className="w-3.5 h-3.5 text-destructive/80" />
                           </button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
@@ -401,14 +425,15 @@ const UnitSection = memo(function UnitSection({
                       </AlertDialog>
                     </div>
                   )}
-                  <button onClick={(e) => { e.stopPropagation(); toggleSubModule(smKey); }} className="shrink-0 ml-1">
-                    {isCollapsed ? <span className="text-muted-foreground/50 text-xs">▶</span> : <span className="text-muted-foreground/50 text-xs">▼</span>}
+                  <button type="button" onClick={() => toggleSubModule(smKey)} aria-label={isCollapsed ? `Expand ${subGroup.name}` : `Collapse ${subGroup.name}`} aria-expanded={!isCollapsed} className="shrink-0 w-8 h-8 rounded flex items-center justify-center">
+                    {isCollapsed ? <span className="text-muted-foreground text-xs">▶</span> : <span className="text-muted-foreground text-xs">▼</span>}
                   </button>
                 </div>
               </div>
 
               {/* Metadata row */}
-              <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] font-semibold" style={{ color: 'hsl(var(--muted-foreground))' }}>
+              <button type="button" onClick={() => toggleSubModule(smKey)} className="w-full text-left">
+              <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-2 text-xs font-semibold" style={{ color: 'hsl(var(--muted-foreground))' }}>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="w-3 h-3" style={{ opacity: 0.5 }} />
                   {smTimeMin > 0 ? formatStudyTime(smTimeMin) : '0m'}
@@ -433,6 +458,7 @@ const UnitSection = memo(function UnitSection({
                   backgroundColor: subjectColor || 'hsl(var(--foreground) / 0.3)',
                 }} />
               </div>
+              </button>
             </div>
           )}
         </div>
@@ -462,44 +488,47 @@ const UnitSection = memo(function UnitSection({
             <Input value={editModuleName} onChange={e => setEditModuleName(e.target.value)} className="h-7 text-xs flex-1"
               onKeyDown={e => { if (e.key === 'Enter') handleRenameModule(group.name); if (e.key === 'Escape') setEditingModule(null); }} autoFocus />
             <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => handleRenameModule(group.name)}><Check className="w-3 h-3" /></Button>
-            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setEditingModule(null)}><X className="w-3 h-3" /></Button>
+            <Button size="icon" variant="ghost" aria-label="Cancel module rename" className="h-8 w-8" onClick={() => setEditingModule(null)}><X className="w-3.5 h-3.5" /></Button>
           </div>
         ) : (
-        <div className="w-full">
-        <button onClick={() => toggleModule(group.name)} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-muted/20 transition-all group/mod">
+        <div className="w-full px-3 py-2.5 rounded-lg hover:bg-muted/20 transition-all group/mod">
           {/* Row 1: folder icon + name + edit controls + chevron */}
           <div className="flex items-start gap-2">
-            <div className="shrink-0 w-[18px] flex items-center justify-center mt-0.5 cursor-pointer active:scale-[0.85] transition-all"
-              onClick={(e) => {
-                e.stopPropagation();
+            <button type="button" className="shrink-0 w-7 h-7 flex items-center justify-center rounded active:scale-[0.85] transition-all"
+              onClick={() => {
                 navigator.vibrate?.(25);
                 const smGroups = group.subModules.map(sm => ({ name: sm.name, topics: sm.topics }));
                 const content = `📂 ${group.name}\n${group.topics.map(t => `  • ${t.name}`).join('\n')}${smGroups.length > 0 ? '\n' + smGroups.map(sm => `  ▸ ${sm.name}\n${sm.topics.map(t => `    • ${t.name}`).join('\n')}`).join('\n') : ''}`;
                 navigator.clipboard?.writeText(content);
                 toast('📂 Module copied', { icon: '📋', duration: 1500 });
               }}
+              aria-label={`Copy ${group.name} module topics`}
               title="Tap to copy module content"
             >
-              {moduleComplete ? <CheckCircle2 className="w-[14px] h-[14px] text-secondary" /> : isCollapsed ? <Folder className="w-[14px] h-[14px] text-muted-foreground" /> : <FolderOpen className="w-[14px] h-[14px] text-primary/70" />}
-            </div>
+              {moduleComplete ? <CheckCircle2 className="w-[14px] h-[14px] text-secondary" /> : isCollapsed ? <Folder className="w-[14px] h-[14px] text-muted-foreground" /> : <FolderOpen className="w-[14px] h-[14px] text-primary" />}
+            </button>
 
-            <span className={`flex-1 min-w-0 font-bold uppercase leading-tight ${moduleComplete ? 'text-secondary' : 'text-primary/80'}`} style={{ fontSize: getSubjectFontSize('module', subjectModuleFontSize) || 'var(--text-size-module, 14px)', letterSpacing: '0.2px', overflowWrap: 'break-word', wordBreak: 'normal', hyphens: 'none' }}>{group.name}</span>
+            <button type="button" onClick={() => toggleModule(group.name)} aria-expanded={!isCollapsed} className="flex-1 min-w-0 text-left py-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span className={`font-bold uppercase leading-tight block ${moduleComplete ? 'text-secondary' : 'text-primary'}`} style={{ fontSize: getSubjectFontSize('module', subjectModuleFontSize) || 'var(--text-size-module, 14px)', letterSpacing: '0.2px', overflowWrap: 'break-word', wordBreak: 'normal', hyphens: 'none' }}>{group.name}</span>
+            </button>
 
             <div className="flex items-center gap-0.5 shrink-0">
               {onUpdateTopicsModule && (
-                <div className="flex items-center gap-0.5 opacity-0 group-hover/modhdr:opacity-100 transition-opacity">
-                  <button onClick={(e) => { e.stopPropagation(); setEditModuleName(group.name); setEditingModule(group.name); }}
-                    className="w-5 h-5 rounded flex items-center justify-center hover:bg-muted/30 transition-colors" title="Rename module">
-                    <Pencil className="w-2.5 h-2.5 text-muted-foreground" />
+                <div className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover/modhdr:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <button type="button" onClick={() => { setEditModuleName(group.name); setEditingModule(group.name); }}
+                    aria-label={`Rename ${group.name}`}
+                    className="w-8 h-8 rounded flex items-center justify-center hover:bg-muted/30 transition-colors" title="Rename module">
+                    <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
                   </button>
-                  <button onClick={(e) => { e.stopPropagation(); setAddSubModuleFor(group.name); setNewSubModuleName(''); }}
-                    className="w-5 h-5 rounded flex items-center justify-center hover:bg-muted/30 transition-colors" title="Add sub-module">
-                    <Plus className="w-2.5 h-2.5 text-muted-foreground" />
+                  <button type="button" onClick={() => { setAddSubModuleFor(group.name); setNewSubModuleName(''); }}
+                    aria-label={`Add sub-module in ${group.name}`}
+                    className="w-8 h-8 rounded flex items-center justify-center hover:bg-muted/30 transition-colors" title="Add sub-module">
+                    <Plus className="w-3.5 h-3.5 text-muted-foreground" />
                   </button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <button onClick={(e) => e.stopPropagation()} className="w-5 h-5 rounded flex items-center justify-center hover:bg-destructive/15 transition-colors" title="Delete module">
-                        <Trash2 className="w-2.5 h-2.5 text-destructive/60" />
+                      <button type="button" aria-label={`Delete ${group.name}`} className="w-8 h-8 rounded flex items-center justify-center hover:bg-destructive/15 transition-colors" title="Delete module">
+                        <Trash2 className="w-3.5 h-3.5 text-destructive/80" />
                       </button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
@@ -510,25 +539,24 @@ const UnitSection = memo(function UnitSection({
                   </AlertDialog>
                 </div>
               )}
-              <button onClick={(e) => { e.stopPropagation(); toggleModule(group.name); }} className="shrink-0 ml-1">
-                {isCollapsed ? <span className="text-muted-foreground/50 text-xs">▶</span> : <span className="text-muted-foreground/50 text-xs">▼</span>}
+              <button type="button" onClick={() => toggleModule(group.name)} aria-label={isCollapsed ? `Expand ${group.name}` : `Collapse ${group.name}`} aria-expanded={!isCollapsed} className="shrink-0 w-8 h-8 rounded flex items-center justify-center">
+                {isCollapsed ? <span className="text-muted-foreground text-xs">▶</span> : <span className="text-muted-foreground text-xs">▼</span>}
               </button>
             </div>
           </div>
 
           {/* Row 2: status metadata + progress bar */}
-          <div className="flex items-center gap-3 mt-1.5 text-[11px] font-semibold" style={{ color: 'hsl(var(--muted-foreground))' }}>
+          <button type="button" onClick={() => toggleModule(group.name)} aria-label={`${group.name} progress ${modulePct}%`} className="w-full flex items-center gap-3 mt-1.5 text-xs font-semibold text-left" style={{ color: 'hsl(var(--muted-foreground))' }}>
             <span className="inline-flex items-center gap-1">
               {unitStatusEmoji(getUnitProgress(group.done, group.total).status)} {group.done}/{group.total}
             </span>
             <div className="flex-1 h-[4px] rounded-full overflow-hidden" style={{ background: 'hsl(var(--border) / 0.4)' }}>
               <div className="h-full rounded-full transition-all duration-500" style={{ width: `${modulePct}%`, backgroundColor: modulePct >= 100 ? 'hsl(var(--secondary))' : subjectColor }} />
             </div>
-            <span className="font-bold font-mono text-[12px] shrink-0" style={{ color: 'hsl(var(--foreground))' }}>
+            <span className="font-bold font-mono text-xs shrink-0" style={{ color: 'hsl(var(--foreground))' }}>
               {modulePct}%
             </span>
-          </div>
-        </button>
+          </button>
         </div>
         )}
         <Collapse open={!isCollapsed} duration={150} className="relative z-[1]">
@@ -578,8 +606,8 @@ const UnitSection = memo(function UnitSection({
           <div className="flex items-center gap-1.5">
             <Input value={editName} onChange={e => setEditName(e.target.value)} className="h-8 text-sm flex-1"
               onKeyDown={e => e.key === 'Enter' && saveRename()} autoFocus />
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={saveRename}><Check className="w-3.5 h-3.5" /></Button>
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setEditing(false); }}><X className="w-3.5 h-3.5" /></Button>
+            <Button size="icon" variant="ghost" aria-label="Save unit name" className="h-8 w-8" onClick={saveRename}><Check className="w-3.5 h-3.5" /></Button>
+            <Button size="icon" variant="ghost" aria-label="Cancel unit rename" className="h-8 w-8" onClick={() => { setEditing(false); }}><X className="w-3.5 h-3.5" /></Button>
           </div>
         ) : (
           <>
@@ -589,7 +617,7 @@ const UnitSection = memo(function UnitSection({
                 <button onClick={() => {
                   const allIds = unit.subTopics.map(t => t.id);
                   onSelectAllInUnit(allIds);
-                }} className="shrink-0">
+                }} aria-label={`Select all topics in ${unit.name}`} className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg">
                   {unit.subTopics.length > 0 && unit.subTopics.every(t => selectedTopics.has(t.id))
                     ? <CheckSquare className="w-4 h-4 text-primary" />
                     : <Square className="w-4 h-4 text-muted-foreground" />}
@@ -628,19 +656,21 @@ const UnitSection = memo(function UnitSection({
                     <PositionInput current={unitIndex} total={totalUnits ?? 1} onJump={(pos) => onJumpToPosition?.(pos)} />
                     <div className="flex flex-col -my-1">
                       <button onClick={e => { e.stopPropagation(); onMoveUp(); }} disabled={isFirst}
-                        className="h-4 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-20 transition-all active:scale-90">
-                        <ArrowUp className="w-3 h-3" />
+                        aria-label={`Move ${unit.name} up`}
+                        className="h-6 w-7 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-20 transition-all active:scale-90">
+                        <ArrowUp className="w-3.5 h-3.5" />
                       </button>
                       <button onClick={e => { e.stopPropagation(); onMoveDown(); }} disabled={isLast}
-                        className="h-4 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-20 transition-all active:scale-90">
-                        <ArrowDown className="w-3 h-3" />
+                        aria-label={`Move ${unit.name} down`}
+                        className="h-6 w-7 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-20 transition-all active:scale-90">
+                        <ArrowDown className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-6 w-6"
-                      onClick={() => { setEditName(unit.name); setEditing(true); }}><Pencil className="w-3 h-3" /></Button>
+                    <Button variant="ghost" size="icon" aria-label={`Rename ${unit.name}`} className="h-8 w-8"
+                      onClick={() => { setEditName(unit.name); setEditing(true); }}><Pencil className="w-3.5 h-3.5" /></Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive/60 hover:text-destructive"><Trash2 className="w-3 h-3" /></Button>
+                        <Button variant="ghost" size="icon" aria-label={`Delete ${unit.name}`} className="h-8 w-8 text-destructive/80 hover:text-destructive"><Trash2 className="w-3.5 h-3.5" /></Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader><AlertDialogTitle>Delete Unit</AlertDialogTitle>
@@ -661,14 +691,14 @@ const UnitSection = memo(function UnitSection({
 
             {/* Stat chips + percentage */}
             <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-muted/40 text-[11.5px] font-semibold text-muted-foreground">
-                <Clock className="w-3 h-3 opacity-70" />{totalUnitTimeMin > 0 ? formatStudyTime(totalUnitTimeMin) : '0m'}
+              <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-muted/40 text-xs font-semibold text-muted-foreground">
+                <Clock className="w-3 h-3 opacity-80" />{totalUnitTimeMin > 0 ? formatStudyTime(totalUnitTimeMin) : '0m'}
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-muted/40 text-[11.5px] font-semibold text-muted-foreground">
+              <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-muted/40 text-xs font-semibold text-muted-foreground">
                 {unitStatusEmoji(getUnitProgress(filteredDone, filteredTotal).status)} {filteredDone}/{filteredTotal}
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-muted/40 text-[11.5px] font-semibold text-muted-foreground">
-                <Calendar className="w-3 h-3 opacity-70" />{lastStudyDate ? formatDate(lastStudyDate) : '—'}
+              <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-muted/40 text-xs font-semibold text-muted-foreground">
+                <Calendar className="w-3 h-3 opacity-80" />{lastStudyDate ? formatDate(lastStudyDate) : '—'}
               </span>
               <span className="ml-auto text-[15px] font-black font-mono tabular-nums text-foreground">{pct}%</span>
             </div>
@@ -700,35 +730,49 @@ const UnitSection = memo(function UnitSection({
                   {addSubModuleFor && (
                     <div className="flex items-center gap-1.5 px-1 py-1 ml-[9px] pl-3 border-l border-primary/15">
                       <FolderOpen className="w-3 h-3 text-accent-ink/50 shrink-0" />
-                      <Input value={newSubModuleName} onChange={e => setNewSubModuleName(e.target.value)} className="h-6 text-[10px] flex-1"
+                      <Input value={newSubModuleName} onChange={e => setNewSubModuleName(e.target.value)} className="h-8 text-xs flex-1"
                         placeholder={`New sub-module in ${addSubModuleFor}...`}
                         onKeyDown={e => { if (e.key === 'Enter') handleAddSubModule(addSubModuleFor!); if (e.key === 'Escape') setAddSubModuleFor(null); }} autoFocus />
-                      <Button size="icon" variant="ghost" className="h-5 w-5" onClick={() => handleAddSubModule(addSubModuleFor!)}><Check className="w-2.5 h-2.5" /></Button>
-                      <Button size="icon" variant="ghost" className="h-5 w-5" onClick={() => setAddSubModuleFor(null)}><X className="w-2.5 h-2.5" /></Button>
+                      <Button size="icon" variant="ghost" aria-label="Save sub-module" className="h-8 w-8" onClick={() => handleAddSubModule(addSubModuleFor!)}><Check className="w-3.5 h-3.5" /></Button>
+                      <Button size="icon" variant="ghost" aria-label="Cancel sub-module" className="h-8 w-8" onClick={() => setAddSubModuleFor(null)}><X className="w-3.5 h-3.5" /></Button>
                     </div>
                   )}
                   {/* Add Module button */}
                   {onUpdateTopicsModule && !addModuleOpen && (
-                    <Button variant="ghost" size="sm" onClick={() => { setAddModuleOpen(true); setNewModuleName(''); }} className="w-full text-[10px] gap-1 text-muted-foreground/60 h-6 mt-0.5">
-                      <Plus className="w-2.5 h-2.5" /> Add Module
+                    <Button variant="ghost" size="sm" onClick={() => { setAddModuleOpen(true); setNewModuleName(''); }} className="w-full text-xs gap-1 text-muted-foreground h-9 mt-0.5">
+                      <Plus className="w-3.5 h-3.5" /> Add Module
                     </Button>
                   )}
                   {addModuleOpen && (
                     <div className="flex items-center gap-1.5 px-1 py-1">
-                      <Folder className="w-[14px] h-[14px] text-primary/50 shrink-0" />
-                      <Input value={newModuleName} onChange={e => setNewModuleName(e.target.value)} className="h-7 text-xs flex-1"
+                      <Folder className="w-[14px] h-[14px] text-primary shrink-0" />
+                      <Input value={newModuleName} onChange={e => setNewModuleName(e.target.value)} className="h-8 text-xs flex-1"
                         placeholder="New module name..."
                         onKeyDown={e => { if (e.key === 'Enter') handleAddModule(); if (e.key === 'Escape') setAddModuleOpen(false); }} autoFocus />
-                      <Button size="icon" variant="ghost" className="h-6 w-6" onClick={handleAddModule}><Check className="w-3 h-3" /></Button>
-                      <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setAddModuleOpen(false)}><X className="w-3 h-3" /></Button>
+                      <Button size="icon" variant="ghost" aria-label="Save module" className="h-8 w-8" onClick={handleAddModule}><Check className="w-3.5 h-3.5" /></Button>
+                      <Button size="icon" variant="ghost" aria-label="Cancel module" className="h-8 w-8" onClick={() => setAddModuleOpen(false)}><X className="w-3.5 h-3.5" /></Button>
                     </div>
                   )}
                 </>
               ) : (
-                filtered.map((topic, idx) => renderTopic(topic, idx))
+                <>
+                  {filtered.slice(0, topicLimit).map((topic, idx) => renderTopic(topic, idx))}
+                  {topicLimit < filtered.length && (
+                    <div ref={topicSentinelRef} className="pt-1 flex justify-center">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setTopicLimit(n => Math.min(filtered.length, n + TOPIC_PAGE))}
+                        className="w-full text-xs font-semibold text-muted-foreground h-9"
+                      >
+                        Show {Math.min(TOPIC_PAGE, filtered.length - topicLimit)} more topics ({filtered.length - topicLimit} remaining)
+                      </Button>
+                    </div>
+                  )}
+                </>
               )}
-              <Button variant="ghost" size="sm" onClick={() => setAddTopicOpen(true)} className="w-full text-xs gap-1 text-muted-foreground h-7 mt-1">
-                <Plus className="w-3 h-3" /> Add Topic
+              <Button variant="ghost" size="sm" onClick={() => setAddTopicOpen(true)} className="w-full text-xs gap-1 text-muted-foreground h-9 mt-1">
+                <Plus className="w-3.5 h-3.5" /> Add Topic
               </Button>
             </div>
       </Collapse>
@@ -746,7 +790,7 @@ const UnitSection = memo(function UnitSection({
               <div className="flex flex-wrap gap-1 mt-1.5">
                 {moduleNames.map(m => (
                   <button key={m} onClick={() => setNewTopic(p => ({ ...p, module: m }))}
-                    className={`text-[9px] px-2 py-0.5 rounded-full border transition-colors ${newTopic.module === m ? 'bg-primary/15 text-primary border-primary/30' : 'bg-muted/20 text-muted-foreground border-border/30 hover:bg-muted/40'}`}>
+                    className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${newTopic.module === m ? 'bg-primary/15 text-primary border-primary/30' : 'bg-muted/20 text-muted-foreground border-border/30 hover:bg-muted/40'}`}>
                     {m}
                   </button>
                 ))}
@@ -772,7 +816,7 @@ const UnitSection = memo(function UnitSection({
               {['High', 'Med', 'Low', 'None'].map(r => (
                 <Button key={r} size="sm" variant={newTopic.norcetRelevance === (r === 'None' ? undefined : r) ? 'default' : 'outline'}
                   onClick={() => setNewTopic(p => ({ ...p, norcetRelevance: r === 'None' ? undefined : r }))}
-                  className="flex-1 text-[10px] px-1">{r}</Button>
+                  className="flex-1 text-xs px-1">{r}</Button>
               ))}</div></div>
           <Button className="w-full" onClick={handleAddTopic} disabled={!newTopic.name.trim()}>Add Topic</Button>
         </div>

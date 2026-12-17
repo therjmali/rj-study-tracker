@@ -7,10 +7,10 @@ import { useStreakRules } from '../../lib/streakRules';
 
 const OPEN_KEY = 'rj-planner-open-v1';
 const TONE: Record<PlanStatus, string> = {
-  done: 'text-emerald-600 bg-emerald-500/10 border-emerald-500/25',
-  'on-track': 'text-emerald-600 bg-emerald-500/10 border-emerald-500/25',
-  behind: 'text-amber-600 bg-amber-500/10 border-amber-500/30',
-  critical: 'text-rose-600 bg-rose-500/10 border-rose-500/30',
+  done: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/30',
+  'on-track': 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/30',
+  behind: 'text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/30',
+  critical: 'text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/30',
   'no-deadline': 'text-muted-foreground bg-muted/20 border-border/20',
   past: 'text-muted-foreground bg-muted/20 border-border/20',
 };
@@ -20,26 +20,26 @@ const shortDate = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString('e
 function PlanRow({ p }: { p: SubjectPlan }) {
   const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
   return (
-    <div className="rounded-xl border border-border/12 bg-card/50 p-2.5">
+    <div className="rounded-xl border border-border/15 bg-card/50 p-2.5">
       <div className="flex items-center gap-2 min-w-0">
         <span className="w-1.5 self-stretch rounded-full shrink-0" style={{ background: p.color }} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[13px] font-extrabold text-foreground">{p.shortName}</span>
-            {p.daysLeft != null && p.daysLeft > 0 && <span className="text-[10px] font-bold text-muted-foreground">{p.daysLeft}d left</span>}
-            <span className={`inline-flex items-center h-5 px-2 rounded-full border text-[9px] font-black uppercase tracking-wider ${TONE[p.status]}`}>{STATUS_LABEL[p.status]}</span>
+            {p.daysLeft != null && p.daysLeft > 0 && <span className="text-xs font-bold text-muted-foreground">{p.daysLeft}d left</span>}
+            <span className={`inline-flex items-center h-6 px-2.5 rounded-full border text-xs font-black uppercase tracking-wider ${TONE[p.status]}`}>{STATUS_LABEL[p.status]}</span>
           </div>
           <div className="mt-1.5 h-1.5 rounded-full bg-muted/30 overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${p.shortName} ${pct}% done`}>
             <div className="h-full rounded-full" style={{ width: `${pct}%`, background: p.color }} />
           </div>
         </div>
         <div className="text-right shrink-0">
-          <p className="text-[15px] font-black font-mono leading-none text-foreground">{p.done}<span className="text-[10px] font-semibold text-muted-foreground">/{p.total}</span></p>
-          <p className="mt-0.5 text-[9px] font-bold text-muted-foreground">Readiness {p.readiness.score}%</p>
+          <p className="text-[15px] font-black font-mono leading-none text-foreground">{p.done}<span className="text-xs font-semibold text-muted-foreground">/{p.total}</span></p>
+          <p className="mt-0.5 text-xs font-bold text-muted-foreground">Readiness {p.readiness.score}%</p>
         </div>
       </div>
       {p.status !== 'done' && p.status !== 'no-deadline' && p.status !== 'past' && (
-        <p className="mt-1.5 text-[10.5px] leading-snug text-muted-foreground">
+        <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
           Needs <b className="text-foreground">{per(p.requiredPerDay)}</b> topics/day · you do <b className="text-foreground">{per(p.pace)}</b>/day
           {p.projectedFinish && p.examDate && (p.projectedFinish > p.examDate
             ? <> · at this pace you finish <b className="text-rose-600">{shortDate(p.projectedFinish)}</b>, {Math.max(1, Math.round((new Date(p.projectedFinish).getTime() - new Date(p.examDate).getTime()) / 86400000))}d after the exam</>

@@ -9,6 +9,12 @@ let server;
 export async function loadTs(relPath) {
   server ??= await createServer({
     root, configFile: false, logLevel: 'silent', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null },
+    resolve: {
+      alias: {
+        '@': path.resolve(root, 'src'),
+        '@project/components': path.resolve(root, 'packages/components'),
+      },
+    },
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   return server.ssrLoadModule('/' + relPath.replace(/^\//, ''));

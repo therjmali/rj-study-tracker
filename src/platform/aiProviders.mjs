@@ -117,14 +117,13 @@ export function buildRequest(provider, p) {
     };
   }
 
-  // Gemini
+  // Gemini — send the API key in x-goog-api-key so it stays out of URLs and logs
   const method = stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
-  const sep = stream ? '&' : '?';
   return {
-    url: `${host}/v1beta/models/${encodeURIComponent(model)}:${method}${sep}key=${encodeURIComponent(key)}`,
+    url: `${host}/v1beta/models/${encodeURIComponent(model)}:${method}`,
     init: {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
@@ -163,7 +162,7 @@ export function readChunk(provider, d, stream) {
 /** Cheap, free "is this key alive?" request: list the models the key can use. */
 export function buildModelsRequest(provider, key) {
   const host = PROVIDER_META[provider].host;
-  if (provider === 'gemini') return { url: `${host}/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`, init: { method: 'GET' } };
+  if (provider === 'gemini') return { url: `${host}/v1beta/models?pageSize=200`, init: { method: 'GET', headers: { 'x-goog-api-key': key } } };
   if (provider === 'anthropic') {
     return { url: `${host}/v1/models?limit=100`, init: { method: 'GET', headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } } };
   }

@@ -33,6 +33,7 @@ import {
   syncNow, useSyncState, wipeCloudCopy, listSafetyCopies, restoreSafetyCopy, deleteSafetyCopy, SafetyCopy,
 } from '../../platform/cloud/syncEngine';
 import { DEVICE_ONLY_KEYS, totalLocalBytes } from '../../platform/cloud/sections';
+import { formatAttachmentBytes, summarizeLocalAttachments } from '../../lib/attachments';
 import { useAuth } from '../../platform/auth';
 import CloudDataManager from './CloudDataManager';
 import GlowCard from '../shared/GlowCard';
@@ -121,6 +122,7 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
   const [pwBusy, setPwBusy] = useState(false);
 
   const subjects = appState.subjects;
+  const localAttachments = useMemo(() => summarizeLocalAttachments(subjects), [subjects]);
   const totalTopics = useMemo(() => subjects.reduce((a, s) => a + s.units.reduce((b, u) => b + u.subTopics.length, 0), 0), [subjects]);
   const doneTopics = useMemo(() => subjects.reduce((a, s) => a + s.units.reduce((b, u) => b + u.subTopics.filter(t => t.completed).length, 0), 0), [subjects]);
 
@@ -534,6 +536,14 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                   Cloud sync stores your study data on the server you configured. There are no ads,
                   no analytics and no third-party services involved.
                 </p>
+                {localAttachments.count > 0 && (
+                  <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
+                    <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed font-medium">
+                      <strong>{localAttachments.count} attachment{localAttachments.count === 1 ? '' : 's'}</strong> ({formatAttachmentBytes(localAttachments.totalBytes)} across {localAttachments.topicsWithAttachments} topic{localAttachments.topicsWithAttachments === 1 ? '' : 's'}) live only on this device. Export a backup in <strong>Profile → Backup</strong> so they are not lost if you reset or switch phones.
+                    </p>
+                  </div>
+                )}
               </div>
             </motion.div>
           )}
@@ -626,8 +636,8 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
               <div className="rounded-2xl border border-secondary/20 bg-secondary/5 p-3.5 flex items-start gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-secondary shrink-0 mt-0.5" />
                 <p className="text-[10.5px] text-muted-foreground leading-relaxed">
-                  Every accepted sync is stored as a restore point on your server. If something ever
-                  looks wrong, roll the cloud copy back — this device follows.
+                  Your server keeps the last 5 uploads plus 1 daily checkpoint for 14 days as restore points.
+                  If something ever looks wrong, roll the cloud copy back — this device follows.
                 </p>
               </div>
 

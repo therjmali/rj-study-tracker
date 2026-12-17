@@ -87,7 +87,7 @@ function loadPrefs(): Prefs {
   } catch { return DEFAULT_PREFS; }
 }
 
-const PAGE = 60;
+const PAGE = 30;
 
 export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpenTopicDetail, onNavigate }: Props) {
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
@@ -109,6 +109,7 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [flashcards, setFlashcards] = useState(false);
   const [visible, setVisible] = useState(PAGE);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const { examLabel } = useMemo(() => getUserSettings(), []);
   const today = getLocalDateStr();
@@ -300,6 +301,23 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [patchPrefs]);
 
+  useEffect(() => {
+    setVisible(PAGE);
+  }, [search, diffFilter, statusFilter, roundFilter, timeFilter, importantFilter, norcetFilter, starFilter, categoryFilter, subjectFilter, topicNumberMin, topicNumberMax, sort]);
+
+  useEffect(() => {
+    if (visible >= filtered.length) return;
+    const node = loadMoreRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) {
+        setVisible(v => Math.min(filtered.length, v + PAGE));
+      }
+    }, { rootMargin: '240px 0px' });
+    obs.observe(node);
+    return () => obs.disconnect();
+  }, [visible, filtered.length, allTopics.length, flashcards]);
+
   if (allTopics.length === 0) {
     return <EmptyState emoji="🧠" title="No Topics to Review" description="Add subjects and topics in the Syllabus tab first." actionLabel="📚 Go to Syllabus" />;
   }
@@ -319,8 +337,8 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
         </h2>
         {view === 'topics' && (
           <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" onClick={() => setFlashcards(true)} className="gap-1 text-[11px] h-8 rounded-xl">🃏 Flashcards</Button>
-            <Button variant="outline" size="sm" onClick={exportFiltered} className="gap-1 text-[11px] h-8 rounded-xl"><Copy className="w-3 h-3" /> Export</Button>
+            <Button variant="outline" size="sm" onClick={() => setFlashcards(true)} className="gap-1 text-xs h-10 px-3 rounded-xl">🃏 Flashcards</Button>
+            <Button variant="outline" size="sm" onClick={exportFiltered} className="gap-1 text-xs h-10 px-3 rounded-xl"><Copy className="w-3.5 h-3.5" /> Export</Button>
           </div>
         )}
       </div>
@@ -349,13 +367,13 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
           <div className="grid grid-cols-3 gap-2">
             <StatCard label="Hard" count={stats.hard.length} done={stats.hard.filter(i => i.topic.completed).length}
               emoji="⚡" active={diffFilter === 'Hard'} onClick={() => setDiffFilter(diffFilter === 'Hard' ? 'all' : 'Hard')}
-              colorClass="text-red-500" bgClass="bg-red-500/10 border-red-500/25" />
+              colorClass="text-red-700 dark:text-red-300" bgClass="bg-red-500/10 border-red-500/30" />
             <StatCard label="Medium" count={stats.med.length} done={stats.med.filter(i => i.topic.completed).length}
               emoji="📖" active={diffFilter === 'Medium'} onClick={() => setDiffFilter(diffFilter === 'Medium' ? 'all' : 'Medium')}
-              colorClass="text-amber-500" bgClass="bg-amber-500/10 border-amber-500/25" />
+              colorClass="text-amber-700 dark:text-amber-300" bgClass="bg-amber-500/10 border-amber-500/30" />
             <StatCard label="Easy" count={stats.easy.length} done={stats.easy.filter(i => i.topic.completed).length}
               emoji="☆" active={diffFilter === 'Easy'} onClick={() => setDiffFilter(diffFilter === 'Easy' ? 'all' : 'Easy')}
-              colorClass="text-emerald-500" bgClass="bg-emerald-500/10 border-emerald-500/25" />
+              colorClass="text-emerald-700 dark:text-emerald-300" bgClass="bg-emerald-500/10 border-emerald-500/30" />
           </div>
 
           {/* ══════ SEARCH + SUBJECT ══════ */}
@@ -375,14 +393,14 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
 
           {/* ══════ SMART PRESETS ══════ */}
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.15em] text-muted-foreground/70 mb-1.5 px-0.5">Smart views</p>
+            <p className="text-xs font-black uppercase tracking-[0.12em] text-muted-foreground mb-1.5 px-0.5">Smart views</p>
             <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
               {PRESETS.map(p => {
                 const active = activePresetId === p.id;
                 return (
                   <button key={p.id} onClick={() => applyPreset(p)} title={p.hint} aria-pressed={active}
-                    className={`shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-[background-color,color,border-color,transform] duration-150 active:scale-95 ${
-                      active ? 'bg-primary text-primary-foreground border-primary shadow-sm' : 'bg-card/50 text-foreground/75 border-border/20 hover:bg-card hover:text-foreground'
+                    className={`shrink-0 flex items-center gap-1 px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold border transition-[background-color,color,border-color,transform] duration-150 active:scale-95 ${
+                      active ? 'bg-primary text-primary-foreground border-primary shadow-sm' : 'bg-card/50 text-foreground/85 border-border/25 hover:bg-card hover:text-foreground'
                     }`}>
                     <span>{p.emoji}</span>{p.label}
                   </button>
@@ -395,10 +413,10 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
           <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
             {(['all', 'completed', 'incomplete', 'in_progress', 'not_started', 'due', 'weak'] as StatusKey[]).map(k => (
               <button key={k} onClick={() => patchPrefs({ status: statusFilter === k && k !== 'all' ? 'all' : k })} aria-pressed={statusFilter === k}
-                className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-[background-color,color,border-color] duration-150 ${
-                  statusFilter === k ? 'bg-primary text-primary-foreground border-primary shadow-sm' : 'bg-card/50 text-foreground/70 border-border/20 hover:bg-card hover:text-foreground'
+                className={`shrink-0 px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold border transition-[background-color,color,border-color] duration-150 ${
+                  statusFilter === k ? 'bg-primary text-primary-foreground border-primary shadow-sm' : 'bg-card/50 text-foreground/80 border-border/25 hover:bg-card hover:text-foreground'
                 }`}>
-                {STATUS_LABEL[k]} <span className={`font-mono ${statusFilter === k ? 'opacity-80' : 'text-muted-foreground'}`}>{statusCounts[k]}</span>
+                {STATUS_LABEL[k]} <span className={`font-mono ${statusFilter === k ? 'opacity-90' : 'text-muted-foreground'}`}>{statusCounts[k]}</span>
               </button>
             ))}
           </div>
@@ -408,7 +426,7 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
             <div className="flex items-center gap-1.5 flex-1 min-w-0">
               <ArrowUpDown className="w-3.5 h-3.5 text-primary shrink-0" />
               <Select value={sort} onValueChange={v => patchPrefs({ sort: v as SortKey })}>
-                <SelectTrigger className="h-9 flex-1 min-w-0 text-xs rounded-xl bg-card/50 border-border/20"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Sort topics" className="h-11 flex-1 min-w-0 text-xs rounded-xl bg-card/50 border-border/25"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {SORT_OPTIONS.map(o => (
                     <SelectItem key={o.key} value={o.key}>
@@ -420,11 +438,11 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
               </Select>
             </div>
             <button onClick={() => setFiltersOpen(p => !p)} aria-expanded={filtersOpen}
-              className={`shrink-0 flex items-center gap-1.5 h-9 px-3 rounded-xl border text-[11px] font-bold transition-colors ${
-                filtersOpen || activeFilterCount > 0 ? 'bg-primary/10 border-primary/30 text-primary' : 'bg-card/50 border-border/20 text-foreground/70'
+              className={`shrink-0 flex items-center gap-1.5 h-11 px-3.5 rounded-xl border text-xs font-bold transition-colors ${
+                filtersOpen || activeFilterCount > 0 ? 'bg-primary/10 border-primary/35 text-primary' : 'bg-card/50 border-border/25 text-foreground/80'
               }`}>
               <SlidersHorizontal className="w-3.5 h-3.5" /> Filters
-              {activeFilterCount > 0 && <span className="text-[9px] bg-primary text-primary-foreground px-1.5 py-0.5 rounded-full min-w-[16px] text-center">{activeFilterCount}</span>}
+              {activeFilterCount > 0 && <span className="text-xs bg-primary text-primary-foreground px-1.5 py-0.5 rounded-full min-w-[20px] text-center">{activeFilterCount}</span>}
             </button>
           </div>
 
@@ -435,7 +453,7 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
                   <div className="flex gap-1.5 flex-wrap">
                     {ROUND_FILTER_OPTIONS.map(o => (
                       <button key={o.key} onClick={() => patchPrefs({ rounds: o.key })}
-                        className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold border transition-colors ${roundFilter === o.key ? 'bg-primary/15 border-primary/30 text-primary' : 'bg-card/30 border-border/15 text-foreground/60 hover:bg-card/60'}`}>{o.label}</button>
+                        className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-bold border transition-colors ${roundFilter === o.key ? 'bg-primary/15 border-primary/35 text-primary' : 'bg-card/40 border-border/20 text-foreground/80 hover:bg-card/70'}`}>{o.label}</button>
                     ))}
                   </div>
                 </FilterSection>
@@ -444,22 +462,22 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
                   <div className="flex gap-1.5 flex-wrap">
                     {TIME_FILTER_OPTIONS.map(o => (
                       <button key={o.key} onClick={() => patchPrefs({ time: o.key })}
-                        className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold border transition-colors ${timeFilter === o.key ? 'bg-chart-4/15 border-chart-4/30 text-chart-4' : 'bg-card/30 border-border/15 text-foreground/60 hover:bg-card/60'}`}>{o.label}</button>
+                        className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-bold border transition-colors ${timeFilter === o.key ? 'bg-chart-4/15 border-chart-4/35 text-chart-4' : 'bg-card/40 border-border/20 text-foreground/80 hover:bg-card/70'}`}>{o.label}</button>
                     ))}
                   </div>
                 </FilterSection>
 
-                <FilterSection icon={<AlertTriangle className="w-3.5 h-3.5 text-amber-500" />} label="Difficulty" active={diffFilter !== 'all'}>
+                <FilterSection icon={<AlertTriangle className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" />} label="Difficulty" active={diffFilter !== 'all'}>
                   <div className="flex gap-1.5">
                     {(['all', 'Easy', 'Medium', 'Hard'] as DiffFilter[]).map(d => (
                       <button key={d} onClick={() => setDiffFilter(d)}
-                        className={`flex-1 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
+                        className={`flex-1 py-2 min-h-[40px] rounded-xl text-xs font-bold border transition-colors ${
                           diffFilter === d
-                            ? d === 'Easy' ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600'
-                              : d === 'Medium' ? 'bg-amber-500/15 border-amber-500/30 text-amber-600'
-                              : d === 'Hard' ? 'bg-red-500/15 border-red-500/30 text-red-600'
-                              : 'bg-primary/15 border-primary/30 text-primary'
-                            : 'bg-card/30 border-border/15 text-foreground/60 hover:bg-card/60'
+                            ? d === 'Easy' ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
+                              : d === 'Medium' ? 'bg-amber-500/15 border-amber-500/35 text-amber-700 dark:text-amber-300'
+                              : d === 'Hard' ? 'bg-red-500/15 border-red-500/35 text-red-700 dark:text-red-300'
+                              : 'bg-primary/15 border-primary/35 text-primary'
+                            : 'bg-card/40 border-border/20 text-foreground/80 hover:bg-card/70'
                         }`}>
                         {d === 'all' ? '📊 All' : d === 'Easy' ? '🟢 Easy' : d === 'Medium' ? '🟡 Med' : '🔴 Hard'}
                       </button>
@@ -467,10 +485,10 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
                   </div>
                 </FilterSection>
 
-                <FilterSection icon={<Flame className="w-3.5 h-3.5 text-amber-500" />} label="Important" active={importantFilter}>
+                <FilterSection icon={<Flame className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" />} label="Important" active={importantFilter}>
                   <div className="flex items-center gap-3">
-                    <Switch checked={importantFilter} onCheckedChange={v => patchPrefs({ important: v })} />
-                    <Label className="text-[11px] text-foreground/70 font-semibold">{importantFilter ? '⭐ Showing important only' : 'Show all topics'}</Label>
+                    <Switch checked={importantFilter} onCheckedChange={v => patchPrefs({ important: v })} aria-label="Toggle important topics only" />
+                    <Label className="text-xs text-foreground/80 font-semibold">{importantFilter ? '⭐ Showing important only' : 'Show all topics'}</Label>
                   </div>
                 </FilterSection>
 
@@ -478,7 +496,7 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
                   <div className="flex gap-1.5">
                     {([{ key: 'all' as NorcetFilter, label: 'All' }, { key: 'High' as NorcetFilter, label: 'High' }, { key: 'Med' as NorcetFilter, label: 'Med' }, { key: 'Low' as NorcetFilter, label: 'Low' }, { key: 'none' as NorcetFilter, label: 'None' }]).map(n => (
                       <button key={n.key} onClick={() => setNorcetFilter(n.key)}
-                        className={`flex-1 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${norcetFilter === n.key ? 'bg-primary/15 border-primary/30 text-primary' : 'bg-card/30 border-border/15 text-foreground/60 hover:bg-card/60'}`}>{n.label}</button>
+                        className={`flex-1 py-2 min-h-[40px] rounded-xl text-xs font-bold border transition-colors ${norcetFilter === n.key ? 'bg-primary/15 border-primary/35 text-primary' : 'bg-card/40 border-border/20 text-foreground/80 hover:bg-card/70'}`}>{n.label}</button>
                     ))}
                   </div>
                 </FilterSection>
@@ -487,21 +505,22 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
                   <div className="flex items-center gap-1">
                     {[1, 2, 3, 4, 5].map(r => (
                       <button key={r} onClick={() => setStarFilter(starFilter === r ? null : r)}
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg transition-colors border ${starFilter !== null && r <= starFilter ? 'bg-chart-4/15 border-chart-4/35 shadow-sm' : 'bg-muted/10 border-border/10 hover:bg-muted/20'}`}>
+                        aria-label={`Minimum ${r} star${r > 1 ? 's' : ''}`}
+                        className={`w-11 h-11 rounded-xl flex items-center justify-center text-lg transition-colors border ${starFilter !== null && r <= starFilter ? 'bg-chart-4/15 border-chart-4/35 shadow-sm' : 'bg-muted/20 border-border/20 hover:bg-muted/30'}`}>
                         {starFilter !== null && r <= starFilter ? '★' : '☆'}
                       </button>
                     ))}
-                    {starFilter !== null && <span className="text-[10px] text-muted-foreground ml-1">≥ {starFilter}★</span>}
+                    {starFilter !== null && <span className="text-xs text-muted-foreground ml-1">≥ {starFilter}★</span>}
                   </div>
                 </FilterSection>
 
                 {allCategories.length > 0 && (
-                  <FilterSection icon={<BookOpen className="w-3.5 h-3.5 text-accent" />} label="Category" active={categoryFilter !== 'all'}>
+                  <FilterSection icon={<BookOpen className="w-3.5 h-3.5 text-accent-ink" />} label="Category" active={categoryFilter !== 'all'}>
                     <div className="flex gap-1.5 flex-wrap">
-                      <button onClick={() => setCategoryFilter('all')} className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold border transition-colors ${categoryFilter === 'all' ? 'bg-primary/15 border-primary/30 text-primary' : 'bg-card/30 border-border/15 text-foreground/60 hover:bg-card/60'}`}>All</button>
+                      <button onClick={() => setCategoryFilter('all')} className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-bold border transition-colors ${categoryFilter === 'all' ? 'bg-primary/15 border-primary/35 text-primary' : 'bg-card/40 border-border/20 text-foreground/80 hover:bg-card/70'}`}>All</button>
                       {allCategories.map(cat => (
                         <button key={cat} onClick={() => setCategoryFilter(categoryFilter === cat ? 'all' : cat)}
-                          className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold border transition-colors ${categoryFilter === cat ? 'bg-accent/15 border-accent/30 text-accent-ink' : 'bg-card/30 border-border/15 text-foreground/60 hover:bg-card/60'}`}>{cat}</button>
+                          className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-bold border transition-colors ${categoryFilter === cat ? 'bg-accent/15 border-accent/35 text-accent-ink' : 'bg-card/40 border-border/20 text-foreground/80 hover:bg-card/70'}`}>{cat}</button>
                       ))}
                     </div>
                   </FilterSection>
@@ -509,22 +528,22 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
 
                 <FilterSection icon={<Hash className="w-3.5 h-3.5 text-primary" />} label="Topic #" active={!!topicNumberMin || !!topicNumberMax}>
                   <div className="flex items-center gap-2">
-                    <Input type="text" inputMode="numeric" pattern="[0-9]*" value={topicNumberMin} onChange={e => setTopicNumberMin(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Min" className="w-20 h-8 text-[11px] text-center bg-card border-border/20 rounded-xl font-mono" />
-                    <span className="text-[10px] text-muted-foreground">to</span>
-                    <Input type="text" inputMode="numeric" pattern="[0-9]*" value={topicNumberMax} onChange={e => setTopicNumberMax(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Max" className="w-20 h-8 text-[11px] text-center bg-card border-border/20 rounded-xl font-mono" />
+                    <Input type="text" inputMode="numeric" pattern="[0-9]*" value={topicNumberMin} onChange={e => setTopicNumberMin(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Min" aria-label="Minimum topic number" className="w-20 h-10 text-xs text-center bg-card border-border/25 rounded-xl font-mono" />
+                    <span className="text-xs text-muted-foreground">to</span>
+                    <Input type="text" inputMode="numeric" pattern="[0-9]*" value={topicNumberMax} onChange={e => setTopicNumberMax(e.target.value.replace(/[^0-9]/g, ''))} placeholder="Max" aria-label="Maximum topic number" className="w-20 h-10 text-xs text-center bg-card border-border/25 rounded-xl font-mono" />
                   </div>
                 </FilterSection>
 
                 <div className="flex items-center justify-between pt-1 border-t border-border/10">
                   <div className="flex items-center gap-2">
                     {showUnitName ? <Eye className="w-3.5 h-3.5 text-muted-foreground" /> : <EyeOff className="w-3.5 h-3.5 text-muted-foreground" />}
-                    <Label className="text-[11px] text-foreground/70 font-bold">Show unit names</Label>
+                    <Label className="text-xs text-foreground/80 font-bold">Show unit names</Label>
                   </div>
-                  <Switch checked={showUnitName} onCheckedChange={v => patchPrefs({ showUnitName: v })} />
+                  <Switch checked={showUnitName} onCheckedChange={v => patchPrefs({ showUnitName: v })} aria-label="Toggle unit names" />
                 </div>
 
                 {activeFilterCount > 0 && (
-                  <button onClick={clearAllFilters} className="w-full py-2 rounded-xl text-[11px] font-bold text-destructive border border-destructive/20 bg-destructive/5 hover:bg-destructive/10 transition-colors">Clear all filters</button>
+                  <button onClick={clearAllFilters} className="w-full py-2.5 min-h-[44px] rounded-xl text-xs font-bold text-destructive border border-destructive/25 bg-destructive/5 hover:bg-destructive/10 transition-colors">Clear all filters</button>
                 )}
               </div>
             </div>
@@ -544,18 +563,18 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
               {categoryFilter !== 'all' && <FilterChip label={categoryFilter} onClear={() => setCategoryFilter('all')} />}
               {(topicNumberMin || topicNumberMax) && <FilterChip label={`#${topicNumberMin || '0'}–${topicNumberMax || '∞'}`} onClear={() => { setTopicNumberMin(''); setTopicNumberMax(''); }} />}
               {subjectFilter !== 'all' && <FilterChip label={subjects.find(s => s.id === subjectFilter)?.shortName || 'Subject'} onClear={() => setSubjectFilter('all')} />}
-              <button onClick={clearAllFilters} className="text-[10px] font-bold text-destructive hover:underline px-1">Clear all</button>
+              <button onClick={clearAllFilters} className="text-xs font-bold text-destructive hover:underline px-2 py-1.5 min-h-[36px]">Clear all</button>
             </div>
           )}
 
           {/* ══════ RESULTS SUMMARY ══════ */}
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="text-[11px] font-bold text-muted-foreground truncate">
+            <span className="text-xs font-bold text-muted-foreground truncate">
               {filtered.length} topic{filtered.length !== 1 ? 's' : ''} · {stats.done} done{stats.minutes > 0 ? ` · ${formatStudyTime(stats.minutes)}` : ''}
             </span>
             {filtered.length > 0 && onOpenTopicDetail && (
               <button onClick={startRevising}
-                className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-[11px] font-bold shadow-sm active:scale-95 transition-transform">
+                className="shrink-0 flex items-center gap-1 px-3.5 py-2 min-h-[40px] rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm active:scale-95 transition-transform">
                 <Play className="w-3 h-3 fill-current" /> Start revising
               </button>
             )}
@@ -573,10 +592,12 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
                   onTopicClick={handleTopicClick} onSRSReview={handleSRSReview} onNavigate={onNavigate} hasDetailHandler={!!onOpenTopicDetail} />
               ))}
               {filtered.length > shown.length && (
-                <button onClick={() => setVisible(v => v + PAGE)}
-                  className="col-span-full w-full py-2.5 rounded-xl border border-border/20 bg-card/50 text-[11px] font-bold text-foreground/80 hover:bg-card active:scale-[0.99] transition">
-                  Show {Math.min(PAGE, filtered.length - shown.length)} more · {shown.length} of {filtered.length}
-                </button>
+                <div ref={loadMoreRef} className="col-span-full">
+                  <button onClick={() => setVisible(v => Math.min(filtered.length, v + PAGE))}
+                    className="w-full py-3 min-h-[44px] rounded-xl border border-border/25 bg-card/50 text-xs font-bold text-foreground/85 hover:bg-card active:scale-[0.99] transition">
+                    Show {Math.min(PAGE, filtered.length - shown.length)} more · {shown.length} of {filtered.length}
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -590,11 +611,11 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
    SUBJECT-WISE REVISION PROGRESS
    ═══════════════════════════════════════════ */
 
-const ROUND_STYLE: Record<RevisionKey, { bar: string; text: string; soft: string }> = {
-  R1: { bar: 'bg-primary', text: 'text-primary', soft: 'bg-primary/12 border-primary/30 text-primary' },
-  R2: { bar: 'bg-chart-4', text: 'text-chart-4', soft: 'bg-chart-4/12 border-chart-4/30 text-chart-4' },
-  R3: { bar: 'bg-accent', text: 'text-accent-ink', soft: 'bg-accent/15 border-accent/35 text-accent-ink' },
-  R4: { bar: 'bg-secondary', text: 'text-secondary', soft: 'bg-secondary/12 border-secondary/30 text-secondary' },
+const ROUND_STYLE: Record<RevisionKey, { bar: string; text: string; soft: string; pill: string }> = {
+  R1: { bar: 'bg-primary', text: 'text-primary', soft: 'bg-primary/12 border-primary/30 text-primary', pill: 'bg-primary text-primary-foreground' },
+  R2: { bar: 'bg-chart-4', text: 'text-chart-4', soft: 'bg-chart-4/12 border-chart-4/30 text-chart-4', pill: 'bg-emerald-700 dark:bg-emerald-300 text-white dark:text-slate-950' },
+  R3: { bar: 'bg-accent', text: 'text-accent-ink', soft: 'bg-accent/15 border-accent/35 text-accent-ink', pill: 'bg-accent text-accent-foreground' },
+  R4: { bar: 'bg-secondary', text: 'text-secondary', soft: 'bg-secondary/12 border-secondary/30 text-secondary', pill: 'bg-secondary text-secondary-foreground' },
 };
 
 function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTopic, onNavigate }: {
@@ -649,14 +670,14 @@ function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTo
       <div className="rounded-3xl border border-border/15 bg-gradient-to-br from-primary/8 via-card/60 to-secondary/6 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.15em] text-muted-foreground/70">Overall revision</p>
+            <p className="text-xs font-black uppercase tracking-[0.12em] text-muted-foreground">Overall revision</p>
             <p className="text-4xl font-black font-mono text-primary leading-none mt-1">{overall.pct}<span className="text-lg">%</span></p>
-            <p className="text-[11px] text-muted-foreground mt-1.5">{overall.roundsDoneN} of {overall.roundsTotal} rounds done across {overall.completed} completed topics</p>
+            <p className="text-xs text-muted-foreground mt-1.5">{overall.roundsDoneN} of {overall.roundsTotal} rounds done across {overall.completed} completed topics</p>
           </div>
           <div className="grid grid-cols-1 gap-1.5 text-right shrink-0">
-            <span className="text-[11px] font-bold text-foreground/80">🔥 {overall.streak}d streak</span>
-            <span className="text-[11px] font-bold text-foreground/80">⏱ {overall.minutes > 0 ? formatStudyTime(overall.minutes) : '0m'}</span>
-            <span className="text-[11px] font-bold text-foreground/80">🎯 {overall.waitingR1} need R1</span>
+            <span className="text-xs font-bold text-foreground/85">🔥 {overall.streak}d streak</span>
+            <span className="text-xs font-bold text-foreground/85">⏱ {overall.minutes > 0 ? formatStudyTime(overall.minutes) : '0m'}</span>
+            <span className="text-xs font-bold text-foreground/85">🎯 {overall.waitingR1} need R1</span>
           </div>
         </div>
         <div className="h-2 rounded-full bg-muted/30 mt-3 overflow-hidden"><div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${overall.pct}%` }} /></div>
@@ -666,9 +687,9 @@ function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTo
             className="mt-3 w-full flex items-center gap-2.5 rounded-2xl border border-primary/20 bg-card/60 px-3 py-2.5 text-left active:scale-[0.99] transition-transform">
             <span className="w-2 h-8 rounded-full shrink-0" style={{ backgroundColor: focus.subject.color }} />
             <span className="flex-1 min-w-0">
-              <span className="block text-[10px] font-black uppercase tracking-wider text-primary">Focus next</span>
-              <span className="block text-[12px] font-bold text-foreground truncate">{focus.subject.name}</span>
-              <span className="block text-[10px] text-muted-foreground">{focus.st.overallPct}% revised · {focus.st.roundsTotal - focus.st.roundsDone} rounds left</span>
+              <span className="block text-xs font-black uppercase tracking-wider text-primary">Focus next</span>
+              <span className="block text-[13px] font-bold text-foreground truncate">{focus.subject.name}</span>
+              <span className="block text-xs text-muted-foreground">{focus.st.overallPct}% revised · {focus.st.roundsTotal - focus.st.roundsDone} rounds left</span>
             </span>
             <ChevronRight className="w-4 h-4 text-primary shrink-0" />
           </button>
@@ -679,7 +700,7 @@ function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTo
       <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
         {SORTS.map(o => (
           <button key={o.id} onClick={() => onSort(o.id)} aria-pressed={sort === o.id}
-            className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${sort === o.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card/50 text-foreground/70 border-border/20 hover:bg-card'}`}>{o.label}</button>
+            className={`shrink-0 px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold border transition-colors ${sort === o.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card/50 text-foreground/80 border-border/25 hover:bg-card'}`}>{o.label}</button>
         ))}
       </div>
 
@@ -691,13 +712,13 @@ function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTo
           const firstOpen = st.rounds.find(r => r.left > 0)?.key;
           const nextRound = st.rounds.find(r => r.readyCount > 0);
           return (
-            <div key={subject.id} className={`rounded-2xl border bg-card/50 overflow-hidden ${empty ? 'border-border/10 opacity-70' : 'border-border/15'}`}>
+            <div key={subject.id} className={`rounded-2xl border bg-card/50 overflow-hidden ${empty ? 'border-border/15 opacity-80' : 'border-border/20'}`}>
               <button onClick={() => setOpenId(open ? null : subject.id)} aria-expanded={open} className="w-full p-3.5 text-left">
                 <div className="flex items-center gap-2.5">
                   <span className="w-1.5 h-10 rounded-full shrink-0" style={{ backgroundColor: subject.color }} />
                   <div className="flex-1 min-w-0">
                     <p className="text-[13px] font-extrabold text-foreground truncate">{subject.name}</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       {empty ? 'No completed topics yet — finish topics to unlock revision' : `${st.completedTopics}/${st.totalTopics} topics completed · ${st.roundsDone}/${st.roundsTotal} rounds`}
                     </p>
                   </div>
@@ -710,8 +731,8 @@ function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTo
                     {st.rounds.map(r => (
                       <div key={r.key}>
                         <div className="flex items-center justify-between mb-1">
-                          <span className={`text-[10px] font-black ${ROUND_STYLE[r.key].text}`}>{r.key}</span>
-                          <span className="text-[10px] font-mono font-bold text-muted-foreground">{r.pct}%</span>
+                          <span className={`text-xs font-black ${ROUND_STYLE[r.key].text}`}>{r.key}</span>
+                          <span className="text-xs font-mono font-bold text-muted-foreground">{r.pct}%</span>
                         </div>
                         <div className="h-1.5 rounded-full bg-muted/30 overflow-hidden"><div className={`h-full rounded-full ${ROUND_STYLE[r.key].bar} transition-[width] duration-500`} style={{ width: `${r.pct}%` }} /></div>
                       </div>
@@ -723,37 +744,37 @@ function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTo
               {open && !empty && (
                 <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-border/10 animate-fade-in">
                   <div className="flex flex-wrap gap-1.5 pt-2">
-                    <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-muted/25 text-foreground/80">⏱ {st.totalTime > 0 ? formatStudyTime(st.totalTime) : 'no revision time'}</span>
-                    <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-muted/25 text-foreground/80">🔥 {st.streak}d streak</span>
+                    <span className="text-xs font-bold px-2 py-1 rounded-lg bg-muted/35 text-foreground/85">⏱ {st.totalTime > 0 ? formatStudyTime(st.totalTime) : 'no revision time'}</span>
+                    <span className="text-xs font-bold px-2 py-1 rounded-lg bg-muted/35 text-foreground/85">🔥 {st.streak}d streak</span>
                     {st.rounds.map(r => r.inProgress > 0 && (
-                      <span key={r.key} className={`text-[10px] font-bold px-2 py-1 rounded-lg border ${ROUND_STYLE[r.key].soft}`}>🔄 {r.inProgress} in {r.key}</span>
+                      <span key={r.key} className={`text-xs font-bold px-2 py-1 rounded-lg border ${ROUND_STYLE[r.key].soft}`}>🔄 {r.inProgress} in {r.key}</span>
                     ))}
                   </div>
 
                   <div className="space-y-1.5">
                     {st.rounds.map(r => (
-                      <div key={r.key} className="flex items-center gap-2 text-[11px]">
+                      <div key={r.key} className="flex items-center gap-2 text-xs">
                         <span className={`w-7 text-center font-black ${ROUND_STYLE[r.key].text}`}>{r.key}</span>
-                        <span className="flex-1 text-muted-foreground">{r.done} done · <strong className="text-foreground/80">{r.left} left</strong>{r.time > 0 ? ` · ${formatStudyTime(r.time)}` : ''}</span>
-                        <span className="font-mono font-bold text-foreground/70">{r.pct}%</span>
+                        <span className="flex-1 text-muted-foreground">{r.done} done · <strong className="text-foreground/85">{r.left} left</strong>{r.time > 0 ? ` · ${formatStudyTime(r.time)}` : ''}</span>
+                        <span className="font-mono font-bold text-foreground/80">{r.pct}%</span>
                       </div>
                     ))}
                   </div>
 
                   {nextRound && nextRound.nextUp.length > 0 && (
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/70 mb-1.5">Next up · {nextRound.key}</p>
+                      <p className="text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">Next up · {nextRound.key}</p>
                       <div className="space-y-1">
                         {nextRound.nextUp.map(n => (
                           <button key={n.topic.id} disabled={!onOpenTopic}
                             onClick={() => onOpenTopic?.(n.topic, subject.id, n.unitId, nextRound.readyRefs.map(x => ({ subjectId: subject.id, unitId: x.unitId, topicId: x.topicId })))}
-                            className="w-full flex items-center gap-2 rounded-xl border border-border/12 bg-background/40 px-2.5 py-2 text-left hover:border-primary/25 active:scale-[0.99] transition">
+                            className="w-full flex items-center gap-2 rounded-xl border border-border/20 bg-background/40 px-2.5 py-2.5 min-h-[44px] text-left hover:border-primary/25 active:scale-[0.99] transition">
                             <span className="flex-1 min-w-0">
-                              <span className="block text-[11px] font-semibold text-foreground truncate">{n.topic.name}</span>
-                              <span className="block text-[9px] text-muted-foreground truncate uppercase">{n.unitName}</span>
+                              <span className="block text-xs font-semibold text-foreground truncate">{n.topic.name}</span>
+                              <span className="block text-xs text-muted-foreground truncate uppercase">{n.unitName}</span>
                             </span>
-                            {n.inProgress && <span className="text-[9px] font-bold text-chart-4">in progress</span>}
-                            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />
+                            {n.inProgress && <span className="text-xs font-bold text-chart-4">in progress</span>}
+                            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                           </button>
                         ))}
                       </div>
@@ -762,14 +783,14 @@ function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTo
 
                   {firstOpen && st.rounds.find(r => r.key === firstOpen)!.units.length > 0 && (
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/70 mb-1.5">Least revised units · {firstOpen}</p>
+                      <p className="text-xs font-black uppercase tracking-wider text-muted-foreground mb-1.5">Least revised units · {firstOpen}</p>
                       <div className="space-y-1.5">
                         {st.rounds.find(r => r.key === firstOpen)!.units.slice(0, 3).map(u => (
-                          <div key={u.id} className="flex items-center gap-2 text-[11px]">
+                          <div key={u.id} className="flex items-center gap-2 text-xs">
                             <span className="w-4 text-muted-foreground font-mono">{u.index + 1}</span>
-                            <span className="flex-1 min-w-0 truncate font-semibold text-foreground/80 uppercase text-[10px]">{u.name}</span>
+                            <span className="flex-1 min-w-0 truncate font-semibold text-foreground/85 uppercase text-xs">{u.name}</span>
                             <span className="w-16 h-1.5 rounded-full bg-muted/30 overflow-hidden shrink-0"><span className={`block h-full ${ROUND_STYLE[firstOpen].bar}`} style={{ width: `${u.pct}%` }} /></span>
-                            <span className="font-mono text-muted-foreground w-9 text-right">{u.done}/{u.total}</span>
+                            <span className="font-mono text-muted-foreground w-10 text-right">{u.done}/{u.total}</span>
                           </div>
                         ))}
                       </div>
@@ -777,11 +798,11 @@ function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTo
                   )}
 
                   <div className="grid grid-cols-2 gap-2 pt-1">
-                    <Button size="sm" onClick={() => onRevise(subject.id, firstOpen)} className="h-9 rounded-xl text-[11px] font-bold gap-1.5">
-                      <Play className="w-3 h-3 fill-current" /> {firstOpen ? `Revise ${firstOpen} topics` : 'View topics'}
+                    <Button size="sm" onClick={() => onRevise(subject.id, firstOpen)} className="h-10 rounded-xl text-xs font-bold gap-1.5">
+                      <Play className="w-3.5 h-3.5 fill-current" /> {firstOpen ? `Revise ${firstOpen} topics` : 'View topics'}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => onNavigate?.('syllabus', { subjectId: subject.id })} className="h-9 rounded-xl text-[11px] font-bold gap-1.5">
-                      <BookOpen className="w-3 h-3" /> Open syllabus
+                    <Button size="sm" variant="outline" onClick={() => onNavigate?.('syllabus', { subjectId: subject.id })} className="h-10 rounded-xl text-xs font-bold gap-1.5">
+                      <BookOpen className="w-3.5 h-3.5" /> Open syllabus
                     </Button>
                   </div>
                 </div>
@@ -800,12 +821,12 @@ function SubjectProgressView({ subjects, today, sort, onSort, onRevise, onOpenTo
 
 const RoundPills = memo(function RoundPills({ topic }: { topic: SubTopic }) {
   return (
-    <span className="inline-flex items-center gap-0.5 shrink-0" aria-label={`${roundsDone(topic)} of 4 revision rounds done`}>
+    <span className="inline-flex items-center gap-1 shrink-0" aria-label={`${roundsDone(topic)} of 4 revision rounds done`}>
       {REVISION_KEYS.map(k => {
         const st = roundState(topic, k);
         return (
-          <span key={k} className={`text-[8px] leading-none font-black px-1 py-[3px] rounded ${
-            st === 'done' ? `${ROUND_STYLE[k].bar} text-white` : st === 'active' ? `border ${ROUND_STYLE[k].soft} animate-soft-pulse` : 'bg-muted/25 text-muted-foreground/45'
+          <span key={k} className={`text-xs leading-none font-black px-1.5 py-0.5 rounded ${
+            st === 'done' ? ROUND_STYLE[k].pill : st === 'active' ? `border ${ROUND_STYLE[k].soft} animate-soft-pulse` : 'bg-muted text-muted-foreground border border-border/40'
           }`}>{k}</span>
         );
       })}
@@ -826,50 +847,63 @@ const TopicRow = memo(function TopicRow({ item, showUnitName, isWeak, today, onT
   const touched = t.completed ? lastTouched(t) : '';
 
   return (
-    <button
-      onClick={() => onTopicClick(item)}
-      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border bg-card/60 hover:border-primary/20 transition-colors text-left active:scale-[0.99] group ${
-        isWeak ? 'border-destructive/25 bg-destructive/5' : isDue ? 'border-chart-4/25 bg-chart-4/5' : 'border-border/12'
-      } ${t.completed && !isWeak && !isDue ? 'opacity-80' : ''}`}
+    <div
+      className={`w-full rounded-xl border bg-card/60 hover:border-primary/20 transition-colors px-3 py-2.5 group ${
+        isWeak ? 'border-destructive/30 bg-destructive/5' : isDue ? 'border-chart-4/30 bg-chart-4/5' : 'border-border/20'
+      } ${t.completed && !isWeak && !isDue ? 'opacity-90' : ''}`}
     >
-      <TopicStatusBadge status={t.status} completed={t.completed} showLabel={false} />
+      <div className="flex items-start gap-2.5">
+        <button
+          type="button"
+          onClick={() => onTopicClick(item)}
+          className="flex-1 min-w-0 flex items-start gap-2.5 text-left rounded-lg active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <TopicStatusBadge status={t.status} completed={t.completed} showLabel={false} />
+          <div className="flex-1 min-w-0">
+            <p className="text-[13px] font-semibold leading-snug text-foreground group-hover:text-primary transition-colors">{t.name}</p>
+          </div>
+          {hasDetailHandler && <ExternalLink aria-hidden="true" className="w-3.5 h-3.5 text-muted-foreground/70 group-hover:text-primary shrink-0 mt-0.5 transition-colors" />}
+        </button>
 
-      <div className="flex-1 min-w-0">
-        <p className="text-[12px] font-semibold leading-tight text-foreground group-hover:text-primary transition-colors">{t.name}</p>
-        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-          <SubjectLink shortName={item.subject.shortName} color={item.subject.color} subjectId={item.subject.id} onNavigate={onNavigate} />
-          {showUnitName && <span className="text-[9px] text-muted-foreground/60 font-medium truncate max-w-[110px]">{item.unitName}</span>}
-          {t.completed && <RoundPills topic={t} />}
-          {isWeak && <span className="text-[8px] px-1 py-0.5 rounded bg-destructive/15 text-destructive font-bold border border-destructive/20">⚠ Weak</span>}
-          {t.norcetRelevance && (
-            <span className={`text-[8px] px-1 py-0.5 rounded font-bold ${t.norcetRelevance === 'High' ? 'bg-primary/15 text-primary' : t.norcetRelevance === 'Med' ? 'bg-amber-500/15 text-amber-600' : 'bg-muted/30 text-muted-foreground'}`}>{t.norcetRelevance}</span>
-          )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {t.topicNumber != null && <span className="text-xs font-mono font-bold text-muted-foreground bg-muted/40 px-1.5 py-0.5 rounded">#{t.topicNumber}</span>}
+          <DiffBadge diff={t.difficulty} />
+          {t.important && <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-600 dark:text-amber-400 shrink-0" aria-label="Important" />}
+          {t.rank != null && t.rank > 0 && <span className="text-xs text-chart-4 font-bold">{'★'.repeat(t.rank)}</span>}
         </div>
-        {(minutes > 0 || touched) && (
-          <p className="text-[9px] text-muted-foreground/70 mt-1 font-mono">
-            {minutes > 0 && <span>⏱ {formatStudyTime(minutes)}</span>}
-            {minutes > 0 && touched && <span> · </span>}
-            {touched && <span>last touched {agoLabel(daysSince(touched, today))}</span>}
-          </p>
-        )}
       </div>
 
-      {t.topicNumber != null && <span className="text-[8px] font-mono font-bold text-muted-foreground/40 bg-muted/15 px-1.5 py-0.5 rounded shrink-0">#{t.topicNumber}</span>}
-      <DiffBadge diff={t.difficulty} />
-      {t.important && <Star className="w-3 h-3 fill-amber-500 text-amber-500 shrink-0" />}
-      {t.rank != null && t.rank > 0 && <span className="text-[9px] text-chart-4 shrink-0">{'★'.repeat(t.rank)}</span>}
-
-      {isDue && (
-        <div className="flex gap-0.5 shrink-0" onClick={e => e.stopPropagation()}>
-          <span role="button" tabIndex={0} aria-label="Got it" onClick={e => { e.stopPropagation(); onSRSReview(t.id, item.subject.id, item.unitId, true); }}
-            className="w-7 h-7 rounded-lg bg-secondary/15 border border-secondary/25 flex items-center justify-center text-secondary hover:bg-secondary/25 transition-colors"><Check className="w-3.5 h-3.5" /></span>
-          <span role="button" tabIndex={0} aria-label="Needs work" onClick={e => { e.stopPropagation(); onSRSReview(t.id, item.subject.id, item.unitId, false); }}
-            className="w-7 h-7 rounded-lg bg-primary/15 border border-primary/25 flex items-center justify-center text-primary hover:bg-primary/25 transition-colors"><RotateCcw className="w-3.5 h-3.5" /></span>
+      <div className="flex items-center justify-between gap-2 mt-1.5 pl-7 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          <SubjectLink shortName={item.subject.shortName} color={item.subject.color} subjectId={item.subject.id} onNavigate={onNavigate} />
+          {showUnitName && <span className="text-xs text-muted-foreground font-medium truncate max-w-[140px]">{item.unitName}</span>}
+          {t.completed && <RoundPills topic={t} />}
+          {isWeak && <span className="text-xs px-1.5 py-0.5 rounded bg-destructive/15 text-destructive font-bold border border-destructive/25">⚠ Weak</span>}
+          {t.norcetRelevance && (
+            <span className={`text-xs px-1.5 py-0.5 rounded font-bold ${t.norcetRelevance === 'High' ? 'bg-primary/15 text-primary' : t.norcetRelevance === 'Med' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-muted text-muted-foreground'}`}>{t.norcetRelevance}</span>
+          )}
         </div>
-      )}
-      {!isDue && t.completed && t.srsDueDate && <span className="text-[8px] text-muted-foreground font-mono shrink-0">{getDueCountdown(t.srsDueDate)}</span>}
-      {hasDetailHandler && <ExternalLink className="w-3 h-3 text-muted-foreground/0 group-hover:text-primary shrink-0 transition-colors" />}
-    </button>
+
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+          {(minutes > 0 || touched) && (
+            <span className="text-xs text-muted-foreground font-mono">
+              {minutes > 0 && <span>⏱ {formatStudyTime(minutes)}</span>}
+              {minutes > 0 && touched && <span> · </span>}
+              {touched && <span>last touched {agoLabel(daysSince(touched, today))}</span>}
+            </span>
+          )}
+          {isDue && (
+            <div className="flex gap-1.5 shrink-0">
+              <button type="button" aria-label={`Mark ${t.name} reviewed (Got it)`} onClick={() => onSRSReview(t.id, item.subject.id, item.unitId, true)}
+                className="w-11 h-11 rounded-xl bg-secondary/15 border border-secondary/30 flex items-center justify-center text-secondary hover:bg-secondary/25 transition-colors"><Check className="w-4 h-4" /></button>
+              <button type="button" aria-label={`Mark ${t.name} needs work`} onClick={() => onSRSReview(t.id, item.subject.id, item.unitId, false)}
+                className="w-11 h-11 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary hover:bg-primary/25 transition-colors"><RotateCcw className="w-4 h-4" /></button>
+            </div>
+          )}
+          {!isDue && t.completed && t.srsDueDate && <span className="text-xs text-muted-foreground font-mono shrink-0">{getDueCountdown(t.srsDueDate)}</span>}
+        </div>
+      </div>
+    </div>
   );
 });
 
@@ -878,7 +912,7 @@ function FilterSection({ icon, label, active, children }: { icon: React.ReactNod
     <div className="space-y-2">
       <div className="flex items-center gap-1.5">
         {icon}
-        <span className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.15em]">{label}</span>
+        <span className="text-xs font-black text-muted-foreground uppercase tracking-[0.12em]">{label}</span>
         {active && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
       </div>
       {children}
@@ -888,9 +922,9 @@ function FilterSection({ icon, label, active, children }: { icon: React.ReactNod
 
 function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/20 text-[10px] font-bold">
+    <span className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 text-xs font-bold">
       {label}
-      <button onClick={onClear} className="hover:text-destructive transition-colors"><X className="w-2.5 h-2.5" /></button>
+      <button type="button" onClick={onClear} aria-label={`Remove ${label} filter`} className="w-8 h-8 flex items-center justify-center rounded hover:text-destructive transition-colors"><X className="w-3.5 h-3.5" /></button>
     </span>
   );
 }
@@ -901,18 +935,18 @@ function StatCard({ label, count, done, emoji, active, onClick, colorClass, bgCl
   const pct = count > 0 ? Math.round((done / count) * 100) : 0;
   return (
     <button onClick={onClick}
-      className={`rounded-2xl border p-3 text-center transition-all ${active ? bgClass : 'border-border/15 bg-card/60 hover:border-primary/20'}`}
+      className={`rounded-2xl border p-3 text-center transition-all ${active ? bgClass : 'border-border/20 bg-card/60 hover:border-primary/25'}`}
       >
       <div className="flex items-center justify-center gap-1 mb-0.5">
         <span className="text-sm">{emoji}</span>
-        <span className={`text-[11px] font-bold ${active ? colorClass : 'text-foreground/70'}`}>{label}</span>
+        <span className={`text-xs font-bold ${active ? colorClass : 'text-foreground/80'}`}>{label}</span>
       </div>
       <p className={`text-xl font-black font-mono ${active ? colorClass : 'text-foreground'}`}>
-        {done}<span className="text-muted-foreground/60 text-sm font-medium">/{count}</span>
+        {done}<span className="text-muted-foreground text-sm font-medium">/{count}</span>
       </p>
-      <div className="h-1 rounded-full bg-muted/30 mt-2 overflow-hidden">
-        <motion.div className={`h-full rounded-full ${active ? '' : 'bg-primary/50'}`}
-          style={active ? { backgroundColor: 'currentColor', opacity: 0.6 } : undefined}
+      <div className="h-1 rounded-full bg-muted/40 mt-2 overflow-hidden">
+        <motion.div className={`h-full rounded-full ${active ? '' : 'bg-primary/60'}`}
+          style={active ? { backgroundColor: 'currentColor', opacity: 0.7 } : undefined}
           initial={false} animate={{ width: `${pct}%` }} transition={{ duration: 0.4 }} />
       </div>
     </button>
@@ -921,11 +955,11 @@ function StatCard({ label, count, done, emoji, active, onClick, colorClass, bgCl
 
 function DiffBadge({ diff }: { diff: string }) {
   const styles: Record<string, string> = {
-    Easy: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/25',
-    Medium: 'bg-amber-500/15 text-amber-600 border-amber-500/25',
-    Hard: 'bg-red-500/15 text-red-600 border-red-500/25',
+    Easy: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    Medium: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    Hard: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
   };
-  return <span className={`text-[9px] px-1.5 py-0.5 rounded-lg border shrink-0 font-bold ${styles[diff] || 'bg-muted text-muted-foreground border-border'}`}>{diff}</span>;
+  return <span className={`text-xs px-1.5 py-0.5 rounded-lg border shrink-0 font-bold ${styles[diff] || 'bg-muted text-muted-foreground border-border'}`}>{diff}</span>;
 }
 
 /* ═══════════════════════════════════════════
@@ -964,7 +998,7 @@ function FlashcardView({ items, onBack, onSRSReview }: {
               {!flipped ? (
                 <>
                   <div className="flex items-center justify-between mb-4">
-                    <span className="text-[10px] px-2 py-0.5 rounded" style={{ backgroundColor: current.subject.color + '20', color: current.subject.color }}>
+                    <span className="text-xs px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: current.subject.color + '20', color: readableInk(current.subject.color) }}>
                       {current.subject.shortName}
                     </span>
                     <DiffBadge diff={current.topic.difficulty} />
@@ -972,7 +1006,7 @@ function FlashcardView({ items, onBack, onSRSReview }: {
                   <div className="flex-1 flex items-center justify-center">
                     <p className="text-center text-foreground font-medium">{current.topic.name}</p>
                   </div>
-                  <p className="text-[10px] text-muted-foreground text-center">Tap to flip · swipe for next / previous</p>
+                  <p className="text-xs text-muted-foreground text-center">Tap to flip · swipe for next / previous</p>
                 </>
               ) : (
                 <>
@@ -983,16 +1017,16 @@ function FlashcardView({ items, onBack, onSRSReview }: {
                     ) : (<p className="text-xs text-muted-foreground italic">No notes yet</p>)}
                     {current.topic.mcqs && current.topic.mcqs.length > 0 && (
                       <div className="mt-3 border-t border-border pt-2">
-                        <p className="text-[10px] font-semibold text-foreground mb-1">MCQs</p>
+                        <p className="text-xs font-semibold text-foreground mb-1">MCQs</p>
                         {current.topic.mcqs.map(m => (
-                          <div key={m.id} className="text-[11px] text-muted-foreground mb-1">
+                          <div key={m.id} className="text-xs text-muted-foreground mb-1">
                             <p>Q: {m.q}</p><p className="text-secondary">A: {m.a}</p>
                           </div>
                         ))}
                       </div>
                     )}
                   </div>
-                  <p className="text-[10px] text-muted-foreground text-center">Tap to flip back</p>
+                  <p className="text-xs text-muted-foreground text-center">Tap to flip back</p>
                 </>
               )}
             </motion.div>
@@ -1000,18 +1034,18 @@ function FlashcardView({ items, onBack, onSRSReview }: {
         </div>
       </div>
       <div className="flex items-center justify-center gap-3">
-        <Button variant="outline" size="icon" disabled={idx === 0} onClick={() => { setIdx(idx - 1); setFlipped(false); }}>
+        <Button variant="outline" size="icon" aria-label="Previous flashcard" className="w-11 h-11" disabled={idx === 0} onClick={() => { setIdx(idx - 1); setFlipped(false); }}>
           <ChevronLeft className="w-4 h-4" />
         </Button>
-        <Button variant="outline" size="sm" className="gap-1 text-primary"
+        <Button variant="outline" size="sm" className="gap-1 text-primary h-11 px-4"
           onClick={() => { onSRSReview(current.topic.id, current.subject.id, current.unitId, false); if (idx < items.length - 1) { setIdx(idx + 1); setFlipped(false); } }}>
           <X className="w-3.5 h-3.5" /> Needs Work
         </Button>
-        <Button variant="default" size="sm" className="gap-1"
+        <Button variant="default" size="sm" className="gap-1 h-11 px-4"
           onClick={() => { onSRSReview(current.topic.id, current.subject.id, current.unitId, true); if (idx < items.length - 1) { setIdx(idx + 1); setFlipped(false); } }}>
           <Check className="w-3.5 h-3.5" /> Got It
         </Button>
-        <Button variant="outline" size="icon" disabled={idx >= items.length - 1} onClick={() => { setIdx(idx + 1); setFlipped(false); }}>
+        <Button variant="outline" size="icon" aria-label="Next flashcard" className="w-11 h-11" disabled={idx >= items.length - 1} onClick={() => { setIdx(idx + 1); setFlipped(false); }}>
           <ChevronRight className="w-4 h-4" />
         </Button>
       </div>

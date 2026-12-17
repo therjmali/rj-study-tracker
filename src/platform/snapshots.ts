@@ -5,6 +5,7 @@
  * into IndexedDB; the last 7 are kept. They can be restored from Settings → AI & Device,
  * which protects against accidental deletes, bad imports and "reset" mistakes.
  */
+import { flushPendingWrites } from './cloud/changeBus';
 import { STORE, idbDelete, idbGet, idbGetAllEntries, idbPut } from './idb';
 import { allEntries } from './storage';
 
@@ -13,8 +14,8 @@ interface Snapshot extends SnapshotMeta { data: Record<string, string> }
 
 const PREFIX = 'snap:';
 const KEEP = 7;
-// Never snapshot secrets or transient UI flags.
-const EXCLUDE = /^(rj-ai-settings|rj-local-profile|rj-sw-)/;
+// Never snapshot secrets, transient UI flags, or sharded mirrors (nursing-tracker-v6 already stores them).
+const EXCLUDE = /^(rj-ai-settings|rj-local-profile|rj-sw-|rj-subject-v1:|rj-tracker-meta-v1)/;
 
 function isAppKey(k: string) { return /^(nursing-|nursetrack-|rj-)/.test(k) && !EXCLUDE.test(k); }
 
@@ -41,6 +42,7 @@ export async function listSnapshots(): Promise<SnapshotMeta[]> {
 }
 
 export async function createSnapshot(force = false): Promise<SnapshotMeta | null> {
+  flushPendingWrites();
   const data = currentData();
   const { subjects, topics } = summarise(data);
   if (!force && subjects === 0) return null; // nothing worth protecting yet

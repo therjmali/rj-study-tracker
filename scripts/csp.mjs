@@ -8,8 +8,9 @@
  *  • script-src still allows 'unsafe-inline' on purpose: the PDF/print page is a blob: document that
  *    inherits this policy and ships an inline "Save as PDF" button + auto-print script, and Capacitor
  *    may inject its bridge as an inline script on older WebViews. It does block remote script hosts and eval.
- *  • No `default-src`: images, fonts, media and styles stay unrestricted so user content
- *    (remote subject icons, Google Fonts inside printed reports) keeps working.
+ *  • img-src is an ALLOW-LIST ('self', data:, blob:): blocks image-request exfiltration while keeping
+ *    local uploads, avatars, virtual /__files/ blobs, and bundled assets working offline.
+ *  • Fonts, media and styles stay flexible for locally bundled assets and printed reports.
  */
 export const AI_HOSTS = [
   'https://generativelanguage.googleapis.com', // Google Gemini
@@ -29,6 +30,7 @@ export function buildCsp({ supabaseUrl = '' } = {}) {
   return [
     "script-src 'self' 'unsafe-inline'",
     `connect-src ${connect.join(' ')}`,
+    "img-src 'self' data: blob:",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",

@@ -35,14 +35,14 @@ const FilterPill = memo(function FilterPill({ active, onClick, label, count, col
 }) {
   return (
     <button type="button" onClick={onClick}
-      className={`text-[9px] font-bold px-2.5 py-1 rounded-full border transition-all active:scale-95 flex items-center gap-1 ${
+      className={`text-xs font-bold px-2.5 py-1.5 min-h-[34px] rounded-full border transition-all active:scale-95 flex items-center gap-1 ${
         active
-          ? (tone === 'amber' ? 'bg-amber-500/18 border-amber-500/40 text-amber-600 dark:text-amber-400 shadow-[0_0_6px_hsl(38_92%_50%/0.2)]' : 'bg-primary/15 border-primary/25 text-primary shadow-[0_0_6px_hsl(var(--primary)/0.15)]')
-          : (tone === 'amber' ? 'bg-amber-500/[0.06] border-amber-500/20 text-amber-600/70 dark:text-amber-400/70 hover:border-amber-500/40' : 'bg-card/30 border-border/15 text-muted-foreground/60 hover:border-border/30')
+          ? (tone === 'amber' ? 'bg-amber-500/18 border-amber-500/40 text-amber-700 dark:text-amber-300 shadow-[0_0_6px_hsl(38_92%_50%/0.2)]' : 'bg-primary/15 border-primary/25 text-primary shadow-[0_0_6px_hsl(var(--primary)/0.15)]')
+          : (tone === 'amber' ? 'bg-amber-500/[0.06] border-amber-500/20 text-amber-700 dark:text-amber-300 hover:border-amber-500/40' : 'bg-card/30 border-border/20 text-muted-foreground hover:border-border/30')
       }`}>
-      {color && <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: color }} />}
+      {color && <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />}
       {label}
-      {count !== undefined && <span className="opacity-60">{count}</span>}
+      {count !== undefined && <span className="opacity-75">{count}</span>}
     </button>
   );
 });
@@ -51,21 +51,21 @@ const FilterPill = memo(function FilterPill({ active, onClick, label, count, col
 const TopicRow = memo(function TopicRow({ t, color, onOpen }: { t: CalendarTopicInfo; color: string; onOpen: (t: CalendarTopicInfo) => void }) {
   return (
     <button type="button" onClick={() => onOpen(t)}
-      className={`flex items-center gap-2 w-full text-left py-1.5 px-2.5 rounded-xl transition-colors group active:scale-[0.99] ${t.revision ? 'bg-amber-500/[0.07] hover:bg-amber-500/12' : 'hover:bg-primary/5'}`}
+      className={`flex items-center gap-2 w-full text-left py-2 px-2.5 rounded-xl transition-colors group active:scale-[0.99] ${t.revision ? 'bg-amber-500/[0.07] hover:bg-amber-500/12' : 'hover:bg-primary/5'}`}
       style={{ borderLeftWidth: 3, borderLeftColor: t.revision ? 'hsl(38 92% 50%)' : color }}>
-      <span className="text-[10px] flex-1 truncate font-medium text-foreground group-hover:text-primary transition-colors">{t.revision ? t.topicName.replace(` · ${t.revision}`, '') : t.topicName}</span>
+      <span className="text-xs flex-1 truncate font-medium text-foreground group-hover:text-primary transition-colors">{t.revision ? t.topicName.replace(` · ${t.revision}`, '') : t.topicName}</span>
       {t.revision ? (
-        <span className="text-[8px] px-1.5 py-0.5 rounded-md bg-amber-500/18 text-amber-600 dark:text-amber-400 font-black shrink-0 flex items-center gap-0.5 border border-amber-500/25">
-          <Repeat className="w-2 h-2" />{t.revision}
+        <span className="text-xs px-1.5 py-0.5 rounded-md bg-amber-500/18 text-amber-700 dark:text-amber-300 font-black shrink-0 flex items-center gap-0.5 border border-amber-500/25">
+          <Repeat className="w-3 h-3" />{t.revision}
         </span>
       ) : t.isUnit ? (
-        <span className="text-[7px] px-1 py-0.5 rounded bg-secondary/12 text-secondary font-bold shrink-0">Unit</span>
+        <span className="text-xs px-1.5 py-0.5 rounded bg-secondary/12 text-secondary font-bold shrink-0">Unit</span>
       ) : (
-        <span className="text-[7px] px-1 py-0.5 rounded bg-primary/8 text-primary font-bold shrink-0">Topic</span>
+        <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold shrink-0">Topic</span>
       )}
-      {t.done && <CheckCircle2 className={`w-3 h-3 shrink-0 ${t.revision ? 'text-amber-500' : 'text-diff-easy'}`} aria-label="Done" />}
-      {t.timeSpent > 0 && <span className={`text-[9px] font-mono font-bold shrink-0 ${t.revision ? 'text-amber-600 dark:text-amber-400' : 'text-secondary'}`}>{formatStudyTime(t.timeSpent)}</span>}
-      {t.time && <span className="text-[8px] font-mono text-muted-foreground/50 shrink-0">{formatTime12h(t.time)}</span>}
+      {t.done && <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${t.revision ? 'text-amber-600 dark:text-amber-400' : 'text-diff-easy'}`} aria-label="Done" />}
+      {t.timeSpent > 0 && <span className={`text-xs font-mono font-bold shrink-0 ${t.revision ? 'text-amber-700 dark:text-amber-300' : 'text-secondary'}`}>{formatStudyTime(t.timeSpent)}</span>}
+      {t.time && <span className="text-xs font-mono text-muted-foreground shrink-0">{formatTime12h(t.time)}</span>}
     </button>
   );
 });
@@ -87,11 +87,11 @@ const GroupedList = memo(function GroupedList({ rows, header, onOpen }: { rows: 
         <div key={subj.subjectName}>
           <div className="flex items-center gap-2 mb-1 px-1">
             <div className="w-2 h-2 rounded-full" style={{ backgroundColor: subj.subjectColor }} />
-            <span className="text-[9px] font-black uppercase tracking-wider" style={{ color: subj.subjectColor }}>{subj.subjectName}</span>
+            <span className="text-xs font-black uppercase tracking-wider" style={{ color: readableInk(subj.subjectColor) }}>{subj.subjectName}</span>
           </div>
           {Object.values(subj.units).map(unit => (
             <div key={unit.unitName} className="ml-3 mb-1.5">
-              <p className="text-[8px] text-muted-foreground/50 font-bold mb-0.5 uppercase tracking-wider">{unit.unitName}</p>
+              <p className="text-xs text-muted-foreground font-bold mb-0.5 uppercase tracking-wider">{unit.unitName}</p>
               {unit.topics.map((t, idx) => <TopicRow key={`${t.topicId}|${t.revision || ''}|${idx}`} t={t} color={subj.subjectColor} onOpen={onOpen} />)}
             </div>
           ))}
@@ -112,21 +112,21 @@ const SessionRow = memo(function SessionRow({ s, color, expanded, onToggle, onEd
   return (
     <div className={`rounded-xl transition-colors ${expanded ? 'bg-card/50 ring-1 ring-primary/20' : 'hover:bg-card/40'}`} style={{ borderLeftWidth: 3, borderLeftColor: color }}>
       <button type="button" onClick={() => onToggle(s.id)} aria-expanded={expanded} aria-label={`${s.subjectName || 'Study'} session, ${formatStudyTime(s.durationMinutes)} — tap for actions`}
-        className="w-full flex items-center gap-2 py-1.5 px-2.5 text-left active:scale-[0.99] transition-transform">
+        className="w-full flex items-center gap-2 py-2 px-2.5 text-left active:scale-[0.99] transition-transform">
         <div className="flex-1 min-w-0">
-          <span className="text-[10px] font-medium text-foreground block truncate">{s.subjectName || 'Study'}</span>
-          {showNote && <span className="text-[8px] text-muted-foreground/60 block truncate">{note}</span>}
+          <span className="text-xs font-medium text-foreground block truncate">{s.subjectName || 'Study'}</span>
+          {showNote && <span className="text-xs text-muted-foreground block truncate">{note}</span>}
         </div>
-        <span className="text-[7px] px-1 py-0.5 rounded bg-secondary/12 text-secondary font-bold shrink-0">{act}</span>
-        <span className="text-[9px] font-mono font-bold text-secondary shrink-0">{formatStudyTime(s.durationMinutes)}</span>
-        {s.startTime && <span className="text-[8px] font-mono text-muted-foreground/50 shrink-0">{formatTime12h(s.startTime)}</span>}
-        <ChevronDown className={`w-3 h-3 text-muted-foreground/40 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        <span className="text-xs px-1.5 py-0.5 rounded bg-secondary/12 text-secondary font-bold shrink-0">{act}</span>
+        <span className="text-xs font-mono font-bold text-secondary shrink-0">{formatStudyTime(s.durationMinutes)}</span>
+        {s.startTime && <span className="text-xs font-mono text-muted-foreground shrink-0">{formatTime12h(s.startTime)}</span>}
+        <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground/60 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} />
       </button>
       {expanded && (
         <div className="flex items-center gap-1.5 px-2.5 pb-2 animate-fade-in">
-          <button type="button" onClick={() => onEdit(s)} className="flex-1 h-8 rounded-lg bg-primary/10 text-primary text-[10px] font-bold flex items-center justify-center gap-1 active:scale-95 transition"><Pencil className="w-3 h-3" /> Edit</button>
-          <button type="button" onClick={() => onDuplicate(s)} className="flex-1 h-8 rounded-lg bg-muted/30 text-foreground/70 text-[10px] font-bold flex items-center justify-center gap-1 active:scale-95 transition"><Copy className="w-3 h-3" /> Duplicate</button>
-          <button type="button" onClick={() => onDelete(s)} className="flex-1 h-8 rounded-lg bg-destructive/10 text-destructive text-[10px] font-bold flex items-center justify-center gap-1 active:scale-95 transition"><Trash2 className="w-3 h-3" /> Delete</button>
+          <button type="button" onClick={() => onEdit(s)} className="flex-1 h-9 rounded-lg bg-primary/10 text-primary text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition"><Pencil className="w-3.5 h-3.5" /> Edit</button>
+          <button type="button" onClick={() => onDuplicate(s)} className="flex-1 h-9 rounded-lg bg-muted/30 text-foreground/80 text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition"><Copy className="w-3.5 h-3.5" /> Duplicate</button>
+          <button type="button" onClick={() => onDelete(s)} className="flex-1 h-9 rounded-lg bg-destructive/10 text-destructive text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
         </div>
       )}
     </div>
@@ -137,14 +137,14 @@ const SessionRow = memo(function SessionRow({ s, color, expanded, onToggle, onEd
 const Breakdown = memo(function Breakdown({ topicMins, revisionMins, sessionMins, total }: { topicMins: number; revisionMins: number; sessionMins: number; total: number }) {
   const parts = [
     { key: 'topic', label: 'Topic', icon: '📖', mins: topicMins, bar: 'bg-primary', ink: 'text-primary' },
-    { key: 'rev', label: 'Revision', icon: '🔁', mins: revisionMins, bar: 'bg-amber-500', ink: 'text-amber-600 dark:text-amber-400' },
+    { key: 'rev', label: 'Revision', icon: '🔁', mins: revisionMins, bar: 'bg-amber-500', ink: 'text-amber-700 dark:text-amber-300' },
     { key: 'sess', label: 'Session', icon: '⏱', mins: sessionMins, bar: 'bg-secondary', ink: 'text-secondary' },
   ];
   return (
     <div className="rounded-xl bg-secondary/5 border border-secondary/10 mt-1 px-2.5 py-2">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold text-muted-foreground">Total</span>
-        <span className="text-[11px] font-black font-mono text-secondary">{formatStudyTime(total)}</span>
+        <span className="text-xs font-bold text-muted-foreground">Total</span>
+        <span className="text-xs font-black font-mono text-secondary">{formatStudyTime(total)}</span>
       </div>
       {total > 0 && (
         <div className="flex h-1.5 rounded-full overflow-hidden bg-muted/30 mt-1.5 gap-px" role="img" aria-label="Topic, revision and session time">
@@ -153,9 +153,9 @@ const Breakdown = memo(function Breakdown({ topicMins, revisionMins, sessionMins
       )}
       <div className="grid grid-cols-3 gap-1.5 mt-1.5">
         {parts.map(x => (
-          <div key={x.key} className={`rounded-lg px-1.5 py-1 text-center ${x.mins > 0 ? 'bg-card/50' : 'bg-card/20 opacity-50'}`}>
-            <p className="text-[8px] font-bold text-muted-foreground/70 whitespace-nowrap">{x.icon} {x.label}</p>
-            <p className={`text-[10px] font-black font-mono ${x.ink}`}>{x.mins > 0 ? formatStudyTime(x.mins) : '—'}</p>
+          <div key={x.key} className={`rounded-lg px-1.5 py-1 text-center ${x.mins > 0 ? 'bg-card/50' : 'bg-card/20 opacity-60'}`}>
+            <p className="text-xs font-bold text-muted-foreground whitespace-nowrap">{x.icon} {x.label}</p>
+            <p className={`text-xs font-black font-mono ${x.ink}`}>{x.mins > 0 ? formatStudyTime(x.mins) : '—'}</p>
           </div>
         ))}
       </div>
@@ -243,8 +243,8 @@ export default function StudyTimeSection({ selectedDate, subjects, dailyLogs, db
           <div className="w-6 h-6 rounded-lg bg-primary/15 border border-primary/20 flex items-center justify-center">
             <BookOpen className="w-3.5 h-3.5 text-primary" />
           </div>
-          <span className="text-[11px] font-bold text-foreground uppercase tracking-wide flex-1">Study Time</span>
-          <span className="text-[10px] font-mono font-bold text-secondary bg-secondary/10 px-2 py-0.5 rounded-lg">{formatStudyTime(activeTotal)}</span>
+          <span className="text-xs font-bold text-foreground uppercase tracking-wide flex-1">Study Time</span>
+          <span className="text-xs font-mono font-bold text-secondary bg-secondary/10 px-2 py-0.5 rounded-lg">{formatStudyTime(activeTotal)}</span>
         </div>
       </div>
 
@@ -265,23 +265,23 @@ export default function StudyTimeSection({ selectedDate, subjects, dailyLogs, db
           <div className="p-2.5 space-y-1.5 max-h-[420px] overflow-y-auto">
             {filter === 'all' && topics.length > 0 && (
               <GroupedList rows={topics} onOpen={onOpenTopic}
-                header={<p className="text-[9px] font-bold text-muted-foreground/50 uppercase tracking-widest mb-1 px-1 flex items-center gap-1"><BookOpen className="w-3 h-3" /> Topic &amp; Revision Time</p>} />
+                header={<p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1 px-1 flex items-center gap-1"><BookOpen className="w-3.5 h-3.5" /> Topic &amp; Revision Time</p>} />
             )}
             {filter === 'topics' && mainRows.length > 0 && (
               <div>
                 <GroupedList rows={mainRows} onOpen={onOpenTopic} />
                 <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-primary/5 border border-primary/10 mt-1">
-                  <span className="text-[10px] font-bold text-muted-foreground">Topic Total</span>
-                  <span className="text-[10px] font-black font-mono text-primary">{formatStudyTime(topicMins)}</span>
+                  <span className="text-xs font-bold text-muted-foreground">Topic Total</span>
+                  <span className="text-xs font-black font-mono text-primary">{formatStudyTime(topicMins)}</span>
                 </div>
               </div>
             )}
             {filter === 'revision' && (
               <div>
-                {revisionShown.length > 0 ? <GroupedList rows={revisionShown} onOpen={onOpenTopic} /> : <p className="text-[10px] text-muted-foreground/50 text-center py-3">No {roundSel || 'revision'} on this day</p>}
+                {revisionShown.length > 0 ? <GroupedList rows={revisionShown} onOpen={onOpenTopic} /> : <p className="text-xs text-muted-foreground text-center py-3">No {roundSel || 'revision'} on this day</p>}
                 <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-amber-500/8 border border-amber-500/20 mt-1">
-                  <span className="text-[10px] font-bold text-muted-foreground">{roundSel ? `${roundSel} Total` : 'Revision Total'}</span>
-                  <span className="text-[10px] font-black font-mono text-amber-600 dark:text-amber-400">{formatStudyTime(rowsMins(revisionShown))}</span>
+                  <span className="text-xs font-bold text-muted-foreground">{roundSel ? `${roundSel} Total` : 'Revision Total'}</span>
+                  <span className="text-xs font-black font-mono text-amber-700 dark:text-amber-300">{formatStudyTime(rowsMins(revisionShown))}</span>
                 </div>
               </div>
             )}
@@ -290,14 +290,14 @@ export default function StudyTimeSection({ selectedDate, subjects, dailyLogs, db
 
             {(filter === 'all' || filter === 'sessions') && sessionOnly.length > 0 && (
               <div>
-                <p className="text-[9px] font-bold text-muted-foreground/50 uppercase tracking-widest mb-1 px-1 flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> Session Time <span className="normal-case tracking-normal font-semibold opacity-70">· tap a session to edit or delete</span>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1 px-1 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" /> Session Time <span className="normal-case tracking-normal font-semibold opacity-80">· tap a session to edit or delete</span>
                 </p>
                 {renderSessions(sessionOnly)}
                 {filter === 'sessions' && (
                   <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-secondary/5 border border-secondary/10 mt-1">
-                    <span className="text-[10px] font-bold text-muted-foreground">Session Total</span>
-                    <span className="text-[10px] font-black font-mono text-secondary">{formatStudyTime(sessionMins)}</span>
+                    <span className="text-xs font-bold text-muted-foreground">Session Total</span>
+                    <span className="text-xs font-black font-mono text-secondary">{formatStudyTime(sessionMins)}</span>
                   </div>
                 )}
               </div>
@@ -309,7 +309,7 @@ export default function StudyTimeSection({ selectedDate, subjects, dailyLogs, db
                 <div>
                   <div className="flex items-center gap-2 mb-1.5 px-1">
                     <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: g.color }} />
-                    <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: readableInk(g.color) }}>{g.name}</span>
+                    <span className="text-xs font-black uppercase tracking-wider" style={{ color: readableInk(g.color) }}>{g.name}</span>
                   </div>
                   {g.topics.map((t, idx) => <TopicRow key={`${t.topicId}|${t.revision || ''}|${idx}`} t={t} color={g.color} onOpen={onOpenTopic} />)}
                   {renderSessions(g.sessions, g.color)}

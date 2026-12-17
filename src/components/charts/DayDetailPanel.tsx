@@ -271,8 +271,8 @@ export default function DayDetailPanel({
                 <ChevronLeft className="w-4 h-4 text-muted-foreground" />
               </button>
             )}
-            <div className="shrink-0 w-11 rounded-xl overflow-hidden border border-border/15 bg-card text-center">
-              <p className={`text-[8px] font-black uppercase tracking-wider py-0.5 ${isToday ? 'bg-primary text-primary-foreground' : 'bg-muted/40 text-muted-foreground'}`}>
+            <div className="shrink-0 w-12 rounded-xl overflow-hidden border border-border/15 bg-card text-center">
+              <p className={`text-xs font-black uppercase tracking-wider py-0.5 ${isToday ? 'bg-primary text-primary-foreground' : 'bg-muted/40 text-muted-foreground'}`}>
                 {d.toLocaleDateString('en-US', { month: 'short' })}
               </p>
               <p className="text-[17px] font-black font-mono leading-tight py-0.5 text-foreground">{d.getDate()}</p>
@@ -280,7 +280,7 @@ export default function DayDetailPanel({
             <div className="flex-1 min-w-0">
               {/* Shrinks to fit instead of "Thursday, Nove…" — the full date is always readable */}
               <FitText as="h3" max={15} min={11} className="font-bold text-foreground tracking-tight leading-tight" title={dateLabel}>{dateLabel}</FitText>
-              <FitText max={10} min={8} className="text-muted-foreground/70 font-semibold">
+              <FitText max={12} min={10} className="text-muted-foreground font-semibold">
                 {d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}{isFuture ? ' · upcoming' : ''}
               </FitText>
             </div>
@@ -326,7 +326,7 @@ export default function DayDetailPanel({
           <motion.div whileTap={{ scale: 0.95 }}
             className={`flex flex-col items-center justify-center p-2.5 rounded-2xl border ${dayMoodObj!.color} backdrop-blur-sm`}>
             <span className="text-2xl leading-none">{dayMoodObj!.emoji}</span>
-            <span className="text-[9px] font-bold mt-1.5 opacity-80">{dayMoodVal}</span>
+            <span className="text-xs font-bold mt-1.5 opacity-90">{dayMoodVal}</span>
           </motion.div>
         )}
         <SummaryCard
@@ -392,7 +392,7 @@ export default function DayDetailPanel({
                   dbSessions={dbSessions} skipCollapsedHeader />
               </ErrorBoundary>
               <button onClick={() => setShowAddForm(false)}
-                className="w-full py-2 mt-1 text-[10px] font-bold text-muted-foreground/40 hover:text-muted-foreground transition-colors text-center">
+                className="w-full py-2 mt-1 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors text-center">
                 ▲ Collapse
               </button>
             </motion.div>
@@ -409,9 +409,9 @@ export default function DayDetailPanel({
           <div className="relative px-3.5 py-2.5 bg-gradient-to-r from-accent/12 via-primary/6 to-secondary/4 border-b border-border/10">
             <div className="relative flex items-center gap-2">
               <div className="w-6 h-6 rounded-lg bg-accent/15 border border-accent/20 flex items-center justify-center">
-                <SmilePlus className="w-3.5 h-3.5 text-accent" />
+                <SmilePlus className="w-3.5 h-3.5 text-accent-ink" />
               </div>
-              <span className="text-[11px] font-bold text-foreground uppercase tracking-wide flex-1">Mood & Notes</span>
+              <span className="text-xs font-bold text-foreground uppercase tracking-wide flex-1">Mood & Notes</span>
               {moodVal && <span className="text-lg">{MOODS.find(m => m.value === moodVal)?.emoji}</span>}
             </div>
           </div>
@@ -419,6 +419,7 @@ export default function DayDetailPanel({
             <div className="flex gap-2 justify-center">
               {MOODS.map(m => (
                 <button key={m.value} onClick={() => handleMoodSelect(m.value)}
+                  aria-label={`Mood: ${m.value}`}
                   className={`w-10 h-10 rounded-xl text-lg flex items-center justify-center border-2 transition-all ${
                     moodVal === m.value ? `${m.color} scale-110 ring-2 ring-offset-1 ring-offset-background shadow-lg` : 'bg-card/30 border-border/10 hover:scale-105'
                   }`}>{m.emoji}</button>
@@ -426,25 +427,25 @@ export default function DayDetailPanel({
             </div>
             {moodVal && (
               <div className="flex items-center justify-center gap-3">
-                <p className="text-[10px] font-bold text-foreground/70">Feeling: {moodVal}</p>
+                <p className="text-xs font-bold text-foreground/80">Feeling: {moodVal}</p>
                 <button onClick={() => { setMoodVal(undefined); setMoodDirty(true); }}
-                  className="text-[9px] text-destructive/60 font-bold hover:text-destructive">✕ Clear</button>
+                  className="text-xs text-destructive font-bold hover:underline">✕ Clear</button>
               </div>
             )}
             <textarea value={moodNotesText} onChange={e => { setMoodNotesText(e.target.value); setMoodDirty(true); }}
               placeholder="How did your study session go?"
-              className="w-full text-xs bg-card/30 text-foreground placeholder:text-muted-foreground/30 resize-none focus:outline-none min-h-[48px] border border-border/10 rounded-xl p-2.5 focus:border-accent/30 transition-all" />
+              className="w-full text-xs bg-card/30 text-foreground placeholder:text-muted-foreground/50 resize-none focus:outline-none min-h-[48px] border border-border/15 rounded-xl p-2.5 focus:border-accent/30 transition-all" />
             <div>
-              <p className="text-[9px] font-bold text-muted-foreground/40 uppercase tracking-widest mb-1 flex items-center gap-1">
-                <StickyNote className="w-3 h-3" /> Quick Note
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1 flex items-center gap-1">
+                <StickyNote className="w-3.5 h-3.5" /> Quick Note
               </p>
               <textarea value={calNoteText} onChange={e => { setCalNoteText(e.target.value); setMoodDirty(true); }}
                 placeholder="Personal note..."
-                className="w-full text-xs bg-card/30 text-foreground placeholder:text-muted-foreground/30 resize-none focus:outline-none min-h-[36px] border border-border/10 rounded-xl p-2.5 focus:border-accent/30 transition-all" />
+                className="w-full text-xs bg-card/30 text-foreground placeholder:text-muted-foreground/50 resize-none focus:outline-none min-h-[36px] border border-border/15 rounded-xl p-2.5 focus:border-accent/30 transition-all" />
             </div>
             {moodDirty && (
               <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
-                <Button size="sm" onClick={handleSaveMoodNotes} className="w-full h-8 text-[10px] font-bold gap-1.5 rounded-xl">
+                <Button size="sm" onClick={handleSaveMoodNotes} className="w-full h-9 text-xs font-bold gap-1.5 rounded-xl">
                   <Save className="w-3 h-3" /> Save
                 </Button>
               </motion.div>
@@ -485,7 +486,7 @@ export default function DayDetailPanel({
       {moveSess && (
         <BottomSheet open onClose={() => setMoveSess(null)} title="Move to Subject">
           <div className="space-y-2 pt-2">
-            <p className="text-[10px] text-muted-foreground mb-3">
+            <p className="text-xs text-muted-foreground mb-3">
               Move <strong>{moveSess.subjectName}</strong> ({formatStudyTime(moveSess.durationMinutes)}) to:
             </p>
             {subjects.map(s => (
@@ -522,8 +523,8 @@ function SummaryCard({ icon, iconColor, bgColor, value, label, sub }: {
       className={`flex flex-col items-center justify-center p-2.5 rounded-2xl border backdrop-blur-sm ${bgColor}`}>
       <div className={`${iconColor} mb-1`}>{icon}</div>
       <span className="font-display-digit text-xl font-black text-foreground leading-none">{value}</span>
-      <span className="text-[9px] text-muted-foreground font-semibold mt-1">{label}</span>
-      {sub && <span className="text-[8px] text-muted-foreground/60 font-mono">{sub}</span>}
+      <span className="text-xs text-muted-foreground font-semibold mt-1">{label}</span>
+      {sub && <span className="text-xs text-muted-foreground font-mono">{sub}</span>}
     </motion.div>
   );
 }

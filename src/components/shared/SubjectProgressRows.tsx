@@ -61,11 +61,11 @@ export function SubjectProgressRows({ subjectStats, expandedId, setExpandedId, o
   const showTime = subjectStats.some(s => (s.studyTimeMins ?? 0) > 0) || (miscRows && miscRows.some(r => r.mins > 0));
   return (
     <div className="space-y-1">
-      <p className="text-[9px] text-muted-foreground font-semibold flex items-center gap-1 mb-0.5">
+      <p className="text-xs text-muted-foreground font-semibold flex items-center gap-1 mb-0.5">
         📋 <span className="font-bold">Subject Progress</span>
-        <span className="ml-auto text-[8px] text-muted-foreground/60 font-mono">Topics</span>
-        {showTime && <span className="w-14 text-right text-[8px] text-muted-foreground/60 font-mono">Time</span>}
-        <span className="w-16 text-right text-[8px] text-muted-foreground/60 font-mono">Progress</span>
+        <span className="ml-auto text-xs text-muted-foreground font-mono">Topics</span>
+        {showTime && <span className="w-16 text-right text-xs text-muted-foreground font-mono">Time</span>}
+        <span className="w-16 text-right text-xs text-muted-foreground font-mono">Progress</span>
       </p>
       {subjectStats.map((s, idx) => (
         <SubjectRow
@@ -84,22 +84,22 @@ export function SubjectProgressRows({ subjectStats, expandedId, setExpandedId, o
       ))}
       {/* Miscellaneous row for unmapped session time */}
       {miscRows && miscRows.filter(r => r.mins > 0).map((r, i) => (
-        <div key={`misc-${i}`} className="rounded-xl border border-border/10 bg-card/20 overflow-hidden">
+        <div key={`misc-${i}`} className="rounded-xl border border-border/15 bg-card/20 overflow-hidden">
           <div className="flex items-center gap-2 px-2.5 py-2">
             <div className="w-1 self-stretch rounded-full shrink-0" style={{ backgroundColor: r.color }} />
-            <div className="w-8 h-8 rounded-full border-2 border-dashed flex items-center justify-center shrink-0 text-[9px] font-black font-mono text-muted-foreground" style={{ borderColor: r.color }}>
+            <div className="w-9 h-9 rounded-full border-2 border-dashed flex items-center justify-center shrink-0 text-xs font-black font-mono text-muted-foreground" style={{ borderColor: r.color }}>
               <Clock className="w-3.5 h-3.5" />
             </div>
             <div className="flex-1 min-w-0">
-              <span className="text-[11px] font-bold text-muted-foreground">{r.label}</span>
-              <p className="text-[8px] text-muted-foreground/60">Sessions not mapped to any subject</p>
+              <span className="text-xs font-bold text-muted-foreground">{r.label}</span>
+              <p className="text-xs text-muted-foreground">Sessions not mapped to any subject</p>
             </div>
             {showTime && (
-              <span className="text-[9px] font-mono font-bold w-14 text-right" style={{ color: readableInk(r.color) }}>
+              <span className="text-xs font-mono font-bold w-16 text-right" style={{ color: readableInk(r.color) }}>
                 {formatTimeMins(r.mins)}
               </span>
             )}
-            <span className="text-[8px] w-16 text-right text-muted-foreground/50 font-mono">—</span>
+            <span className="text-xs w-16 text-right text-muted-foreground font-mono">—</span>
           </div>
         </div>
       ))}
@@ -134,62 +134,67 @@ function SubjectRow({ subject: s, idx, isExpanded, onToggle, onNavigate, onMoveS
       <div className="flex items-stretch">
         {/* Rank controls */}
         {onMoveSubject && totalSubjects > 1 && (
-          <div className="flex flex-col items-center justify-center gap-0 px-1 border-r border-border/10 shrink-0">
+          <div className="flex flex-col items-center justify-center gap-0.5 px-1 border-r border-border/10 shrink-0">
             <button onClick={(e) => { e.stopPropagation(); onMoveSubject(s.id, 'up'); }} disabled={isFirst}
-              className={`p-0.5 rounded-md transition-all ${isFirst ? 'text-muted-foreground/20 cursor-not-allowed' : 'text-muted-foreground hover:text-primary hover:bg-primary/10 active:scale-90'}`}>
+              aria-label={`Move ${s.shortName} up`}
+              className={`w-7 h-7 flex items-center justify-center rounded-md transition-all ${isFirst ? 'text-muted-foreground/30 cursor-not-allowed' : 'text-muted-foreground hover:text-primary hover:bg-primary/10 active:scale-90'}`}>
               <ChevronUp className="w-3.5 h-3.5" />
             </button>
-            <span className="text-[8px] font-black font-mono text-muted-foreground/50 leading-none">{idx + 1}</span>
+            <span className="text-xs font-black font-mono text-muted-foreground leading-none">{idx + 1}</span>
             <button onClick={(e) => { e.stopPropagation(); onMoveSubject(s.id, 'down'); }} disabled={isLast}
-              className={`p-0.5 rounded-md transition-all ${isLast ? 'text-muted-foreground/20 cursor-not-allowed' : 'text-muted-foreground hover:text-primary hover:bg-primary/10 active:scale-90'}`}>
+              aria-label={`Move ${s.shortName} down`}
+              className={`w-7 h-7 flex items-center justify-center rounded-md transition-all ${isLast ? 'text-muted-foreground/30 cursor-not-allowed' : 'text-muted-foreground hover:text-primary hover:bg-primary/10 active:scale-90'}`}>
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
 
-        <button onClick={onToggle}
-          className="flex-1 flex items-center gap-2 px-2.5 py-2 text-left hover:bg-muted/5 transition-colors active:scale-[0.995]">
+        <div className="flex-1 flex items-center gap-2 px-2.5 py-2 hover:bg-muted/5 transition-colors">
           {/* Color bar */}
           <div className="w-1 self-stretch rounded-full shrink-0" style={{ backgroundColor: s.color }} />
 
           {/* Percentage circle */}
-          <div className="w-8 h-8 rounded-full border-2 flex items-center justify-center shrink-0 text-[9px] font-black font-mono"
+          <div className="w-9 h-9 rounded-full border-2 flex items-center justify-center shrink-0 text-xs font-black font-mono"
             style={{ borderColor: s.color, color: s.pct >= 70 ? readableInk(s.color) : undefined }}>
             {s.pct}%
           </div>
 
           {/* Name + progress bar */}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <SubjectLink shortName={s.shortName} color={s.color} subjectId={s.id} onNavigate={onNavigate} variant="text" />
               {s.imp > 0 && (
-                <span className="flex items-center gap-0.5 text-[7px] font-bold text-chart-4">
-                  <Star className="w-2.5 h-2.5 fill-chart-4 text-chart-4" />{s.impDone}/{s.imp}
+                <span className="flex items-center gap-0.5 text-xs font-bold text-chart-4">
+                  <Star className="w-3 h-3 fill-chart-4 text-chart-4" />{s.impDone}/{s.imp}
                 </span>
               )}
             </div>
-            <div className="h-1.5 rounded-full bg-muted/25 overflow-hidden mt-1">
-              <motion.div className="h-full rounded-full" style={{ backgroundColor: s.color }}
-                initial={{ width: 0 }} animate={{ width: `${s.pct}%` }} transition={{ duration: 0.6 }} />
-            </div>
+            <button type="button" onClick={onToggle} aria-label={`Toggle ${s.shortName} units (${s.done}/${s.total})`} aria-expanded={isExpanded}
+              className="w-full h-3 flex items-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+              <div className="w-full h-1.5 rounded-full bg-muted/25 overflow-hidden">
+                <motion.div className="h-full rounded-full" style={{ backgroundColor: s.color }}
+                  initial={{ width: 0 }} animate={{ width: `${s.pct}%` }} transition={{ duration: 0.6 }} />
+              </div>
+            </button>
           </div>
 
-          {/* Stats — no duplicate pct since it's in circle */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[9px] font-mono text-muted-foreground w-10 text-right">{s.done}/{s.total}</span>
+          {/* Stats button to toggle accordion */}
+          <button type="button" onClick={onToggle} aria-expanded={isExpanded} aria-label={`Expand ${s.shortName} units`}
+            className="flex items-center gap-1.5 shrink-0 py-1.5 px-1 rounded-lg hover:bg-muted/20 active:scale-95">
+            <span className="text-xs font-mono text-muted-foreground text-right">{s.done}/{s.total}</span>
             {showTime && (
-              <span className="text-[9px] font-mono font-bold w-14 text-right" style={{ color: (s.studyTimeMins ?? 0) > 0 ? readableInk(s.color) : undefined }}>
+              <span className="text-xs font-mono font-bold text-right" style={{ color: (s.studyTimeMins ?? 0) > 0 ? readableInk(s.color) : undefined }}>
                 {(s.studyTimeMins ?? 0) > 0 ? formatTimeMins(s.studyTimeMins!) : '0m'}
               </span>
             )}
-            <span className="text-[8px] w-16 text-right truncate font-semibold text-muted-foreground">
+            <span className="text-xs text-right truncate font-semibold text-muted-foreground max-w-[4.5rem]">
               {s.tier.emoji} {s.tier.label}
             </span>
             {isExpanded
-              ? <ChevronDown className="w-3 h-3 text-muted-foreground" />
-              : <ChevronRight className="w-3 h-3 text-muted-foreground" />}
-          </div>
-        </button>
+              ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+              : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
+          </button>
+        </div>
       </div>
 
       {/* Expanded units */}
@@ -199,17 +204,17 @@ function SubjectRow({ subject: s, idx, isExpanded, onToggle, onNavigate, onMoveS
             exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
             <div className="px-3 pb-2.5 pt-1.5 ml-5 space-y-1.5 border-t border-border/10">
               {/* Unit filter pills */}
-              <div className="flex gap-1 mb-1">
+              <div className="flex gap-1 mb-1 flex-wrap">
                 {UNIT_FILTERS.map(f => {
                   const active = unitFilter === f.id;
                   return (
                     <button key={f.id} onClick={(e) => { e.stopPropagation(); setUnitFilter(f.id); }}
-                      className={`flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[8px] font-bold transition-all active:scale-95 ${
+                      className={`flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-full text-xs font-bold transition-all active:scale-95 ${
                         active
                           ? 'bg-primary/15 text-primary border border-primary/30'
-                          : 'bg-muted/10 text-muted-foreground border border-border/10 hover:bg-muted/20'
+                          : 'bg-muted/10 text-muted-foreground border border-border/15 hover:bg-muted/20'
                       }`}>
-                      <span className="text-[9px]">{f.emoji}</span>
+                      <span className="text-xs">{f.emoji}</span>
                       {f.label}
                     </button>
                   );
@@ -218,7 +223,7 @@ function SubjectRow({ subject: s, idx, isExpanded, onToggle, onNavigate, onMoveS
 
               {/* Units list */}
               {filteredUnits.length === 0 ? (
-                <p className="text-[9px] text-muted-foreground/50 py-2 text-center">No units match this filter</p>
+                <p className="text-xs text-muted-foreground py-2 text-center">No units match this filter</p>
               ) : (
                 filteredUnits.map((u, i) => {
                   const unitProg = getUnitProgress(u.done, u.total);
@@ -226,22 +231,22 @@ function SubjectRow({ subject: s, idx, isExpanded, onToggle, onNavigate, onMoveS
                   const statusEmoji = unitStatusEmoji(unitProg.status);
                   return (
                     <button key={u.id} onClick={() => onNavigate('syllabus', { subjectId: s.id, unitId: u.id })}
-                      className="w-full flex items-center gap-2 rounded-lg p-1 -m-1 hover:bg-card/40 transition-all active:scale-[0.98] group/unit cursor-pointer">
-                      <span className="text-[9px] font-mono text-muted-foreground/50 w-4 text-right shrink-0">{u.serial ?? i + 1}</span>
-                      <span className="text-[8px] shrink-0">{statusEmoji}</span>
-                      <span className="text-[10px] text-muted-foreground flex-1 truncate text-left group-hover/unit:text-foreground transition-colors">{u.name}</span>
+                      className="w-full flex items-center gap-2 rounded-lg p-1.5 min-h-[36px] hover:bg-card/40 transition-all active:scale-[0.98] group/unit cursor-pointer">
+                      <span className="text-xs font-mono text-muted-foreground w-5 text-right shrink-0">{u.serial ?? i + 1}</span>
+                      <span className="text-xs shrink-0">{statusEmoji}</span>
+                      <span className="text-xs text-muted-foreground flex-1 truncate text-left group-hover/unit:text-foreground transition-colors">{u.name}</span>
                       <div className="w-16 h-1.5 rounded-full bg-muted/20 overflow-hidden">
                         <div className="h-full rounded-full" style={{ width: `${uPct}%`, backgroundColor: s.color, opacity: 0.7 }} />
                       </div>
-                      <span className="text-[9px] font-mono text-muted-foreground w-12 text-right">{u.done}/{u.total}</span>
-                      <ChevronRight className="w-3 h-3 text-muted-foreground/0 group-hover/unit:text-muted-foreground transition-all shrink-0" />
+                      <span className="text-xs font-mono text-muted-foreground w-12 text-right">{u.done}/{u.total}</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover/unit:text-muted-foreground transition-all shrink-0" />
                     </button>
                   );
                 })
               )}
               <button onClick={() => onNavigate('syllabus', { subjectId: s.id })}
-                className="text-[9px] font-bold text-primary hover:underline mt-1 flex items-center gap-0.5">
-                Open in Syllabus <ChevronRight className="w-3 h-3" />
+                className="text-xs font-bold text-primary hover:underline py-1.5 flex items-center gap-0.5">
+                Open in Syllabus <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </motion.div>
@@ -262,12 +267,12 @@ export function FocusSuggestion({ weakest, onNavigate }: {
       <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
         <Target className="w-4 h-4 text-primary" />
       </div>
-      <p className="text-[10px] text-muted-foreground flex-1 leading-snug">
+      <p className="text-xs text-muted-foreground flex-1 leading-snug">
         Focus more on <span className="font-bold text-foreground">{names}</span> to improve your readiness!
       </p>
       <button
         onClick={() => onNavigate('syllabus', weakest[0] ? { subjectId: weakest[0].id } : undefined)}
-        className="text-[9px] font-bold text-primary-foreground bg-primary px-3 py-1.5 rounded-lg hover:opacity-90 active:scale-95 transition-all shrink-0"
+        className="text-xs font-bold text-primary-foreground bg-primary px-3 py-2 min-h-[38px] rounded-lg hover:opacity-90 active:scale-95 transition-all shrink-0"
       >
         Study Now
       </button>
@@ -295,7 +300,7 @@ export function ReadinessHero({ pct, tier }: { pct: number; tier: ReturnType<typ
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-lg font-black font-mono text-foreground leading-none">{pct}%</span>
-          <span className="text-[7px] text-muted-foreground font-bold mt-0.5">syllabus</span>
+          <span className="text-[10px] text-muted-foreground font-bold mt-0.5">syllabus</span>
         </div>
       </div>
       <div className="flex-1 min-w-0">
@@ -308,7 +313,7 @@ export function ReadinessHero({ pct, tier }: { pct: number; tier: ReturnType<typ
           <span className="text-sm">{tier.emoji}</span>
           {tier.label}
         </div>
-        <p className="text-[10px] text-muted-foreground leading-snug">
+        <p className="text-xs text-muted-foreground leading-snug">
           {pct >= 90 ? '🔥 Outstanding! Almost exam-ready' :
            pct >= 70 ? '💪 Great progress, keep pushing!' :
            pct >= 50 ? '📈 Good start, more to cover' :
@@ -325,7 +330,7 @@ export function TopicDistributionBar({ subjects, grandTotal }: {
 }) {
   return (
     <div>
-      <p className="text-[9px] text-muted-foreground font-semibold mb-1.5 flex items-center gap-1">
+      <p className="text-xs text-muted-foreground font-semibold mb-1.5 flex items-center gap-1">
         📊 <span className="font-bold">Topic Distribution</span>
       </p>
       <div className="h-2.5 rounded-full overflow-hidden flex bg-muted/20">
@@ -345,7 +350,7 @@ export function TopicDistributionBar({ subjects, grandTotal }: {
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5">
         {subjects.map(s => (
-          <div key={s.id} className="flex items-center gap-1 text-[8px]">
+          <div key={s.id} className="flex items-center gap-1 text-xs">
             <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
             <span className="text-muted-foreground">{s.shortName}</span>
             <span className="font-mono text-foreground font-bold">{s.allTopics}</span>

@@ -7,21 +7,6 @@ import react from '@vitejs/plugin-react';
 import { buildCsp } from './scripts/csp.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
-
-/**
- * Cloud sync server used by `npm run dev` / `npm run preview`.
- * The browser only ever talks to `/api` on its own origin, so there is no CORS
- * setup to get wrong in development and the preview host works unchanged.
- */
-const CLOUD_DEV_TARGET = process.env.CLOUD_DEV_URL || 'http://127.0.0.1:8787';
-const cloudProxy = {
-  '/api': {
-    target: CLOUD_DEV_TARGET,
-    changeOrigin: true,
-    secure: false,
-    rewrite: (path: string) => path.replace(/^\/api/, ''),
-  },
-};
 const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'));
 
 /** GitHub Pages serves the site from /<repo>/; the deploy workflow passes it in as VITE_BASE. */
@@ -151,10 +136,24 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       reportCompressedSize: false,
       chunkSizeWarningLimit: 900,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/react-router-dom/')) return 'react-vendor';
+            if (id.includes('framer-motion')) return 'motion';
+            if (id.includes('@supabase/')) return 'supabase';
+            if (id.includes('recharts') || id.includes('/d3-') || id.includes('victory-vendor')) return 'charts';
+            if (id.includes('@uiw/') || id.includes('@codemirror/') || id.includes('codemirror')) return 'markdown-editor';
+            if (id.includes('react-markdown') || id.includes('/remark-') || id.includes('/rehype-') || id.includes('katex') || id.includes('/micromark') || id.includes('/mdast') || id.includes('/hast')) return 'markdown';
+            if (id.includes('lucide-react')) return 'icons';
+          },
+        },
+      },
     },
     // `allowedHosts: true` keeps cloud IDE / tunnel previews working (the dev
     // server is bound to 0.0.0.0 by design). Production is static files only.
-    server: { host: true, port: 5173, allowedHosts: true, proxy: cloudProxy },
-    preview: { host: true, port: 4173, allowedHosts: true, proxy: cloudProxy },
+    server: { host: true, port: 5173, allowedHosts: true },
+    preview: { host: true, port: 4173, allowedHosts: true },
   };
 });

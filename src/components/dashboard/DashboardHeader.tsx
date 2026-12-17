@@ -125,15 +125,15 @@ export default function DashboardHeader({ subjects = [], dailyLogs = [], dbSessi
                   <p className="text-[12px] leading-relaxed text-foreground/80 font-medium italic">
                     "{quote.text}"
                   </p>
-                  <p className="text-[9px] text-muted-foreground font-semibold mt-1 flex items-center gap-1 sm:justify-end">
+                  <p className="text-xs text-muted-foreground font-semibold mt-1 flex items-center gap-1 sm:justify-end">
                     — {quote.author}
-                    {quote.isCustom && <Sparkles className="w-2 h-2 text-chart-4 inline" />}
+                    {quote.isCustom && <Sparkles className="w-2.5 h-2.5 text-chart-4 inline" />}
                   </p>
                 </motion.div>
               </AnimatePresence>
               <button
                 onClick={() => setQuoteIdx(prev => (prev + 1) % QUOTES.length)}
-                className="mt-1.5 sm:ml-auto w-5 h-5 rounded-md bg-muted/30 flex items-center justify-center hover:bg-muted/50 transition-colors active:scale-90"
+                className="mt-1.5 sm:ml-auto w-8 h-8 rounded-md bg-muted/30 flex items-center justify-center hover:bg-muted/50 transition-colors active:scale-90"
                 aria-label="New quote"
               >
                 <RefreshCw className="w-2.5 h-2.5 text-muted-foreground" />

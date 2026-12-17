@@ -139,14 +139,14 @@ export function StudyTimeTabBar({ tab, onSelect, target, timerEnabled = true }: 
         return (
           <button key={it.id} type="button" role="tab" aria-selected={on} aria-disabled={locked} disabled={locked} onClick={() => onSelect(it.id)}
             title={locked && !timerEnabled ? 'Open this from a subject to use the timer' : undefined}
-            className={`relative z-10 min-w-0 py-1.5 rounded-xl text-[11px] font-bold transition-colors ${on ? 'text-primary-foreground' : locked ? 'text-muted-foreground/35' : 'text-muted-foreground'}`}>
+            className={`relative z-10 min-w-0 py-1.5 rounded-xl text-xs font-bold transition-colors ${on ? 'text-primary-foreground' : locked ? 'text-muted-foreground/45' : 'text-muted-foreground'}`}>
             {on && <motion.span layoutId={`${uid}-pill`} className="absolute inset-0 rounded-xl bg-primary shadow-sm -z-10" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
             <span className="flex items-center justify-center gap-1 leading-tight">
               <Icon className="w-3 h-3 shrink-0" />
               <span className="truncate">{it.label}</span>
               {(running || paused) && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${running ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />}
             </span>
-            <span className="block text-[8px] font-semibold opacity-70 leading-tight font-mono truncate">
+            <span className="block text-[11px] font-semibold opacity-85 leading-tight font-mono truncate">
               {running || paused ? <LiveTabTime stopwatch={it.id === 'stopwatch'} /> : it.hint}
             </span>
           </button>
@@ -179,13 +179,13 @@ export default function StudyTimerPanel({ target, onBeforeSave, onOpenFull, hint
 
   if (runningOther) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/6 px-3 py-2">
+      <div className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/8 px-3 py-2">
         <div className="flex-1 min-w-0">
-          <p className="text-[10px] font-bold text-amber-600">Timer is running for another {timer.topicId ? 'topic' : 'session'}</p>
-          <p className="text-xs text-foreground/60 truncate font-medium">{timer.topicName || timer.subjectName || 'Free study'}{timer.topicId && timer.revisionKey ? ` · ${timer.revisionKey} revision` : ''}{timer.activity ? ` · ${timer.activity}` : ''}</p>
+          <p className="text-xs font-bold text-amber-700 dark:text-amber-300">Timer is running for another {timer.topicId ? 'topic' : 'session'}</p>
+          <p className="text-xs text-foreground/75 truncate font-medium">{timer.topicName || timer.subjectName || 'Free study'}{timer.topicId && timer.revisionKey ? ` · ${timer.revisionKey} revision` : ''}{timer.activity ? ` · ${timer.activity}` : ''}</p>
         </div>
         <button type="button" onClick={() => { onBeforeSave?.(); ta.stopAndSave(); link(); }}
-          className="text-[10px] px-3 py-1.5 rounded-xl bg-amber-500/12 text-amber-600 font-bold border border-amber-500/25 active:scale-95 transition">Save &amp; switch</button>
+          className="text-xs px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold border border-amber-500/30 active:scale-95 transition">Save &amp; switch</button>
       </div>
     );
   }
@@ -196,7 +196,7 @@ export default function StudyTimerPanel({ target, onBeforeSave, onOpenFull, hint
         <div className="flex gap-1.5">
           {PRESETS.map(p => (
             <button key={p} type="button" onClick={() => ta.selectPreset(p)}
-              className={`flex-1 py-1.5 rounded-xl text-[11px] font-bold border transition-all active:scale-95 ${timer.focusDuration === p ? 'bg-primary/12 text-primary border-primary/30' : 'bg-card/30 text-foreground/60 border-border/15'}`}>{p}m</button>
+              className={`flex-1 py-1.5 rounded-xl text-xs font-bold border transition-all active:scale-95 ${timer.focusDuration === p ? 'bg-primary/12 text-primary border-primary/30' : 'bg-card/30 text-foreground/75 border-border/20'}`}>{p}m</button>
           ))}
         </div>
       )}
@@ -204,7 +204,7 @@ export default function StudyTimerPanel({ target, onBeforeSave, onOpenFull, hint
       <ClockFace stopwatch={stopwatch} accent={busy && isThis} />
 
       {timer.cycle && !stopwatch && (
-        <p className="text-center text-[10px] font-bold text-muted-foreground -mt-1">
+        <p className="text-center text-xs font-bold text-muted-foreground -mt-1">
           {timer.phase === 'focus' ? '🍅 Focus' : timer.phase === 'short' ? '☕ Short break' : '🌿 Long break'}{timer.sessions > 0 ? ` · ${timer.sessions} done today` : ''}
         </p>
       )}
@@ -222,12 +222,12 @@ export default function StudyTimerPanel({ target, onBeforeSave, onOpenFull, hint
         <SaveButton stopwatch={stopwatch} enabled={isThis && busy && !isBreak} onSave={saveRunning} />
       </div>
 
-      {hint && <div className="text-center text-[10px] font-semibold text-muted-foreground/70 -mt-0.5">{hint}</div>}
+      {hint && <div className="text-center text-xs font-semibold text-muted-foreground -mt-0.5">{hint}</div>}
 
       <div className="flex items-center justify-between">
         {!stopwatch && !busy ? (
           <button type="button" role="switch" aria-checked={timer.cycle} onClick={() => ta.setCycle(!timer.cycle)}
-            className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground">
+            className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
             <span>🍅</span> Auto breaks
             <span className={`relative w-7 h-4 rounded-full transition-colors ${timer.cycle ? 'bg-primary' : 'bg-muted-foreground/30'}`}>
               <span className={`absolute top-[2px] left-[2px] w-3 h-3 rounded-full bg-white shadow transition-transform ${timer.cycle ? 'translate-x-3' : ''}`} />
@@ -235,7 +235,7 @@ export default function StudyTimerPanel({ target, onBeforeSave, onOpenFull, hint
           </button>
         ) : <span />}
         {onOpenFull && (
-          <button type="button" onClick={onOpenFull} className="text-[10px] font-bold text-primary flex items-center gap-1">Full screen <ExternalLink className="w-3 h-3" /></button>
+          <button type="button" onClick={onOpenFull} className="text-xs font-bold text-primary flex items-center gap-1">Full screen <ExternalLink className="w-3.5 h-3.5" /></button>
         )}
       </div>
     </div>

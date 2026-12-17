@@ -121,10 +121,10 @@ export default function StatusFilterPills({
                   initial={{ scale: 1.4, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 18 }}
-                  className={`absolute -bottom-0.5 left-1/2 -translate-x-1/2 text-[8px] font-black font-mono leading-none px-1 py-px rounded-md z-20 ${
+                  className={`absolute -bottom-0.5 left-1/2 -translate-x-1/2 text-[10px] font-black font-mono leading-none px-1 py-px rounded-md z-20 ${
                     isActive
                       ? 'bg-accent text-accent-foreground'
-                      : 'bg-muted/60 text-foreground/50'
+                      : 'bg-muted text-foreground/80'
                   }`}
                 >
                   {count > 999 ? '999+' : count}
@@ -179,10 +179,10 @@ export default function StatusFilterPills({
                   initial={{ scale: 1.4, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 18 }}
-                  className={`absolute -bottom-0.5 left-1/2 -translate-x-1/2 text-[8px] font-black font-mono leading-none px-1 py-px rounded-md z-20 ${
+                  className={`absolute -bottom-0.5 left-1/2 -translate-x-1/2 text-[10px] font-black font-mono leading-none px-1 py-px rounded-md z-20 ${
                     isActive
                       ? 'bg-accent text-accent-foreground'
-                      : 'bg-muted/60 text-foreground/50'
+                      : 'bg-muted text-foreground/80'
                   }`}
                 >
                   {count}
@@ -221,7 +221,7 @@ export default function StatusFilterPills({
           className="overflow-hidden"
         >
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-accent/8 border border-accent/15">
-            <span className="text-[10px] font-bold text-accent-ink/80 flex-1">
+            <span className="text-xs font-bold text-accent-ink flex-1">
               🔍 Filtered view
               {value !== 'all' && ` · ${STATUS_OPTIONS.find(o => o.id === value)?.emoji} ${STATUS_OPTIONS.find(o => o.id === value)?.label}`}
               {diffValue && diffValue !== 'all' && ` · ${DIFF_OPTIONS.find(o => o.id === diffValue)?.emoji} ${diffValue}`}
@@ -230,7 +230,7 @@ export default function StatusFilterPills({
             <button
               type="button"
               onClick={clearAll}
-              className="min-h-[36px] text-[11px] font-bold text-destructive px-3 rounded-lg bg-destructive/8 hover:bg-destructive/15 active:scale-95 transition"
+              className="min-h-[36px] text-xs font-bold text-destructive px-3 rounded-lg bg-destructive/8 hover:bg-destructive/15 active:scale-95 transition"
             >
               Clear
             </button>
@@ -250,8 +250,8 @@ export default function StatusFilterPills({
           <div className="flex gap-1 overflow-x-auto scrollbar-hide pb-0.5 pl-0.5" style={{ WebkitOverflowScrolling: 'touch' }}>
             <button
               onClick={() => onCategoryChange?.('')}
-              className={`text-[10px] px-2 py-1 rounded-lg font-bold border whitespace-nowrap transition-all shrink-0 ${
-                !activeCategory ? 'bg-primary/15 text-primary border-primary/30' : 'bg-card/20 text-foreground/60 border-border/10 hover:bg-card/40'
+              className={`text-xs px-2.5 py-1.5 min-h-[34px] rounded-lg font-bold border whitespace-nowrap transition-all shrink-0 ${
+                !activeCategory ? 'bg-primary/15 text-primary border-primary/30' : 'bg-card/20 text-foreground/75 border-border/20 hover:bg-card/40'
               }`}
             >
               All
@@ -260,8 +260,8 @@ export default function StatusFilterPills({
               <button
                 key={cat}
                 onClick={() => onCategoryChange?.(activeCategory === cat ? '' : cat)}
-                className={`text-[10px] px-2 py-1 rounded-lg font-bold border whitespace-nowrap transition-all shrink-0 ${
-                  activeCategory === cat ? 'bg-accent/20 text-accent-ink border-accent/30' : 'bg-card/20 text-foreground/60 border-border/10 hover:bg-card/40'
+                className={`text-xs px-2.5 py-1.5 min-h-[34px] rounded-lg font-bold border whitespace-nowrap transition-all shrink-0 ${
+                  activeCategory === cat ? 'bg-accent/20 text-accent-ink border-accent/30' : 'bg-card/20 text-foreground/75 border-border/20 hover:bg-card/40'
                 }`}
               >
                 {cat}

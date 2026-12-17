@@ -375,7 +375,7 @@ export function generateReportHtml(subjects: Subject[], config: ReportConfig, fo
   <!-- COVER -->
   <div class="cover">
     ${folderInfo?.coverImage ? `<img src="${esc(folderInfo.coverImage)}" style="width:100%;max-height:120px;object-fit:cover;border-radius:10px;margin-bottom:16px;border:1px solid #e2e8f0;" />` : ''}
-    <h1>NurseTrack Pro</h1>
+    <h1>RJ Tracker Pro</h1>
     <p class="scope">${esc(scopeLabel)}</p>
     <p class="meta-line">Student: <strong>${esc(config.studentName)}</strong> &nbsp;·&nbsp; Generated: <strong>${esc(config.generatedAt)}</strong></p>
   </div>
@@ -415,7 +415,7 @@ export function generateReportHtml(subjects: Subject[], config: ReportConfig, fo
   <!-- CONTENT -->
   ${sectionsHtml}
 
-  <div class="footer">NurseTrack Pro — AI-Powered Study Tracker &nbsp;·&nbsp; Report generated on ${esc(config.generatedAt)}</div>
+  <div class="footer">RJ Tracker Pro — AI-Powered Study Tracker &nbsp;·&nbsp; Report generated on ${esc(config.generatedAt)}</div>
 </body>
 </html>`;
 }

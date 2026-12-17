@@ -71,7 +71,7 @@ function SectionHeader({ icon, title, subtitle }: { icon: React.ReactNode; title
       </div>
       <div>
         <h2 className="text-sm font-bold text-foreground leading-tight">{title}</h2>
-        {subtitle && <p className="text-[10px] text-muted-foreground font-medium">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-muted-foreground font-medium">{subtitle}</p>}
       </div>
       <div className="flex-1 h-px bg-border/30 ml-2" />
     </div>
@@ -279,28 +279,24 @@ export default function Dashboard({
       </>
       )}
 
-      {show('exams') && (
-      <>
-      {/* ═══ 4b. EXAM SHELF — unified carousel ═══ */}
-      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 460px' }}>
-        <ExamShelf
-          exams={semesterConfig.exams}
-          subjects={subjects}
-          onNavigate={onNavigate}
-          onManageExams={onOpenProfile}
-        />
+      {/* ═══ 4b & 4c. EXAM SHELF + DEADLINE PLANNER (2-column on tablet) ═══ */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+        {show('exams') && (
+          <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 460px' }}>
+            <ExamShelf
+              exams={semesterConfig.exams}
+              subjects={subjects}
+              onNavigate={onNavigate}
+              onManageExams={onOpenProfile}
+            />
+          </div>
+        )}
+        {show('planner') && (
+          <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 520px' }}>
+            <DeadlinePlanner subjects={subjects} onToggleTopic={onToggleTopic} onOpenTopicDetail={onOpenTopicDetail} />
+          </div>
+        )}
       </div>
-      </>
-      )}
-
-      {show('planner') && (
-      <>
-      {/* Deadline planner — what each exam needs per day, and today's concrete list */}
-      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 520px' }}>
-        <DeadlinePlanner subjects={subjects} onToggleTopic={onToggleTopic} onOpenTopicDetail={onOpenTopicDetail} />
-      </div>
-      </>
-      )}
 
       {show('subjects') && (
       <>
@@ -338,7 +334,7 @@ export default function Dashboard({
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-sm font-bold text-foreground leading-tight">Analytics & Trends</h2>
-            <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
+            <p className="text-xs text-muted-foreground font-medium mt-0.5">
               📊 {timeFilter === 'all' ? 'All Time' : timeFilter === 'today' ? 'Today' : timeFilter === 'weekly' ? 'Weekly' : timeFilter === 'monthly' ? 'Monthly' : 'Custom'}: {analyticsSummary.weekTopics} topics · {formatStudyHours(analyticsSummary.weekHours)} | Consistency: {analyticsSummary.consistency}%
             </p>
           </div>
@@ -373,7 +369,7 @@ export default function Dashboard({
                 />
 
                 {/* Active range indicator */}
-                <p className="text-[9px] text-primary font-semibold text-center">
+                <p className="text-xs text-primary font-semibold text-center">
                   📊 {analyticsRange.from === analyticsRange.to ? `Showing: ${analyticsRange.from}` : `${analyticsRange.from} — ${analyticsRange.to}`}
                   {hasActiveFilter && (
                     <button onClick={() => { onTimeFilterChange('all'); onSubjectFilterChange('all'); }}
@@ -423,21 +419,20 @@ export default function Dashboard({
       )}
 
       {show('studyplan') && (
-      <>
-      {/* ═══ 8. TODAY'S STUDY PLAN ═══ */}
       <div className="cv-auto">
       <SectionHeader icon={<Zap className="w-4 h-4 text-primary" />} title="Today's Study Plan" subtitle="Focus areas & AI recommendations" />
-      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 380px' }}>
-        <TodaysFocus subjects={subjects} studyGoals={studyGoals} difficultyFilter={diffFilter} onNavigate={onNavigate} />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+        <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 380px' }}>
+          <TodaysFocus subjects={subjects} studyGoals={studyGoals} difficultyFilter={diffFilter} onNavigate={onNavigate} />
+        </div>
+        <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 420px' }}>
+          <WhatToStudyNext subjects={subjects} difficultyFilter={diffFilter} onToggleTopic={onToggleTopic} onOpenTopicDetail={onOpenTopicDetail} onNavigate={onNavigate} onAddTodo={onAddTodo} />
+        </div>
       </div>
-      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 320px' }}>
+      <div className="cv-auto mt-3 -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 320px' }}>
         <AIStudyPlan subjects={subjects} studyGoals={studyGoals} />
       </div>
-      <div className="cv-auto -mx-1.5 px-1.5 -my-1.5 py-1.5" style={{ containIntrinsicSize: 'auto 420px' }}>
-        <WhatToStudyNext subjects={subjects} difficultyFilter={diffFilter} onToggleTopic={onToggleTopic} onOpenTopicDetail={onOpenTopicDetail} onNavigate={onNavigate} onAddTodo={onAddTodo} />
       </div>
-      </div>
-      </>
       )}
 
 
@@ -516,12 +511,12 @@ function InlineFilters({
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
             <div className="flex gap-2">
               <div className="flex-1">
-                <label className="text-[9px] text-muted-foreground mb-1 block font-semibold">From</label>
-                <Input type="date" value={customFrom} onChange={e => onCustomFromChange(e.target.value)} className="h-8 text-xs" />
+                <label className="text-xs text-muted-foreground mb-1 block font-semibold">From</label>
+                <Input type="date" value={customFrom} onChange={e => onCustomFromChange(e.target.value)} className="h-9 text-xs" />
               </div>
               <div className="flex-1">
-                <label className="text-[9px] text-muted-foreground mb-1 block font-semibold">To</label>
-                <Input type="date" value={customTo} onChange={e => onCustomToChange(e.target.value)} className="h-8 text-xs" />
+                <label className="text-xs text-muted-foreground mb-1 block font-semibold">To</label>
+                <Input type="date" value={customTo} onChange={e => onCustomToChange(e.target.value)} className="h-9 text-xs" />
               </div>
             </div>
           </motion.div>
@@ -531,9 +526,9 @@ function InlineFilters({
       {/* Multi-Subject Chips */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-muted-foreground font-bold">📚 Subjects:</span>
+          <span className="text-xs text-muted-foreground font-bold">📚 Subjects:</span>
           <button onClick={() => onSubjectFilterChange('all')}
-            className={`text-[9px] font-bold px-2 py-0.5 rounded-full transition-all ${
+            className={`text-xs font-bold px-2.5 py-1 min-h-[32px] rounded-full transition-all ${
               isAll ? 'bg-primary/15 text-primary border border-primary/20' : 'text-muted-foreground hover:text-primary'
             }`}>
             {isAll ? '✓ All' : 'Select All'}
@@ -548,15 +543,15 @@ function InlineFilters({
             const mins = subjectMinutes.get(s.id)?.total || 0;
             return (
               <button key={s.id} onClick={() => toggleSubject(s.id)}
-                className={`relative flex min-w-0 items-center gap-2 px-2.5 py-2 rounded-xl border transition-colors text-left ${
+                className={`relative flex min-w-0 items-center gap-2 px-2.5 py-2.5 rounded-xl border transition-colors text-left ${
                   active
                     ? 'bg-card/60 border-border/30 shadow-sm'
-                    : 'bg-card/15 border-border/10 opacity-45 hover:opacity-70'
+                    : 'bg-card/15 border-border/15 opacity-55 hover:opacity-80'
                 }`}>
                 <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
                 <div className="min-w-0">
-                  <span className={`text-[11px] font-bold block leading-tight truncate ${active ? 'text-foreground' : 'text-muted-foreground'}`}>{s.shortName}</span>
-                  <span className="mt-0.5 block truncate text-[9px] font-mono text-muted-foreground leading-none">{pct}% · {formatStudyTime(mins)}</span>
+                  <span className={`text-xs font-bold block leading-tight truncate ${active ? 'text-foreground' : 'text-muted-foreground'}`}>{s.shortName}</span>
+                  <span className="mt-0.5 block truncate text-xs font-mono text-muted-foreground leading-none">{pct}% · {formatStudyTime(mins)}</span>
                 </div>
               </button>
             );

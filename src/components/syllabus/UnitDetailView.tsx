@@ -243,6 +243,28 @@ export default function UnitDetailView({
     return topics;
   }, [unit.subTopics, unit.name, search, filter, diffFilter, starFilter, catFilter]);
 
+  const TOPIC_PAGE = 30;
+  const [topicLimit, setTopicLimit] = useState(TOPIC_PAGE);
+  const topicSentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setTopicLimit(TOPIC_PAGE);
+  }, [unit.id, search, filter, diffFilter, starFilter, catFilter]);
+
+  useEffect(() => {
+    if (reorderMode || topicLimit >= filtered.length) return;
+    if (typeof IntersectionObserver !== 'function') return;
+    const node = topicSentinelRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) {
+        setTopicLimit(n => Math.min(filtered.length, n + TOPIC_PAGE));
+      }
+    }, { rootMargin: '250px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [reorderMode, topicLimit, filtered.length]);
+
   // Build interleaved module groups that preserve the original topic order.
   // Ungrouped topics between module groups become separate segments so that
   // nested/folder topics appear in their correct hierarchical position.
@@ -1370,7 +1392,21 @@ export default function UnitDetailView({
               </SortableContext>
             </DndContext>
           ) : (
-            filtered.map((topic, i) => <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={i === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === filtered.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)
+            <>
+              {filtered.slice(0, topicLimit).map((topic, i) => <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={i === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === filtered.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
+              {topicLimit < filtered.length && (
+                <div ref={topicSentinelRef} className="pt-2 flex justify-center">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setTopicLimit(n => Math.min(filtered.length, n + TOPIC_PAGE))}
+                    className="w-full text-xs font-semibold text-muted-foreground h-10"
+                  >
+                    Show {Math.min(TOPIC_PAGE, filtered.length - topicLimit)} more topics ({filtered.length - topicLimit} remaining)
+                  </Button>
+                </div>
+              )}
+            </>
           )}
           {filtered.length === 0 && (
             <div className="text-center py-16 space-y-2">

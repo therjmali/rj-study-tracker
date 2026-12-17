@@ -11,10 +11,10 @@ interface Props {
 }
 
 const SIZES = {
-  sm: { text: 'text-lg', sub: 'text-[7px]', fire: 'text-sm', glow: 4 },
-  md: { text: 'text-2xl', sub: 'text-[8px]', fire: 'text-base', glow: 6 },
-  lg: { text: 'text-3xl', sub: 'text-[9px]', fire: 'text-lg', glow: 8 },
-  xl: { text: 'text-4xl', sub: 'text-[10px]', fire: 'text-xl', glow: 12 },
+  sm: { text: 'text-lg', sub: 'text-xs', fire: 'text-sm', glow: 4 },
+  md: { text: 'text-2xl', sub: 'text-xs', fire: 'text-base', glow: 6 },
+  lg: { text: 'text-3xl', sub: 'text-xs', fire: 'text-lg', glow: 8 },
+  xl: { text: 'text-4xl', sub: 'text-xs', fire: 'text-xl', glow: 12 },
 };
 
 export default function AnimatedStreakNumber({ value, size = 'md', showFire = true, milestone, showMilestoneBadge = false }: Props) {
@@ -31,7 +31,7 @@ export default function AnimatedStreakNumber({ value, size = 'md', showFire = tr
           {[...Array(isHot ? 4 : 2)].map((_, i) => (
             <span
               key={i}
-              className="streak-ember absolute text-[8px]"
+              className="streak-ember absolute text-xs"
               style={{
                 left: '50%', top: '10%',
                 ['--ex' as string]: `${(i % 2 === 0 ? 1 : -1) * (4 + i * 2)}px`,
@@ -76,7 +76,7 @@ export default function AnimatedStreakNumber({ value, size = 'md', showFire = tr
           transition={{ type: 'spring', stiffness: 500, damping: 20, delay: 0.5 }}
           className="mt-0.5"
         >
-          <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-chart-4/15 text-chart-4 border border-chart-4/25 font-bold whitespace-nowrap">
+          <span className="text-xs px-2 py-0.5 rounded-full bg-chart-4/15 text-chart-4 border border-chart-4/25 font-bold whitespace-nowrap">
             {milestone.emoji} {milestone.label}
           </span>
         </motion.div>

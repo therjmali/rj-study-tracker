@@ -1,5 +1,24 @@
 # Changelog
 
+## 23.0.0 — Performance, Data-Safety, Contrast & Release Engineering Hardening
+
+**🚀 Performance & Storage Architecture**
+- **Sharded Per-Subject Storage (`subjectStore.ts`):** Incremental per-subject slices (`rj-subject-v1:<id>` + `rj-tracker-meta-v1`) serialize only modified subjects on topic edits and lazily materialize `nursing-tracker-v6` on idle/flush, reducing write stalls on large syllabi.
+- **Lazy Vendor & Modal Splitting (`vite.config.ts`, `SyllabusTracker.tsx`, `ChartsGraphs.tsx`, `ProfilePage.tsx`):** Dynamically loaded `@supabase/supabase-js` only for signed-in sessions, split vendor chunks (`react-vendor`, `motion`, `charts`, `markdown-editor`, `markdown`, `supabase`, `icons`), lazy-loaded heavy modals/analytics/charts, and skipped idle background prefetch on constrained/low-memory devices (`rj-perf-lite`).
+- **Progressive List Rendering (`UnitSection.tsx`, `UnitDetailView.tsx`, `RevisionPanel.tsx`):** Rendered long flat topic & review lists in 30-item incremental batches via `IntersectionObserver` and applied `cv-auto` off-screen containment to dashboard, stats, and syllabus cards.
+
+**🛡️ Data Safety, Sync & Privacy**
+- **IndexedDB Recovery Guard (`storage.ts`, `crashRecovery.ts`, `ErrorBoundary.tsx`):** Prevented partial/failed IndexedDB reads from overwriting healthy `localStorage` data, surfacing an explicit recovery lock & snapshot restoration flow (`pickRecoverySnapshot` preferring newest pre-today snapshot).
+- **Revision History Retention (`supabase/schema.sql`):** Updated `_sync_add_revision` to retain the 5 latest revisions alongside the newest revision per UTC day across the trailing 14 days.
+- **Device-Only Attachments & Strict Secrets (`attachments.ts`, `TopicAttachments.tsx`, `SyncCenter.tsx`, `aiProviders.mjs`, `csp.mjs`):** Marked uploaded attachments as device-only across attachment and sync panels, kept Gemini API keys exclusively in the `x-goog-api-key` header, and tightened `img-src` CSP (`'self' data: blob:`).
+
+**🎨 Accessibility, Layout & Contrast**
+- **WCAG Text Contrast & Typography (`index.css`, `useTheme.ts`, `Dashboard`, `Syllabus`, `Charts`, `RevisionPanel`):** Upgraded light, dark, AMOLED, Ancient, Glass, and Bitchord token contrast, synced `.dark` root class across all dark skins, raised miniature text floors, removed nested interactive elements inside cards/links, and added missing button `aria-label`s.
+- **Unified Navigation & Floating Dock (`StudyDock.tsx`, `SideNav.tsx`, `Dashboard.tsx`, `goalTargets.ts`, `brandConfig.ts`):** Consolidated floating action buttons into `StudyDock`, queued onboarding/install/milestone overlays cleanly behind tours, wired responsive desktop/tablet `<SideNav>`, unified the `150` monthly topic target across Home & Stats, and standardized branding to `RJ Tracker` / `RJ Tracker Pro`.
+
+**⚙️ CI/CD & Repository Cleanup**
+- **Signed Release Verification (`android.yml`, `deploy.yml`, `ci.yml`):** Enforced signing secret verification (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`), added `ci.yml` (`lint`, `typecheck`, `test`, `test:smoke`, `check:widgets`, CSP build), updated `release-notes.mjs`, and removed unused files (`server/`, Docker configs, legacy components).
+
 ## 22.15.0 — Global Word Search Highlighting, Right-Corner Swipable Toasts, Progress Range Graphs & Unified Widget Typography
 
 **🔍 App-Wide Search, Yellow Word Highlights & Sub-Section Auto-Scroll**

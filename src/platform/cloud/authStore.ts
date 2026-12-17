@@ -9,7 +9,7 @@ import type { Session } from '@supabase/supabase-js';
 import { getCloudEndpoint, isCloudConfigured, probeServer } from './config';
 import { CloudError, toCloudError } from './http';
 import { getDeviceIdentity, renameDevice } from './device';
-import { clearSupabaseSession, getSupabase } from './supabase';
+import { clearSupabaseSession, getSupabase, SUPABASE_AUTH_STORAGE_KEY } from './supabase';
 import {
   CloudSession, CloudUser, getSession, setSession, subscribeSession, patchSession,
 } from './session';
@@ -88,7 +88,8 @@ function wasRegistered(userId: string): boolean {
 
 async function loadProfile(userId: string, fallback: Partial<CloudUser> & { name: string }): Promise<Partial<CloudUser>> {
   try {
-    const { data, error } = await getSupabase()
+    const sb = await getSupabase();
+    const { data, error } = await sb
       .from('profiles').select('name, avatar, cover_gradient').eq('user_id', userId).maybeSingle();
     if (error || !data) return fallback;
     return {
@@ -140,7 +141,8 @@ export async function touchDevice(force = false): Promise<void> {
   lastTouch = Date.now();
   const device = getDeviceIdentity();
   try {
-    const { error } = await getSupabase().from('devices').upsert(
+    const sb = await getSupabase();
+    const { error } = await sb.from('devices').upsert(
       { user_id: session.user.id, device_id: device.id, name: device.name, platform: device.platform, last_seen_at: new Date().toISOString() },
       { onConflict: 'user_id,device_id' },
     );
@@ -166,19 +168,21 @@ function wireAuthEvents(): void {
   eventsWired = true;
   // Connection recovered: clear the "using your saved account" notice by re-verifying in the background.
   window.addEventListener('rj:back-online', () => { if (getSession() && state.offlineNotice) void verifySession(); });
-  getSupabase().auth.onAuthStateChange((event, sbSession) => {
-    if (event === 'TOKEN_REFRESHED' && sbSession) {
-      patchSession({
-        token: sbSession.access_token,
-        refreshToken: sbSession.refresh_token,
-        tokenExpiresAt: (sbSession.expires_at ?? 0) * 1000,
-      });
-    } else if (event === 'SIGNED_OUT' && getSession()) {
-      // Refresh token revoked/expired (e.g. “sign out other devices”).
-      setSession(null);
-      set({ status: 'signed-out', user: null, session: null, error: 'Your session ended. Please sign in again.' });
-    }
-  });
+  void getSupabase().then(sb => {
+    sb.auth.onAuthStateChange((event, sbSession) => {
+      if (event === 'TOKEN_REFRESHED' && sbSession) {
+        patchSession({
+          token: sbSession.access_token,
+          refreshToken: sbSession.refresh_token,
+          tokenExpiresAt: (sbSession.expires_at ?? 0) * 1000,
+        });
+      } else if (event === 'SIGNED_OUT' && getSession()) {
+        // Refresh token revoked/expired (e.g. “sign out other devices”).
+        setSession(null);
+        set({ status: 'signed-out', user: null, session: null, error: 'Your session ended. Please sign in again.' });
+      }
+    });
+  }).catch(() => { /* offline / unconfigured */ });
 }
 
 /* ── lifecycle ───────────────────────────────────────────────────────── */
@@ -229,11 +233,23 @@ export async function initializeCloudAuth(): Promise<void> {
     return;
   }
 
-  wireAuthEvents();
   const kept = getSession();
+  const hasStoredSbToken = (() => {
+    try { return !!(localStorage.getItem(SUPABASE_AUTH_STORAGE_KEY) ?? sessionStorage.getItem(SUPABASE_AUTH_STORAGE_KEY)); }
+    catch { return false; }
+  })();
+  // Avoid importing the ~220 KB Supabase SDK on cold boot for signed-out / guest users.
+  if (!kept && !hasStoredSbToken) {
+    state = { ...state, status: 'signed-out', user: null, session: null, endpoint, configured };
+    emit();
+    return;
+  }
+
+  wireAuthEvents();
   let lastError: unknown = null;
   try {
-    const { data, error } = await getSupabase().auth.getSession();
+    const sb = await getSupabase();
+    const { data, error } = await sb.auth.getSession();
     lastError = error;
     if (data.session) {
       const user = kept?.user ?? await toCloudUser(data.session);
@@ -272,7 +288,7 @@ export async function refreshAccount(): Promise<boolean> {
 async function verifySession(): Promise<boolean> {
   if (!getSession()) return false;
   try {
-    const sb = getSupabase();
+    const sb = await getSupabase();
     const { data, error } = await sb.auth.getUser();           // validates the token with the server
     if (error || !data.user) throw error ?? new Error('no user');
     const { data: sbSession } = await sb.auth.getSession();
@@ -326,7 +342,8 @@ export async function signIn(input: { email: string; password: string }): Promis
   set({ busy: true, error: null });
   try {
     wireAuthEvents();
-    const { data, error } = await getSupabase().auth.signInWithPassword({ email: input.email.trim(), password: input.password });
+    const sb = await getSupabase();
+    const { data, error } = await sb.auth.signInWithPassword({ email: input.email.trim(), password: input.password });
     if (error || !data.session) throw friendlyAuthError(error, 'Could not sign in.');
     return await finishSignIn(data.session);
   } catch (err) {
@@ -339,7 +356,8 @@ export async function signUp(input: { email: string; password: string; name: str
   set({ busy: true, error: null });
   try {
     wireAuthEvents();
-    const { data, error } = await getSupabase().auth.signUp({
+    const sb = await getSupabase();
+    const { data, error } = await sb.auth.signUp({
       email: input.email.trim(),
       password: input.password,
       options: { data: { name: input.name.trim() } },
@@ -350,7 +368,7 @@ export async function signUp(input: { email: string; password: string; name: str
       throw new CloudError('Account created. Confirm your email (check your inbox), then sign in. (Tip: turn off “Confirm email” in Supabase → Authentication → Providers → Email for a private app.)', 'email_confirmation_required', 200);
     }
     // The signup trigger already created the profile row; make sure the chosen name is stored.
-    await getSupabase().from('profiles').upsert({ user_id: data.session.user.id, name: input.name.trim() }, { onConflict: 'user_id' });
+    await sb.from('profiles').upsert({ user_id: data.session.user.id, name: input.name.trim() }, { onConflict: 'user_id' });
     return await finishSignIn(data.session);
   } catch (err) {
     set({ busy: false, error: err instanceof Error ? err.message : 'Could not create the account.' });
@@ -359,7 +377,7 @@ export async function signUp(input: { email: string; password: string; name: str
 }
 
 export async function signOut(options: { silent?: boolean } = {}): Promise<void> {
-  try { await getSupabase().auth.signOut({ scope: 'local' }); } catch { /* signing out locally is what matters */ }
+  try { const sb = await getSupabase(); await sb.auth.signOut({ scope: 'local' }); } catch { /* signing out locally is what matters */ }
   clearSupabaseSession();     // guarantees a reload can never sign the user back in
   setSession(null);
   set({ status: 'signed-out', user: null, session: null, error: null, busy: false, offlineNotice: null });
@@ -373,7 +391,8 @@ export async function updateAccountProfile(patch: { name?: string; avatar?: stri
   if (patch.name !== undefined) row.name = patch.name;
   if (patch.avatar !== undefined) row.avatar = patch.avatar;
   if (patch.coverGradient !== undefined) row.cover_gradient = patch.coverGradient;
-  const { error } = await getSupabase().from('profiles').upsert(row, { onConflict: 'user_id' });
+  const sb = await getSupabase();
+  const { error } = await sb.from('profiles').upsert(row, { onConflict: 'user_id' });
   if (error) throw toCloudError(error);
   const user: CloudUser = { ...session.user, ...patch };
   patchSession({ user });
@@ -384,21 +403,24 @@ export async function updateAccountProfile(patch: { name?: string; avatar?: stri
 async function verifyPassword(password: string): Promise<void> {
   const email = getSession()?.user.email;
   if (!email) throw new CloudError('Please sign in again.', 'unauthorized', 401);
-  const { error } = await getSupabase().auth.signInWithPassword({ email, password });
+  const sb = await getSupabase();
+  const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) throw friendlyAuthError(error, 'That password is not correct.');
 }
 
 export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<void> {
   await verifyPassword(input.currentPassword);
-  const { error } = await getSupabase().auth.updateUser({ password: input.newPassword });
+  const sb = await getSupabase();
+  const { error } = await sb.auth.updateUser({ password: input.newPassword });
   if (error) throw friendlyAuthError(error, 'Could not change the password.');
-  await getSupabase().auth.signOut({ scope: 'others' });       // old password → other devices must sign in again
+  await sb.auth.signOut({ scope: 'others' });       // old password → other devices must sign in again
 }
 
 /* ── devices ─────────────────────────────────────────────────────────── */
 
 export async function listDevices(): Promise<CloudDevice[]> {
-  const { data, error } = await getSupabase().from('devices')
+  const sb = await getSupabase();
+  const { data, error } = await sb.from('devices')
     .select('device_id, name, platform, created_at, last_seen_at').order('last_seen_at', { ascending: false });
   if (error) throw toCloudError(error);
   const current = getDeviceIdentity().id;
@@ -418,23 +440,26 @@ export async function revokeDevice(deviceId: string): Promise<CloudDevice[]> {
     await signOut();
     return [];
   }
-  const { error } = await getSupabase().from('devices').delete().eq('device_id', deviceId);
+  const sb = await getSupabase();
+  const { error } = await sb.from('devices').delete().eq('device_id', deviceId);
   if (error) throw toCloudError(error);
   return listDevices();
 }
 
 export async function revokeOtherDevices(): Promise<void> {
-  const { error } = await getSupabase().auth.signOut({ scope: 'others' });
+  const sb = await getSupabase();
+  const { error } = await sb.auth.signOut({ scope: 'others' });
   if (error) throw toCloudError(error);
-  const { error: delError } = await getSupabase().from('devices').delete().neq('device_id', getDeviceIdentity().id);
+  const { error: delError } = await sb.from('devices').delete().neq('device_id', getDeviceIdentity().id);
   if (delError) throw toCloudError(delError);
 }
 
 export async function deleteCloudAccount(password: string): Promise<void> {
   await verifyPassword(password);
-  const { error } = await getSupabase().rpc('delete_my_account');
+  const sb = await getSupabase();
+  const { error } = await sb.rpc('delete_my_account');
   if (error) throw toCloudError(error);
-  try { await getSupabase().auth.signOut({ scope: 'local' }); } catch { /* ignore */ }
+  try { await sb.auth.signOut({ scope: 'local' }); } catch { /* ignore */ }
   clearSupabaseSession();
   setSession(null);
   set({ status: 'signed-out', user: null, session: null, busy: false });

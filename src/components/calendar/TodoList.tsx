@@ -98,12 +98,12 @@ export default function TodoList({ date, todos, onAdd, onToggle, onDelete, onUpd
               <span className="text-sm">📋</span>
             </div>
             <div className="flex-1 text-left">
-              <span className="text-[11px] font-black text-foreground uppercase tracking-wider">To-Do List</span>
-              <span className="text-[8px] text-muted-foreground/60 block mt-0.5">Tasks & reminders</span>
+              <span className="text-xs font-black text-foreground uppercase tracking-wider">To-Do List</span>
+              <span className="text-xs text-muted-foreground block mt-0.5">Tasks & reminders</span>
             </div>
             {notificationCount > 0 && (
-              <span className="relative flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/15 border border-destructive/25 text-[9px] font-bold text-destructive animate-pulse">
-                <Bell className="w-3 h-3" />
+              <span className="relative flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/15 border border-destructive/25 text-xs font-bold text-destructive animate-pulse">
+                <Bell className="w-3.5 h-3.5" />
                 {notificationCount} urgent
               </span>
             )}
@@ -111,7 +111,7 @@ export default function TodoList({ date, todos, onAdd, onToggle, onDelete, onUpd
               <div className="flex items-center gap-2">
                 <CircularProgress value={done} max={Math.max(total, 1)} size={24} strokeWidth={2.5}
                   color={done === total ? 'hsl(var(--secondary))' : 'hsl(var(--primary))'} />
-                <span className="text-[10px] font-bold font-mono text-muted-foreground">{done}/{total}</span>
+                <span className="text-xs font-bold font-mono text-muted-foreground">{done}/{total}</span>
               </div>
             )}
             <motion.div animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
@@ -133,9 +133,9 @@ export default function TodoList({ date, todos, onAdd, onToggle, onDelete, onUpd
             <div className="px-3 pb-3 space-y-1.5 bg-card/30 backdrop-blur-sm">
               {sortedTodos.length === 0 && !adding && (
                 <div className="py-4 text-center">
-                  <ListChecks className="w-7 h-7 text-muted-foreground/20 mx-auto mb-1.5" />
-                  <p className="text-[11px] text-muted-foreground/60">No tasks for this day</p>
-                  <p className="text-[9px] text-primary/50 font-semibold mt-0.5">Tap + to add your first task</p>
+                  <ListChecks className="w-7 h-7 text-muted-foreground/40 mx-auto mb-1.5" />
+                  <p className="text-xs text-muted-foreground">No tasks for this day</p>
+                  <p className="text-xs text-primary font-semibold mt-0.5">Tap + to add your first task</p>
                 </div>
               )}
 
@@ -165,19 +165,19 @@ export default function TodoList({ date, todos, onAdd, onToggle, onDelete, onUpd
                         <div className="flex gap-1">
                           {PRIORITIES.map(pr => (
                             <button key={pr.value} onClick={() => setEditPriority(pr.value)}
-                              className={`text-[9px] px-2 py-1 rounded-full border font-bold transition-all ${
-                                editPriority === pr.value ? pr.color + ' scale-105' : 'bg-card/30 border-border/15 text-muted-foreground'
+                              className={`text-xs px-2.5 py-1 rounded-full border font-bold transition-all ${
+                                editPriority === pr.value ? pr.color + ' scale-105' : 'bg-card/30 border-border/20 text-muted-foreground'
                               }`}>
                               {pr.label}
                             </button>
                           ))}
                         </div>
                         <div className="flex items-center gap-1.5 justify-end">
-                          <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} className="h-7 text-[10px] gap-1">
-                            <X className="w-3 h-3" /> Cancel
+                          <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} className="h-8 text-xs gap-1">
+                            <X className="w-3.5 h-3.5" /> Cancel
                           </Button>
-                          <Button size="sm" onClick={() => saveEdit(todo)} disabled={!editText.trim()} className="h-7 text-[10px] gap-1">
-                            <Check className="w-3 h-3" /> Save
+                          <Button size="sm" onClick={() => saveEdit(todo)} disabled={!editText.trim()} className="h-8 text-xs gap-1">
+                            <Check className="w-3.5 h-3.5" /> Save
                           </Button>
                         </div>
                       </div>
@@ -188,44 +188,47 @@ export default function TodoList({ date, todos, onAdd, onToggle, onDelete, onUpd
                       >
                         <button
                           onClick={e => { e.stopPropagation(); handleToggleClick(todo); }}
-                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all hover:scale-110 active:scale-95 ${
+                          aria-label={todo.completed ? `Mark "${todo.text}" incomplete` : `Mark "${todo.text}" complete`}
+                          className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-all hover:scale-110 active:scale-95 ${
                             todo.completed ? 'bg-secondary border-secondary shadow-[0_0_6px_hsl(var(--secondary)/0.3)]' : `border-current`
                           }`}>
-                          {todo.completed && <span className="text-[9px] text-secondary-foreground font-bold">✓</span>}
+                          {todo.completed && <span className="text-xs text-secondary-foreground font-bold">✓</span>}
                         </button>
                         <div className="flex-1 min-w-0">
-                          <p className={`text-[12px] font-semibold leading-tight ${todo.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+                          <p className={`text-xs font-semibold leading-tight ${todo.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
                             {todo.text}
                           </p>
                           <div className="flex items-center gap-2 mt-1">
                             {todo.dueTime && (
-                              <span className="text-[9px] font-mono text-muted-foreground flex items-center gap-0.5 bg-card/30 px-1.5 py-0.5 rounded-md">
-                                <Clock className="w-2.5 h-2.5" /> {todo.dueTime}
+                              <span className="text-xs font-mono text-muted-foreground flex items-center gap-0.5 bg-card/30 px-1.5 py-0.5 rounded-md">
+                                <Clock className="w-3 h-3" /> {todo.dueTime}
                               </span>
                             )}
                             {todo.category && (
-                              <span className="text-[9px] text-muted-foreground bg-card/20 px-1.5 py-0.5 rounded-md font-medium">{todo.category}</span>
+                              <span className="text-xs text-muted-foreground bg-card/20 px-1.5 py-0.5 rounded-md font-medium">{todo.category}</span>
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 shrink-0">
                           {!todo.completed && todo.priority === 'high' && (
-                            <Bell className="w-3 h-3 text-destructive/60 animate-pulse" />
+                            <Bell className="w-3.5 h-3.5 text-destructive/80 animate-pulse" />
                           )}
                           <div className={`w-2 h-2 rounded-full ${p.dot} shadow-[0_0_4px_currentColor]`} />
                           {!todo.completed && (
                             <button
                               onClick={e => { e.stopPropagation(); startEdit(todo); }}
-                              className="p-1 rounded-lg hover:bg-primary/10 transition-colors"
+                              aria-label={`Edit task ${todo.text}`}
+                              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-primary/10 transition-colors"
                             >
-                              <Pencil className="w-3 h-3 text-muted-foreground/40 hover:text-primary" />
+                              <Pencil className="w-3.5 h-3.5 text-muted-foreground hover:text-primary" />
                             </button>
                           )}
                           <button
                             onClick={e => { e.stopPropagation(); onDelete(todo.id); }}
-                            className="p-1 rounded-lg hover:bg-destructive/10 transition-colors"
+                            aria-label={`Delete task ${todo.text}`}
+                            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-destructive/10 transition-colors"
                           >
-                            <Trash2 className="w-3 h-3 text-muted-foreground/30 hover:text-destructive" />
+                            <Trash2 className="w-3.5 h-3.5 text-muted-foreground hover:text-destructive" />
                           </button>
                         </div>
                       </div>
@@ -255,8 +258,8 @@ export default function TodoList({ date, todos, onAdd, onToggle, onDelete, onUpd
                       <div className="flex gap-1.5 flex-wrap">
                         {PRIORITIES.map(p => (
                           <button key={p.value} onClick={() => setPriority(p.value)}
-                            className={`text-[9px] px-2.5 py-1 rounded-full border font-bold transition-all ${
-                              priority === p.value ? p.color + ' scale-105' : 'bg-card/30 border-border/15 text-muted-foreground'
+                            className={`text-xs px-2.5 py-1 rounded-full border font-bold transition-all ${
+                              priority === p.value ? p.color + ' scale-105' : 'bg-card/30 border-border/20 text-muted-foreground'
                             }`}>
                             {p.label}
                           </button>
@@ -264,8 +267,8 @@ export default function TodoList({ date, todos, onAdd, onToggle, onDelete, onUpd
                         <div className="w-px h-4 bg-border/20 self-center" />
                         {CATEGORIES.map(c => (
                           <button key={c} onClick={() => setCategory(c)}
-                            className={`text-[9px] px-2 py-0.5 rounded-full border font-semibold transition-all ${
-                              category === c ? 'bg-primary/10 border-primary/20 text-primary' : 'bg-card/30 border-border/15 text-muted-foreground/60'
+                            className={`text-xs px-2.5 py-1 rounded-full border font-semibold transition-all ${
+                              category === c ? 'bg-primary/10 border-primary/25 text-primary' : 'bg-card/30 border-border/20 text-muted-foreground'
                             }`}>
                             {c}
                           </button>
@@ -273,13 +276,13 @@ export default function TodoList({ date, todos, onAdd, onToggle, onDelete, onUpd
                       </div>
                       <div className="flex items-center gap-2">
                         <Input type="time" value={dueTime} onChange={e => setDueTime(e.target.value)}
-                          className="h-7 text-[10px] w-28" placeholder="Time (optional)" />
+                          className="h-8 text-xs w-32" placeholder="Time (optional)" />
                         <div className="flex-1" />
                         <Button size="sm" variant="ghost" onClick={() => setAdding(false)}
-                          className="h-7 text-[10px]">Cancel</Button>
+                          className="h-8 text-xs">Cancel</Button>
                         <Button size="sm" onClick={handleAdd} disabled={!text.trim()}
-                          className="h-7 text-[10px] gap-1">
-                          <Plus className="w-3 h-3" /> Add
+                          className="h-8 text-xs gap-1">
+                          <Plus className="w-3.5 h-3.5" /> Add
                         </Button>
                       </div>
                     </div>
@@ -357,18 +360,18 @@ export function TodoStatusMini({ done, total }: { done: number; total: number })
           <div className="relative">
             <CircularProgress value={done} max={total} size={30} strokeWidth={3}
               color={done === total ? 'hsl(var(--secondary))' : 'hsl(var(--chart-5))'} />
-            <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black font-mono text-foreground">
+            <span className="absolute inset-0 flex items-center justify-center text-xs font-black font-mono text-foreground">
               {done}
             </span>
           </div>
-          <span className="text-[9px] text-muted-foreground font-semibold mt-1">To-Do</span>
-          <span className="text-[8px] text-muted-foreground/60 font-mono">{done}/{total}</span>
+          <span className="text-xs text-muted-foreground font-semibold mt-1">To-Do</span>
+          <span className="text-xs text-muted-foreground font-mono">{done}/{total}</span>
         </>
       ) : (
         <>
-          <ListChecks className="w-5 h-5 text-muted-foreground/40 mb-0.5" />
-          <span className="text-[9px] text-muted-foreground font-semibold">To-Do</span>
-          <span className="text-[8px] text-primary/60 font-bold mt-0.5">+ Add</span>
+          <ListChecks className="w-5 h-5 text-muted-foreground/60 mb-0.5" />
+          <span className="text-xs text-muted-foreground font-semibold">To-Do</span>
+          <span className="text-xs text-primary font-bold mt-0.5">+ Add</span>
         </>
       )}
     </div>

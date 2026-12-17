@@ -149,7 +149,7 @@ export default function PerformanceMetrics({ subjects, dailyLogs, dbSessions }: 
               <span className="text-xl font-black font-mono text-foreground">{consistency}%</span>
             </div>
           </div>
-          <p className="text-[9px] text-muted-foreground mt-2 text-center">
+          <p className="text-xs text-muted-foreground mt-2 text-center">
             {consistency >= 80 ? '🔥 Outstanding!' : consistency >= 50 ? '👍 Good pace' : '📈 Study more regularly'}
           </p>
         </GlowCard>
@@ -160,22 +160,22 @@ export default function PerformanceMetrics({ subjects, dailyLogs, dbSessions }: 
         <div className="flex items-center gap-1.5 mb-3">
           <TrendingUp className="w-3.5 h-3.5 text-primary" />
           <span className="text-xs font-bold text-foreground">Predicted Completion</span>
-          <span className="text-[8px] text-muted-foreground ml-auto">Based on 14-day velocity</span>
+          <span className="text-xs text-muted-foreground ml-auto">Based on 14-day velocity</span>
         </div>
         <div className="space-y-2">
           {predictions.map(p => (
             <div key={p.name} className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className="text-[10px] font-bold w-10 truncate" style={{ color: readableInk(p.color) }}>{p.name}</span>
+              <span className="text-xs font-bold w-12 truncate" style={{ color: readableInk(p.color) }}>{p.name}</span>
               <div className="h-1.5 min-w-[72px] flex-1 overflow-hidden rounded-full bg-muted/30">
                 <div className="h-full rounded-full transition-all" style={{
                   width: `${p.total > 0 ? (p.done / p.total) * 100 : 0}%`,
                   backgroundColor: p.color,
                 }} />
               </div>
-              <span className={`text-[9px] font-mono font-bold ${p.onTrack ? 'text-diff-easy' : 'text-destructive'}`}>
+              <span className={`text-xs font-mono font-bold ${p.onTrack ? 'text-diff-easy' : 'text-destructive'}`}>
                 {p.predictedDate}
               </span>
-              <span className={`text-[8px] px-1.5 py-0.5 rounded font-bold ${p.onTrack ? 'bg-diff-easy/10 text-diff-easy' : 'bg-destructive/10 text-destructive'}`}>
+              <span className={`text-xs px-1.5 py-0.5 rounded font-bold ${p.onTrack ? 'bg-diff-easy/10 text-diff-easy' : 'bg-destructive/10 text-destructive'}`}>
                 {p.onTrack ? '✓ On Track' : '⚠ Behind'}
               </span>
             </div>
@@ -186,16 +186,16 @@ export default function PerformanceMetrics({ subjects, dailyLogs, dbSessions }: 
       {/* Subject Efficiency */}
       {subjectEfficiency.some(s => s.hoursInvested > 0) && (
         <GlowCard className="p-3 sm:p-4" paper>
-          <span className="text-xs font-bold text-foreground flex items-center gap-1.5 mb-3">
+          <span className="text-xs font-bold text-foreground flex items-center gap-1.5 mb-3 flex-wrap">
             <Activity className="w-3.5 h-3.5 text-secondary" /> Subject Efficiency
-            <span className="text-[8px] text-muted-foreground font-normal ml-1">(completion% per hour invested)</span>
+            <span className="text-xs text-muted-foreground font-normal ml-1">(completion% per hour invested)</span>
           </span>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {subjectEfficiency.filter(s => s.hoursInvested > 0).map(s => (
               <div key={s.name} className="rounded-lg border border-border/15 bg-card/30 p-2.5 text-center">
-                <span className="text-[10px] font-bold" style={{ color: readableInk(s.color) }}>{s.name}</span>
+                <span className="text-xs font-bold" style={{ color: readableInk(s.color) }}>{s.name}</span>
                 <p className="text-lg font-black font-mono text-foreground">{s.efficiency}</p>
-                <p className="text-[8px] text-muted-foreground">{s.pct}% in {formatStudyTime(Math.round(s.hoursInvested * 60))}</p>
+                <p className="text-xs text-muted-foreground">{s.pct}% in {formatStudyTime(Math.round(s.hoursInvested * 60))}</p>
               </div>
             ))}
           </div>

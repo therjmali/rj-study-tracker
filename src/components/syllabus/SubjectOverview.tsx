@@ -162,42 +162,40 @@ export default function SubjectOverview({ subject, onToggleTopic, onOpenTopicDet
       {/* ═══ STAR & CATEGORY FILTERS — collapsible ═══ */}
       {hasStarOrCategory && (
         <div className="glass-subtle rounded-xl overflow-hidden">
-          <button onClick={() => setMoreFiltersOpen(p => !p)}
-            className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-muted/15 transition-colors">
-            <div className="flex items-center gap-2">
-              <Filter className="w-3.5 h-3.5 text-muted-foreground" />
-              <span className="text-[11px] font-bold text-foreground/70">Star & Category Filters</span>
+          <div className="w-full flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-muted/15 transition-colors">
+            <button type="button" onClick={() => setMoreFiltersOpen(p => !p)} aria-expanded={moreFiltersOpen}
+              className="flex-1 min-w-0 flex items-center gap-2 text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <Filter className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <span className="text-xs font-bold text-foreground/80">Star & Category Filters</span>
               {(starFilter !== null || categoryFilter !== null) && (
-                <span className="text-[9px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded-md">
+                <span className="text-xs font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded-md">
                   {[starFilter !== null && `★${starFilter}`, categoryFilter].filter(Boolean).join(' · ')}
                 </span>
               )}
-            </div>
-            <div className="flex items-center gap-1.5">
-              {(starFilter !== null || categoryFilter !== null) && (
-                <button onClick={e => { e.stopPropagation(); setStarFilter(null); setCategoryFilter(null); }}
-                  className="text-[9px] text-destructive font-bold hover:underline px-1.5 py-0.5 rounded hover:bg-destructive/10 transition-colors">
-                  Clear
-                </button>
-              )}
-              {moreFiltersOpen ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
-            </div>
-          </button>
+              {moreFiltersOpen ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-auto shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground ml-auto shrink-0" />}
+            </button>
+            {(starFilter !== null || categoryFilter !== null) && (
+              <button type="button" onClick={() => { setStarFilter(null); setCategoryFilter(null); }}
+                className="text-xs text-destructive font-bold hover:underline px-2 py-1 min-h-[34px] rounded hover:bg-destructive/10 transition-colors shrink-0">
+                Clear
+              </button>
+            )}
+          </div>
           <AnimatePresence>
             {moreFiltersOpen && (
               <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
                 <div className="px-4 pb-3 space-y-3 border-t border-border/10 pt-3">
                   {/* ⭐ Star Rating Filter */}
                   <div className="space-y-1.5">
-                    <span className="text-[10px] font-black text-muted-foreground/60 uppercase tracking-[0.15em]">⭐ Star Rating</span>
+                    <span className="text-xs font-black text-muted-foreground uppercase tracking-[0.12em]">⭐ Star Rating</span>
                     <div className="flex gap-1.5 items-center flex-wrap">
                       {([1, 2, 3, 4, 5] as const).map(star => {
                         const count = starDist.dist[star] || 0;
                         const isActive = starFilter === star;
                         return (
                           <button key={star} onClick={() => setStarFilter(isActive ? null : star)}
-                            className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold border transition-all active:scale-95 ${
-                              isActive ? 'bg-chart-4/15 border-chart-4/30 text-chart-4 ring-1 ring-chart-4/25' : 'bg-card/30 border-border/15 text-foreground/60 hover:bg-card/50'
+                            className={`flex items-center gap-1 px-2.5 py-2 min-h-[38px] rounded-lg text-xs font-bold border transition-all active:scale-95 ${
+                              isActive ? 'bg-chart-4/15 border-chart-4/30 text-chart-4 ring-1 ring-chart-4/25' : 'bg-card/30 border-border/20 text-foreground/75 hover:bg-card/50'
                             }`}>
                             <span className="text-xs">{'★'.repeat(star)}</span>
                             <span className="font-mono text-[10px]">{count}</span>
@@ -551,8 +549,8 @@ function TimeBreakdown({ units, totalTime, subjectColor, onUnitClick, onClose }:
           <Clock className="w-4 h-4 text-secondary" />
           ⏱️ Where You Spent {formatTimeSpent(totalTime)}
         </h4>
-        <button onClick={onClose} className="w-6 h-6 rounded-lg flex items-center justify-center hover:bg-muted/30 active:scale-90 transition-all">
-          <X className="w-3.5 h-3.5 text-muted-foreground" />
+        <button onClick={onClose} aria-label="Close time breakdown" className="w-10 h-10 rounded-lg flex items-center justify-center hover:bg-muted/30 active:scale-90 transition-all">
+          <X className="w-4 h-4 text-muted-foreground" />
         </button>
       </div>
       <p className="text-xs text-muted-foreground -mt-1">Tap any unit to see its topics</p>
@@ -561,20 +559,20 @@ function TimeBreakdown({ units, totalTime, subjectColor, onUnitClick, onClose }:
           const pct = totalTime > 0 ? Math.round((u.time / totalTime) * 100) : 0;
           return (
             <button key={u.id} onClick={() => onUnitClick?.(u.id)}
-              className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-card/30 border border-border/10 hover:bg-card/50 hover:border-secondary/20 transition-all active:scale-[0.98] group">
-              <span className="text-xs font-mono font-bold text-secondary/60 w-5 shrink-0">#{i + 1}</span>
+              className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-card/30 border border-border/15 hover:bg-card/50 hover:border-secondary/25 transition-all active:scale-[0.98] group">
+              <span className="text-xs font-mono font-bold text-secondary w-6 shrink-0">#{i + 1}</span>
               <div className="flex-1 min-w-0 text-left">
                 <p className="text-xs font-semibold text-foreground break-words group-hover:text-secondary transition-colors">{u.name}</p>
                 <div className="flex items-center gap-2 mt-1">
                   <div className="flex-1 h-2 rounded-full bg-muted/20 overflow-hidden">
                     <div className="h-full rounded-full bg-secondary/70 transition-all duration-500" style={{ width: `${pct}%` }} />
                   </div>
-                  <span className="text-[10px] font-mono text-secondary/70 shrink-0">{pct}%</span>
+                  <span className="text-xs font-mono text-secondary shrink-0">{pct}%</span>
                 </div>
               </div>
               <div className="text-right shrink-0">
                 <p className="text-sm font-black font-mono text-secondary">{formatTimeSpent(u.time)}</p>
-                <p className="text-[9px] text-muted-foreground/60">{u.done}/{u.total} done</p>
+                <p className="text-xs text-muted-foreground">{u.done}/{u.total} done</p>
               </div>
               <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/30 group-hover:text-secondary/60 shrink-0 transition-colors" />
             </button>

@@ -148,19 +148,20 @@ export default function CreateFolderSheet({ open, onClose, onSave, editFolder, o
             <>
               <div className="mt-1.5 relative rounded-xl overflow-hidden border border-border/20">
                 <img src={coverImage} alt="Cover" className="w-full h-24 object-cover" />
-                <button onClick={() => setCoverImage('')}
-                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-background/80 flex items-center justify-center border border-border/30">
-                  <X className="w-3 h-3" />
+                <button onClick={() => setCoverImage('')} aria-label="Remove cover image"
+                  className="absolute top-1.5 right-1.5 w-8 h-8 rounded-full bg-background/85 flex items-center justify-center border border-border/30">
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
               <div className="mt-1.5 flex items-center gap-1.5">
-                <Input value={coverImage} readOnly className="h-7 text-[10px] font-mono text-muted-foreground bg-muted/20 border-border/15 flex-1" />
+                <Input value={coverImage} readOnly className="h-8 text-xs font-mono text-muted-foreground bg-muted/20 border-border/15 flex-1" />
                 <button
                   onClick={() => { navigator.clipboard.writeText(coverImage); toast.success('📋 Cover URL copied!'); }}
-                  className="shrink-0 w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center hover:bg-primary/20 transition-colors"
+                  aria-label="Copy cover URL"
+                  className="shrink-0 w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center hover:bg-primary/20 transition-colors"
                   title="Copy cover URL"
                 >
-                  <Copy className="w-3 h-3 text-primary" />
+                  <Copy className="w-3.5 h-3.5 text-primary" />
                 </button>
               </div>
             </>
@@ -168,7 +169,7 @@ export default function CreateFolderSheet({ open, onClose, onSave, editFolder, o
             <button onClick={() => fileRef.current?.click()} disabled={uploading}
               className="mt-1.5 w-full h-20 rounded-xl border-2 border-dashed border-border/30 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary/30 hover:text-primary transition-colors">
               {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <ImagePlus className="w-5 h-5" />}
-              <span className="text-[10px] font-semibold">{uploading ? 'Uploading...' : 'Add Cover Image'}</span>
+              <span className="text-xs font-semibold">{uploading ? 'Uploading...' : 'Add Cover Image'}</span>
             </button>
           )}
         </div>
@@ -181,11 +182,11 @@ export default function CreateFolderSheet({ open, onClose, onSave, editFolder, o
               {/* Shape toggle */}
               <div className="flex items-center gap-0.5 bg-muted/20 rounded-full p-0.5">
                 <button onClick={() => setIconShape('square')}
-                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold transition-all flex items-center gap-0.5 ${
+                  className={`px-2 py-1 rounded-full text-xs font-bold transition-all flex items-center gap-0.5 ${
                     iconShape === 'square' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                   }`}>🟥 Square</button>
                 <button onClick={() => setIconShape('circle')}
-                  className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold transition-all flex items-center gap-0.5 ${
+                  className={`px-2 py-1 rounded-full text-xs font-bold transition-all flex items-center gap-0.5 ${
                     iconShape === 'circle' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                   }`}>🔵 Circle</button>
               </div>
@@ -193,7 +194,7 @@ export default function CreateFolderSheet({ open, onClose, onSave, editFolder, o
               <div className="flex items-center gap-0.5 bg-muted/20 rounded-full p-0.5">
                 {(['sm', 'md', 'lg'] as const).map(size => (
                   <button key={size} onClick={() => setIconSize(size)}
-                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold transition-all ${
+                    className={`px-2 py-1 rounded-full text-xs font-bold transition-all ${
                       iconSize === size ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
                     }`}>
                     {size === 'sm' ? 'S' : size === 'md' ? 'M' : 'L'}
@@ -209,18 +210,18 @@ export default function CreateFolderSheet({ open, onClose, onSave, editFolder, o
             {customIconUrl ? (
               <div className="relative group">
                 <img src={customIconUrl} alt="Custom icon" className={`${iconSizeClass} ${iconShapeClass} object-cover border-2 border-primary/30 shadow-md`} />
-                <button onClick={() => { setCustomIconUrl(''); setIcon('📁'); }}
-                  className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
-                  <X className="w-2.5 h-2.5" />
+                <button onClick={() => { setCustomIconUrl(''); setIcon('📁'); }} aria-label="Remove custom folder icon"
+                  className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity">
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             ) : (
-              <button onClick={() => iconFileRef.current?.click()} disabled={uploadingIcon}
+              <button onClick={() => iconFileRef.current?.click()} disabled={uploadingIcon} aria-label="Upload custom folder icon"
                 className={`${iconSizeClass} ${iconShapeClass} border-2 border-dashed border-border/30 flex items-center justify-center hover:border-primary/30 hover:bg-primary/5 transition-all`}>
                 {uploadingIcon ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <Upload className="w-4 h-4 text-muted-foreground" />}
               </button>
             )}
-            <span className="text-[10px] text-muted-foreground font-medium">
+            <span className="text-xs text-muted-foreground font-medium">
               {customIconUrl ? 'Custom icon set' : 'Upload custom icon (PNG/JPG)'}
             </span>
           </div>

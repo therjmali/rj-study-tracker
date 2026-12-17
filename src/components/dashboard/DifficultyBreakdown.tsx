@@ -76,7 +76,7 @@ export default function DifficultyBreakdown({ subjects, onNavigate, onToggleTopi
 
         <div className="relative z-10">
           <h3 className="text-sm font-bold text-foreground">🔥 Difficulty Breakdown</h3>
-          <p className="text-[9px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {onDiffFilterChange ? 'Tap a row to filter the entire dashboard' : 'Tap a row to view matching topics'}
           </p>
         </div>
@@ -91,22 +91,22 @@ export default function DifficultyBreakdown({ subjects, onNavigate, onToggleTopi
                   isActive ? 'bg-card/60 border border-border/30 shadow-md' : 'hover:bg-card/50 border border-transparent'
                 }`}
                 style={isActive ? { boxShadow: r.glowColor } : undefined}>
-                <span className={`text-xs font-bold w-24 ${isActive ? 'text-foreground' : 'text-foreground'}`}>{r.label}</span>
+                <span className="text-xs font-bold w-24 text-foreground text-left">{r.label}</span>
                 <div className="flex-1 h-2.5 rounded-full bg-muted/30 overflow-hidden">
                   <div className={`h-full rounded-full ${r.barColor} transition-all duration-700 shadow-sm`} style={{ width: `${pct}%` }} />
                 </div>
-                <span className="text-[10px] font-mono text-muted-foreground w-24 text-right font-semibold">{r.data.done}/{r.data.total} · {pct}%</span>
+                <span className="text-xs font-mono text-muted-foreground w-24 text-right font-semibold">{r.data.done}/{r.data.total} · {pct}%</span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-3 pt-3 border-t border-border/15 text-[10px] text-muted-foreground flex-wrap relative z-10">
+        <div className="flex items-center gap-3 pt-3 border-t border-border/15 text-xs text-muted-foreground flex-wrap relative z-10">
           <span>Total: <b className="text-foreground font-mono">{total}</b></span>
           <span>Done: <b className="text-secondary font-mono">{done}</b></span>
           <button onClick={() => setFilterOpen('Important')}
-            className="flex items-center gap-1 hover:text-chart-4 transition-colors active:scale-95">
-            <Star className="w-3 h-3 fill-chart-4 text-chart-4" />
+            className="flex items-center gap-1 py-1 hover:text-chart-4 transition-colors active:scale-95">
+            <Star className="w-3.5 h-3.5 fill-chart-4 text-chart-4" />
             <b className="text-foreground font-mono">{impTotal}</b> Important
           </button>
         </div>
@@ -120,10 +120,10 @@ export default function DifficultyBreakdown({ subjects, onNavigate, onToggleTopi
               {filterOpen === 'Easy' ? '🟢' : filterOpen === 'Medium' ? '🟡' : filterOpen === 'Hard' ? '🔴' : '⭐'}{' '}
               {filterOpen} Topics
             </h3>
-            <p className="text-[10px] text-muted-foreground">{filterDoneCount}/{filteredTopics.length} completed</p>
+            <p className="text-xs text-muted-foreground">{filterDoneCount}/{filteredTopics.length} completed</p>
           </div>
-          <button onClick={() => setFilterOpen(null)}
-            className="w-9 h-9 rounded-full bg-muted/30 flex items-center justify-center hover:bg-destructive/20 transition-all active:scale-90">
+          <button onClick={() => setFilterOpen(null)} aria-label="Close topic breakdown"
+            className="w-11 h-11 rounded-full bg-muted/30 flex items-center justify-center hover:bg-destructive/20 transition-all active:scale-90">
             <X className="w-4 h-4 text-muted-foreground" />
           </button>
         </div>
@@ -135,9 +135,9 @@ export default function DifficultyBreakdown({ subjects, onNavigate, onToggleTopi
               <div key={subjectId}>
                 <div className="flex items-center gap-2 mb-1.5 sticky top-0 bg-card/90 backdrop-blur-sm py-1 z-10">
                   <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: subject.color }} />
-                  <span className="text-[10px] font-bold" style={{ color: readableInk(subject.color) }}>{subject.shortName}</span>
-                  <span className="text-[10px] text-muted-foreground">{subject.name}</span>
-                  <span className="text-[9px] text-muted-foreground/60 ml-auto">{items.filter(i => i.topic.completed).length}/{items.length}</span>
+                  <span className="text-xs font-bold" style={{ color: readableInk(subject.color) }}>{subject.shortName}</span>
+                  <span className="text-xs text-muted-foreground">{subject.name}</span>
+                  <span className="text-xs text-muted-foreground ml-auto">{items.filter(i => i.topic.completed).length}/{items.length}</span>
                 </div>
                 <div className="space-y-1">
                   {items.map(item => (
@@ -146,28 +146,28 @@ export default function DifficultyBreakdown({ subjects, onNavigate, onToggleTopi
                       initial={{ opacity: 0, x: -8 }}
                       animate={{ opacity: 1, x: 0 }}
                       onClick={() => onOpenTopicDetail ? onOpenTopicDetail(item.topic, item.subject.id, item.unitId) : onToggleTopic?.(item.subject.id, item.unitId, item.topic.id)}
-                      className={`w-full flex items-center gap-2.5 p-2 rounded-lg border transition-all text-left active:scale-[0.98] group/topic ${
-                        item.topic.completed ? 'bg-muted/10 border-border/10 opacity-60' : 'bg-card/40 border-border/20 hover:border-primary/20'
+                      className={`w-full flex items-center gap-2.5 p-2.5 rounded-lg border transition-all text-left active:scale-[0.98] group/topic ${
+                        item.topic.completed ? 'bg-muted/10 border-border/15 opacity-70' : 'bg-card/40 border-border/20 hover:border-primary/20'
                       }`}
                     >
                       {item.topic.completed ? (
                         <CheckCircle2 className="w-4 h-4 text-diff-easy shrink-0" />
                       ) : (
-                        <Circle className="w-4 h-4 text-muted-foreground/30 group-hover/topic:text-primary shrink-0 transition-colors" />
+                        <Circle className="w-4 h-4 text-muted-foreground group-hover/topic:text-primary shrink-0 transition-colors" />
                       )}
                       <div className="flex-1 min-w-0">
                         <p className={`text-xs ${item.topic.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
                           {item.topic.name}
                         </p>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[9px] text-muted-foreground truncate">{item.unitName}</span>
+                          <span className="text-xs text-muted-foreground truncate">{item.unitName}</span>
                           {item.topic.completedDate && (
-                            <span className="text-[8px] text-muted-foreground/60 font-mono">{formatDate(item.topic.completedDate)}</span>
+                            <span className="text-xs text-muted-foreground font-mono">{formatDate(item.topic.completedDate)}</span>
                           )}
                         </div>
                       </div>
-                      {item.topic.important && <Star className="w-3 h-3 fill-chart-4 text-chart-4 shrink-0" />}
-                      {onOpenTopicDetail && <ExternalLink className="w-3 h-3 text-muted-foreground/30 group-hover/topic:text-primary shrink-0 transition-colors" />}
+                      {item.topic.important && <Star className="w-3.5 h-3.5 fill-chart-4 text-chart-4 shrink-0" />}
+                      {onOpenTopicDetail && <ExternalLink className="w-3.5 h-3.5 text-muted-foreground group-hover/topic:text-primary shrink-0 transition-colors" />}
                     </motion.button>
                   ))}
                 </div>

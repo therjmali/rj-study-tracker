@@ -8,13 +8,15 @@ import { Button } from '@project/components/ui/button';
 import { useAuth, saveProfile, type AuthMode } from '@/platform/auth';
 import { updateAccountProfile } from '@/platform/cloud/authStore';
 import { startSyncEngine, stopSyncEngine, useSyncState } from '@/platform/cloud/syncEngine';
-import UnitTimeSheet from './components/syllabus/UnitTimeSheet';
+import SideNav from './components/layout/SideNav';
+import StudyDock from './components/layout/StudyDock';
 import { useUnitTimeActions } from './hooks/useUnitTimeActions';
 import { mergeDbSessions, mergeDailyLogs } from './lib/deviceDbMerge';
 import { addUnitEntry, onOpenUnitTime } from './lib/unitTime';
 import { syncData, saveTopic, saveDailyLog, saveSettings, deleteRecords, saveSubjects, createSession, updateSession, deleteSession as deleteSessionEndpoint, migrateSessions } from '@/platform/api';
 import { useDebouncedCallback } from 'use-debounce';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useSubjectAppState } from '@/platform/subjectStore';
 import { useTheme, isDarkCanvas } from './hooks/useTheme';
 import { useGlobalTimer } from './hooks/useGlobalTimer';
 import { useTimerNotifications } from './hooks/useTimerNotifications';
@@ -42,17 +44,12 @@ import BottomNav from './components/layout/BottomNav';
 import InstallBanner from './components/shared/InstallBanner';
 import { NotificationProvider } from './contexts/NotificationContext';
 import NotificationContainer from './components/shared/NotificationContainer';
-import HelpModal from './components/shared/HelpModal';
 import { startPrefetch } from './platform/prefetch';
+import HelpModal from './components/shared/HelpModal';
 import { useStreakRules } from './lib/streakRules';
-import FloatingWidgetHub from './components/shared/FloatingWidgetHub';
-import WidgetManagerModal from './components/widgets/WidgetManagerModal';
-import { updateNativeWidgets } from './platform/widgetSync';
 import MilestoneToast from './components/dashboard/MilestoneToast';
 import AchievementPopup from './components/shared/AchievementPopup';
 import BottomSheet, { forceResetScrollLock } from './components/shared/BottomSheet';
-import AiFab from './components/layout/AiFab';
-import GlobalSearch, { clearSearchSnapshot } from './components/shared/GlobalSearch';
 import { scrollAndHighlightMatches } from './lib/domHighlight';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@project/components/ui/select';
 import { Input } from '@project/components/ui/input';
@@ -61,7 +58,10 @@ import { syncDailyLogsWithSubjects } from './lib/dailyLogSync';
 import { completionsOn, getLastActivity } from './lib/topicActivity';
 import { sanitizeSessions, sanitizeLogs, sanitizeTimeEntries, sanitizeRevisions } from './lib/sanitize';
 
-// Lazy load ALL heavy pages
+import { updateNativeWidgets } from './platform/widgetSync';
+
+const WidgetManagerModal = lazy(() => import('./components/widgets/WidgetManagerModal'));
+const GlobalSearch = lazy(() => import('./components/shared/GlobalSearch'));
 // memo: skip re-rendering this whole page when App re-renders for unrelated reasons (sheets opening, sync status, etc.)
 const Dashboard = lazy(() => import('./components/Dashboard').then(m => ({ default: memo(m.default as React.ComponentType<any>) as unknown as typeof m.default })));
 // memo: skip re-rendering this whole page when App re-renders for unrelated reasons (sheets opening, sync status, etc.)
@@ -79,6 +79,7 @@ const FocusTimer = lazy(() => import('./components/FocusTimer'));
 const AIChat = lazy(() => import('./components/AIChat').then(m => ({ default: memo(m.default as React.ComponentType<any>) as unknown as typeof m.default })));
 const MCQPractice = lazy(() => import('./components/MCQPractice'));
 const FlashcardDeck = lazy(() => import('./components/FlashcardDeck'));
+const UnitTimeSheet = lazy(() => import('./components/syllabus/UnitTimeSheet'));
 const TopicDetailSheet = lazy(() => import('./components/syllabus/TopicDetailSheet'));
 const ReminderPopup = lazy(() => import('./components/reminders/ReminderPopup'));
 const NotificationCenter = lazy(() => import('./components/NotificationCenter'));
@@ -375,7 +376,7 @@ function AppInner() {
   const [filterCustomTo, setFilterCustomTo] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('all');
 
-  const [appStateRaw, setAppStateRaw] = useLocalStorage<AppState>('nursing-tracker-v6', {
+  const [appStateRaw, setAppStateRaw] = useSubjectAppState({
     subjects: [],
     dailyLogs: generateDefaultLogs(DEFAULT_SEMESTER),
     lastUpdated: new Date().toISOString(),
@@ -627,11 +628,16 @@ function AppInner() {
 
   useTheme(settings.theme, settings.themeMode ?? 'bitchord', settings.glassTone ?? 'auto');
 
-  // One-time move to the new BitChord Liquid Glass look (people who chose Papyrus or Liquid Glass keep their choice).
+  // One-time move to the new BitChord Liquid Glass look (skipped silently for brand-new users so first launch isn't crowded).
   useEffect(() => {
     let seen = false;
-    try { seen = localStorage.getItem('rj-bitchord-theme-v1') === '1'; if (!seen) localStorage.setItem('rj-bitchord-theme-v1', '1'); } catch { seen = true; }
-    if (seen) return;
+    let hadExistingSettings = false;
+    try {
+      hadExistingSettings = !!localStorage.getItem('nursing-settings-v2');
+      seen = localStorage.getItem('rj-bitchord-theme-v1') === '1';
+      if (!seen) localStorage.setItem('rj-bitchord-theme-v1', '1');
+    } catch { seen = true; }
+    if (seen || !hadExistingSettings) return;
     const mode = settings.themeMode ?? 'bitchord';
     if (mode === 'ancient' || mode === 'glass') return;
     const isDark = mode === 'amoled' || mode === 'vyxeldark' || mode === 'bitchorddark';
@@ -2343,7 +2349,15 @@ function AppInner() {
       )}
 
       <div className="flex max-w-full bg-background min-h-[calc(100vh-3.5rem)]">
-        <main className={`flex-1 px-2 sm:px-6 py-4 ${activeTab === 'gamification' ? 'pb-[max(1rem,env(safe-area-inset-bottom))]' : 'pb-36'} max-w-7xl mx-auto w-full`}>
+        {activeTab !== 'gamification' && (
+          <SideNav
+            activeTab={activeTab}
+            onTabChange={handleSideNavChange}
+            onOpenProfile={openProfile}
+            srsDueCount={srsDueCount}
+          />
+        )}
+        <main className={`flex-1 min-w-0 px-2 sm:px-6 py-4 ${activeTab === 'gamification' ? 'pb-[max(1rem,env(safe-area-inset-bottom))]' : 'pb-40 lg:pb-24'} max-w-7xl mx-auto w-full`}>
           <div key={`${activeTab}:${resetCounts[activeTab] ?? 0}`} className="animate-page-enter min-h-[50vh]">
               {renderContent()}
           </div>
@@ -2353,53 +2367,52 @@ function AppInner() {
       {/* The AI Tutor is full-screen: the bottom bar steps aside (use the ❌ next to the key to close it) */}
       {activeTab !== 'gamification' && <BottomNav activeTab={activeTab} onTabChange={handleBottomNavChange} srsDueCount={srsDueCount} onOpenProfile={openProfile} profileOpen={profileOpen} />}
 
-      {/* Unified FAB — hidden on AI tab to avoid overlap */}
-      {activeTab !== 'gamification' && <AiFab
-        onOpenAi={() => handleBottomNavChange('gamification', 'right')}
-        onOpenQuickComplete={() => { setQcDate(getLocalDateStr()); setQcSubjectId(''); setQcUnitId(''); setQcTopicId(''); setQuickCompleteOpen(true); }}
-        onOpenPomodoro={openPomodoro}
-        timerRunning={timerState.active}
-      />}
-
-      {/* Floating Interactive Widget Hub (Live Timer + Today Progress) */}
+      {/* Unified bottom dock (Live Study Widget + Quick Actions + AI Tutor) — avoids mid-screen floating overlap */}
       {activeTab !== 'gamification' && (
-        <FloatingWidgetHub
+        <StudyDock
           timer={timerState}
           subjects={appState.subjects}
           dailyLogs={appState.dailyLogs}
           dbSessions={dbSessions}
           studyGoals={settings.studyGoals}
-          onOpenFocusTimer={openPomodoro}
+          streakDays={stats.streak}
+          suppressed={helpOpen}
+          onOpenAi={() => handleBottomNavChange('gamification', 'right')}
+          onOpenQuickComplete={() => { setQcDate(getLocalDateStr()); setQcSubjectId(''); setQcUnitId(''); setQcTopicId(''); setQuickCompleteOpen(true); }}
+          onOpenPomodoro={openPomodoro}
           onOpenWidgetManager={() => setWidgetModalOpen(true)}
           onToggleTimer={() => timerActions.toggle()}
-          streakDays={stats.streak}
         />
       )}
 
-      {/* Android Home Screen Widgets Manager Sheet */}
-      <WidgetManagerModal
-        open={widgetModalOpen}
-        onClose={() => setWidgetModalOpen(false)}
-        todayMinutes={todayStudyMinutes}
-        totalMinutes={totalStudyMinutesAllTime}
-        todayTopicsDone={todayTopicsDone}
-        targetTopics={settings.studyGoals?.dailyTopics || 5}
-        streakDays={stats.streak}
-        syllabusPercent={stats.pct}
-        timerDisplay={timerState.active ? (timerState.appMode === 'stopwatch' ? '⏱ Running' : '⏳ Running') : '25:00'}
-        subjects={appState.subjects}
-        dailyLogs={appState.dailyLogs}
-        dbSessions={dbSessions}
-        exams={appState.semesterConfig?.exams || []}
-        widgetSubjectIds={settings.widgetSubjectIds || []}
-        onWidgetSubjectsChange={ids => handleUpdateSettings({ widgetSubjectIds: ids })}
-        initialTab={widgetTab}
-        highlightSubjectId={widgetHighlightId}
-        onOpenUnit={openUnitFromWidget}
-        userName={user.name}
-        userAvatar={user.avatar}
-        appTheme={appThemeIsDark ? 'dark' : 'light'}
-      />
+      {/* Android Home Screen Widgets Manager Sheet (loaded lazily on demand) */}
+      {widgetModalOpen && (
+        <Suspense fallback={null}>
+          <WidgetManagerModal
+            open={widgetModalOpen}
+            onClose={() => setWidgetModalOpen(false)}
+            todayMinutes={todayStudyMinutes}
+            totalMinutes={totalStudyMinutesAllTime}
+            todayTopicsDone={todayTopicsDone}
+            targetTopics={settings.studyGoals?.dailyTopics || 5}
+            streakDays={stats.streak}
+            syllabusPercent={stats.pct}
+            timerDisplay={timerState.active ? (timerState.appMode === 'stopwatch' ? '⏱ Running' : '⏳ Running') : '25:00'}
+            subjects={appState.subjects}
+            dailyLogs={appState.dailyLogs}
+            dbSessions={dbSessions}
+            exams={appState.semesterConfig?.exams || []}
+            widgetSubjectIds={settings.widgetSubjectIds || []}
+            onWidgetSubjectsChange={ids => handleUpdateSettings({ widgetSubjectIds: ids })}
+            initialTab={widgetTab}
+            highlightSubjectId={widgetHighlightId}
+            onOpenUnit={openUnitFromWidget}
+            userName={user.name}
+            userAvatar={user.avatar}
+            appTheme={appThemeIsDark ? 'dark' : 'light'}
+          />
+        </Suspense>
+      )}
 
       <BottomSheet open={pomodoroOpen} onClose={() => { setPomodoroOpen(false); setPomodoroPreFill(null); }} title="⏱️ Focus Timer">
         <ErrorBoundary fallbackTitle="Focus Timer crashed">
@@ -2463,19 +2476,24 @@ function AppInner() {
       </BottomSheet>
 
       {/* Unit study time — the same card as a topic's (opened from the Syllabus unit page and the Stats day card) */}
-      <UnitTimeSheet
-        open={!!unitTimeTarget}
-        onClose={() => setUnitTimeTarget(null)}
-        subject={unitTimeTarget ? appState.subjects.find(x => x.id === unitTimeTarget.subjectId) : undefined}
-        unit={unitTimeTarget ? appState.subjects.find(x => x.id === unitTimeTarget.subjectId)?.units.find(x => x.id === unitTimeTarget.unitId) : undefined}
-        actions={unitTimeActions}
-        onOpenFull={unitTimeTarget ? () => { const t = unitTimeTarget; setUnitTimeTarget(null); handleOpenPomodoroForSubject(t.subjectId, t.unitId); } : undefined}
-      />
+      {unitTimeTarget && (
+        <Suspense fallback={null}>
+          <UnitTimeSheet
+            open={true}
+            onClose={() => setUnitTimeTarget(null)}
+            subject={appState.subjects.find(x => x.id === unitTimeTarget.subjectId)}
+            unit={appState.subjects.find(x => x.id === unitTimeTarget.subjectId)?.units.find(x => x.id === unitTimeTarget.unitId)}
+            actions={unitTimeActions}
+            onOpenFull={() => { const t = unitTimeTarget; setUnitTimeTarget(null); handleOpenPomodoroForSubject(t.subjectId, t.unitId); }}
+          />
+        </Suspense>
+      )}
 
       {/* Global Topic Detail Sheet (opened from Dashboard etc.) */}
-      <Suspense fallback={null}>
-        <TopicDetailSheet
-          open={!!globalTopicDetail}
+      {globalTopicDetail && (
+        <Suspense fallback={null}>
+          <TopicDetailSheet
+            open={true}
           onClose={() => {
             const detail = globalTopicDetail;
             setGlobalTopicDetail(null);
@@ -2540,11 +2558,12 @@ function AppInner() {
             const topic = unit?.subTopics.find(t => t.id === tId);
             if (topic) setGlobalTopicDetail({ topic, subjectId: sId, unitId: uId });
           }}
-        />
-      </Suspense>
+          />
+        </Suspense>
+      )}
 
-      {/* Reminder Popup */}
-      {reminderPopupOpen && dueReminders.length > 0 && (
+      {/* Reminder Popup — queued behind onboarding tour */}
+      {reminderPopupOpen && !helpOpen && dueReminders.length > 0 && (
         <Suspense fallback={null}>
           <ReminderPopup
             reminders={dueReminders}
@@ -2584,12 +2603,35 @@ function AppInner() {
         />
       </Suspense>
 
-      <GlobalSearch open={searchOpen} onClose={() => { savedSearchQuery.current = ''; clearSearchSnapshot(); try { sessionStorage.removeItem('nursetrack-search-query'); } catch {} setSearchOpen(false); }} subjects={appState.subjects} dailyLogs={appState.dailyLogs} onToggleTopic={handleToggleTopicGlobal} onOpenPomodoro={handleOpenPomodoroForSubject} initialQuery={savedSearchQuery.current} onQueryChange={(q: string) => { savedSearchQuery.current = q; try { sessionStorage.setItem('nursetrack-search-query', q); } catch {} }} restoreState={searchRestoreOnClose} onOpenTopicDetail={(topic, subjectId, unitId, navList, searchQuery) => { setTopicHighlightQuery(searchQuery || ''); setGlobalNavList(navList && navList.length > 1 ? navList : null); topicDetailSourceRef.current = 'search'; try { sessionStorage.setItem('nursetrack-topic-source', 'search'); } catch {} setSearchOpen(false); setSearchRestoreOnClose(false); setGlobalTopicDetail({ topic, subjectId, unitId }); }} onOpenUnitEditor={(subjectId, unitId, searchQuery) => { setSearchOpen(false); setSyllabusNavTarget({ subjectId, unitId, searchQuery }); setActiveTabRaw('syllabus'); navigate('/syllabus'); }} onOpenSetting={(itemId, q) => { setSearchOpen(false); setProfileOpen(true); setProfileSettingsJump(prev => ({ id: itemId, query: q, n: (prev?.n ?? 0) + 1 })); }} onOpenDailyLogDate={(date, q) => { setSearchOpen(false); setActiveDate(date); setSlideDir(null); startTransition(() => setActiveTab('charts')); scrollAndHighlightMatches({ targetSelector: 'main, #root', query: q, expandClosedAccordions: true }); }} />
-      <MilestoneToast subjects={appState.subjects} dailyLogs={appState.dailyLogs} studyGoals={settings.studyGoals} dbSessions={Array.isArray(dbSessions) ? dbSessions as any : undefined} />
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <GlobalSearch
+            open={searchOpen}
+            onClose={() => {
+              savedSearchQuery.current = '';
+              void import('./components/shared/GlobalSearch').then(m => m.clearSearchSnapshot()).catch(() => {});
+              try { sessionStorage.removeItem('nursetrack-search-query'); } catch {}
+              setSearchOpen(false);
+            }}
+            subjects={appState.subjects}
+            dailyLogs={appState.dailyLogs}
+            onToggleTopic={handleToggleTopicGlobal}
+            onOpenPomodoro={handleOpenPomodoroForSubject}
+            initialQuery={savedSearchQuery.current}
+            onQueryChange={(q: string) => { savedSearchQuery.current = q; try { sessionStorage.setItem('nursetrack-search-query', q); } catch {} }}
+            restoreState={searchRestoreOnClose}
+            onOpenTopicDetail={(topic, subjectId, unitId, navList, searchQuery) => { setTopicHighlightQuery(searchQuery || ''); setGlobalNavList(navList && navList.length > 1 ? navList : null); topicDetailSourceRef.current = 'search'; try { sessionStorage.setItem('nursetrack-topic-source', 'search'); } catch {} setSearchOpen(false); setSearchRestoreOnClose(false); setGlobalTopicDetail({ topic, subjectId, unitId }); }}
+            onOpenUnitEditor={(subjectId, unitId, searchQuery) => { setSearchOpen(false); setSyllabusNavTarget({ subjectId, unitId, searchQuery }); setActiveTabRaw('syllabus'); navigate('/syllabus'); }}
+            onOpenSetting={(itemId, q) => { setSearchOpen(false); setProfileOpen(true); setProfileSettingsJump(prev => ({ id: itemId, query: q, n: (prev?.n ?? 0) + 1 })); }}
+            onOpenDailyLogDate={(date, q) => { setSearchOpen(false); setActiveDate(date); setSlideDir(null); startTransition(() => setActiveTab('charts')); scrollAndHighlightMatches({ targetSelector: 'main, #root', query: q, expandClosedAccordions: true }); }}
+          />
+        </Suspense>
+      )}
+      <MilestoneToast subjects={appState.subjects} dailyLogs={appState.dailyLogs} studyGoals={settings.studyGoals} dbSessions={Array.isArray(dbSessions) ? dbSessions as any : undefined} suppressed={helpOpen} />
       <AchievementPopup achievement={achievementPopup} onDismiss={() => setAchievementPopup(null)} />
       <NotificationContainer />
-      <InstallBanner />
-      <HelpModal open={helpOpen} onClose={closeHelp} />
+      <InstallBanner suppressed={helpOpen} />
+      {helpOpen && <HelpModal open={helpOpen} onClose={closeHelp} />}
 
       <AnimatePresence>
         {cloudDataOpen && (

@@ -387,57 +387,61 @@ export default function GlobalSearch({ open, onClose, subjects, dailyLogs = [], 
     const subject = item.subject;
     const snippet = getSnippet(item);
     return (
-      <button
+      <div
         key={item.topic.id}
-        onClick={() => handleOpenTopic(item)}
-        className="w-full flex items-center gap-2.5 px-4 py-2.5 hover:bg-muted/20 transition-colors text-left border-b border-border/5 group/result cursor-pointer"
+        className="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-muted/20 transition-colors text-left border-b border-border/10 group/result"
       >
         {/* Status badge — dot mode */}
         <TopicStatusBadge status={topicStatus as any} size="dot" showLabel={false} />
 
         {/* Toggle checkbox */}
-        <span
-          className="shrink-0"
-          onClick={(e) => { e.stopPropagation(); onToggleTopic(item.subject.id, item.unitId, item.topic.id); }}
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
+          className="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center hover:bg-muted/30"
+          aria-label={item.topic.completed ? `Mark ${item.topic.name} incomplete` : `Mark ${item.topic.name} complete`}
+          onClick={() => onToggleTopic(item.subject.id, item.unitId, item.topic.id)}
         >
           {item.topic.completed ? (
             <CheckCircle2 className="w-4 h-4 text-secondary" />
           ) : (
-            <Circle className="w-4 h-4 text-muted-foreground/30 hover:text-primary transition-colors" />
+            <Circle className="w-4 h-4 text-muted-foreground hover:text-primary transition-colors" />
           )}
-        </span>
+        </button>
 
         {/* Topic info */}
         <div className="flex-1 min-w-0">
-          <p className={`text-xs ${item.topic.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
-            {highlightMatch(item.topic.name, query)}
-          </p>
-          {snippet && (
-            <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-2 leading-snug">{highlightMatch(snippet, query)}</p>
-          )}
-          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => handleOpenTopic(item)}
+            className="w-full text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <p className={`text-xs font-medium ${item.topic.completed ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+              {highlightMatch(item.topic.name, query)}
+            </p>
+            {snippet && (
+              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2 leading-snug">{highlightMatch(snippet, query)}</p>
+            )}
+          </button>
+          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
             {showSubject && (
-              <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-md shrink-0" style={{ backgroundColor: subject.color + '18', color: readableInk(subject.color) }}>
+              <span className="text-xs font-bold px-1.5 py-0.5 rounded-md shrink-0" style={{ backgroundColor: subject.color + '18', color: readableInk(subject.color) }}>
                 {item.reasons.includes('subject') ? highlightMatch(subject.shortName, query) : subject.shortName}
               </span>
             )}
             {/* Unit badge — clickable, navigates to unit */}
-            <span
-              onClick={(e) => { e.stopPropagation(); handleNavigateToUnit(item.subject.id, item.unitId, item.unitName); }}
-              className="text-[8px] font-bold px-1.5 py-0.5 rounded-md border transition-all hover:scale-105 hover:shadow-sm active:scale-95 cursor-pointer inline-flex items-center gap-0.5"
+            <button
+              type="button"
+              onClick={() => handleNavigateToUnit(item.subject.id, item.unitId, item.unitName)}
+              className="text-xs font-bold px-2 py-0.5 rounded-md border transition-all hover:scale-105 hover:shadow-sm active:scale-95 cursor-pointer inline-flex items-center gap-0.5"
               style={{ backgroundColor: subject.color + '12', color: readableInk(subject.color), borderColor: subject.color + '25' }}
               title={`Open ${item.unitName}`}
-              role="button"
-              tabIndex={0}
             >
               {item.reasons.includes('unit') ? highlightMatch(item.unitName, query) : item.unitName}
-              <ArrowRight className="w-2 h-2 opacity-50" />
-            </span>
+              <ArrowRight className="w-3 h-3 opacity-70" />
+            </button>
             {/* Match reason badges */}
             {item.reasons.filter(r => r !== 'name').slice(0, 2).map(reason => (
-              <span key={reason} className={`inline-flex items-center gap-0.5 text-[7px] font-bold px-1 py-0.5 rounded border ${reasonIcons[reason].color}`}>
+              <span key={reason} className={`inline-flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded border ${reasonIcons[reason].color}`}>
                 {reasonIcons[reason].icon}
                 {reasonIcons[reason].label}
               </span>
@@ -445,29 +449,29 @@ export default function GlobalSearch({ open, onClose, subjects, dailyLogs = [], 
             {/* Status pill */}
             <TopicStatusBadge status={topicStatus as any} size="sm" showLabel={true} />
             {item.topic.completedDate && (
-              <span className="text-[8px] text-muted-foreground/60 font-mono shrink-0">{formatDate(item.topic.completedDate)}</span>
+              <span className="text-xs text-muted-foreground font-mono shrink-0">{formatDate(item.topic.completedDate)}</span>
             )}
             {item.topic.timeSpent > 0 && (
-              <span className="text-[8px] font-mono font-bold text-secondary shrink-0">⏱ {formatStudyTime(item.topic.timeSpent)}</span>
+              <span className="text-xs font-mono font-bold text-secondary shrink-0">⏱ {formatStudyTime(item.topic.timeSpent)}</span>
             )}
           </div>
         </div>
 
-        {item.topic.important && <Star className="w-3 h-3 fill-chart-4 text-chart-4 shrink-0" />}
+        {item.topic.important && <Star className="w-3.5 h-3.5 fill-chart-4 text-chart-4 shrink-0" aria-label="Important" />}
         <DiffBadge diff={item.topic.difficulty} />
         {/* Pomodoro quick-start */}
         {onOpenPomodoro && !item.topic.completed && (
-          <span
-            onClick={(e) => { e.stopPropagation(); onOpenPomodoro(item.subject.id, item.unitId, item.topic.id); onClose(); }}
-            className="shrink-0 w-6 h-6 rounded-lg flex items-center justify-center text-chart-4/0 group-hover/result:text-chart-4 hover:!bg-chart-4/15 active:scale-90 transition-all border border-transparent group-hover/result:border-chart-4/20"
+          <button
+            type="button"
+            onClick={() => { onOpenPomodoro(item.subject.id, item.unitId, item.topic.id); onClose(); }}
+            className="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-chart-4 hover:bg-chart-4/15 active:scale-90 transition-all border border-chart-4/20"
             title="Start Focus Timer"
-            role="button"
-            tabIndex={0}
+            aria-label={`Start Focus Timer for ${item.topic.name}`}
           >
-            <Timer className="w-3 h-3" />
-          </span>
+            <Timer className="w-4 h-4" />
+          </button>
         )}
-      </button>
+      </div>
     );
   };
 

@@ -130,7 +130,8 @@ export async function requestPasswordReset(email: string): Promise<void> {
     throw new CloudError(`Please wait ${Math.ceil(wait / 1000)} s before requesting another e-mail.`, 'cooldown', 429);
   }
   try {
-    const { error } = await getSupabase().auth.resetPasswordForEmail(clean, { redirectTo: getResetRedirectUrl() });
+    const sb = await getSupabase();
+    const { error } = await sb.auth.resetPasswordForEmail(clean, { redirectTo: getResetRedirectUrl() });
     if (error) throw error;
   } catch (err) {
     throw toResetError(err, 'request');
@@ -145,7 +146,8 @@ export async function verifyResetCode(email: string, code: string): Promise<void
   if (!isValidEmail(email)) throw new CloudError('Enter a valid email address.', 'invalid_email', 400);
   setEphemeralSession(false);
   try {
-    const { data, error } = await getSupabase().auth.verifyOtp({ email: email.trim(), token, type: 'recovery' });
+    const sb = await getSupabase();
+    const { data, error } = await sb.auth.verifyOtp({ email: email.trim(), token, type: 'recovery' });
     if (error || !data.session) throw error ?? new Error('invalid otp');
   } catch (err) {
     throw toResetError(err, 'verify');
@@ -163,7 +165,7 @@ export async function finishPasswordReset(newPassword: string): Promise<{ email:
   const current = pending;
   if (!current) throw new CloudError('Your reset session expired. Request a new code and try again.', 'session_expired', 401);
 
-  const sb = getSupabase();
+  const sb = await getSupabase();
   setEphemeralSession(false);
   let session: Session | null = null;
   try {
@@ -197,7 +199,10 @@ export async function finishPasswordReset(newPassword: string): Promise<{ email:
 
 /** After the new password works: end every other session (the old password may have been compromised). */
 export async function revokeOtherSessions(): Promise<void> {
-  try { await getSupabase().auth.signOut({ scope: 'others' }); } catch { /* best effort */ }
+  try {
+    const sb = await getSupabase();
+    await sb.auth.signOut({ scope: 'others' });
+  } catch { /* best effort */ }
 }
 
 /** Abandon a reset: forget any link payload and, if the student never finished, drop the temporary reset session. */
@@ -205,7 +210,10 @@ export async function cancelRecovery(): Promise<void> {
   const was = pending;
   pending = null;
   if (was?.kind === 'session' && !getSession()) {
-    try { await getSupabase().auth.signOut({ scope: 'local' }); } catch { /* ignore */ }
+    try {
+      const sb = await getSupabase();
+      await sb.auth.signOut({ scope: 'local' });
+    } catch { /* ignore */ }
     clearSupabaseSession();
   }
 }

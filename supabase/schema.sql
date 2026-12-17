@@ -33,7 +33,7 @@ create table if not exists public.sync_sections (
   primary key (user_id, key)
 );
 
--- Restore points (last 10 accepted versions).
+-- Restore points (last 5 uploads + 1 daily checkpoint for 14 days).
 create table if not exists public.sync_revisions (
   user_id   uuid        not null references auth.users(id) on delete cascade,
   version   integer     not null,
@@ -136,7 +136,8 @@ $$;
 create or replace function public._sync_add_revision(p_uid uuid, p_version integer, p_device text, p_keys text[])
 returns void language plpgsql security definer set search_path = '' as $$
 declare
-  c_keep constant integer := 10;   -- restore points kept per user (free-tier friendly)
+  c_recent constant integer := 5;   -- newest individual uploads kept
+  c_days   constant integer := 14;  -- daily checkpoints kept (1 per UTC day)
 begin
   insert into public.sync_revisions (user_id, version, device_id, keys, snapshot)
   values (
@@ -145,9 +146,23 @@ begin
   )
   on conflict (user_id, version) do nothing;
 
-  delete from public.sync_revisions
-  where user_id = p_uid
-    and version <= (select max(version) from public.sync_revisions where user_id = p_uid) - c_keep;
+  delete from public.sync_revisions r
+  where r.user_id = p_uid
+    and r.version not in (
+      (select sr.version
+       from public.sync_revisions sr
+       where sr.user_id = p_uid
+       order by sr.version desc
+       limit c_recent)
+      union
+      (select d.version from (
+        select distinct on ((sr.at at time zone 'UTC')::date) sr.version
+        from public.sync_revisions sr
+        where sr.user_id = p_uid
+          and sr.at >= now() - make_interval(days => c_days)
+        order by (sr.at at time zone 'UTC')::date desc, sr.version desc
+      ) d)
+    );
 end $$;
 
 -- ── Public RPCs (called by the app; always scoped to auth.uid()) ───────────

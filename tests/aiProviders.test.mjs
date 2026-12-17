@@ -18,9 +18,10 @@ test('exactly the five partners', () => {
   assert.match(PROVIDER_META.groq.keyUrl, /console\.groq\.com/);
 });
 
-test('every AI host is allowed by the Content-Security-Policy', () => {
+test('every AI host is allowed by the Content-Security-Policy and img-src is locked down', () => {
   const csp = buildCsp({ supabaseUrl: 'https://x.supabase.co' });
   for (const host of AI_HOSTS) assert.ok(csp.includes(host), `${host} missing from connect-src`);
+  assert.match(csp, /\bimg-src 'self' data: blob:/);
 });
 
 test('openai + groq use the OpenAI chat format on their own hosts', () => {
@@ -59,9 +60,11 @@ test('anthropic keeps system separate and sends the browser-access header', () =
   assert.equal(body.messages.length, 3);
 });
 
-test('gemini maps roles and streams over SSE', () => {
+test('gemini maps roles, sends key in x-goog-api-key header, and streams over SSE', () => {
   const g = buildRequest('gemini', { ...base, model: 'gemini-2.5-flash', stream: true });
-  assert.match(g.url, /models\/gemini-2\.5-flash:streamGenerateContent\?alt=sse&key=/);
+  assert.match(g.url, /models\/gemini-2\.5-flash:streamGenerateContent\?alt=sse$/);
+  assert.equal(g.init.headers['x-goog-api-key'], base.key);
+  assert.ok(!g.url.includes(base.key), 'Gemini key must not appear in URL');
   const body = JSON.parse(g.init.body);
   assert.equal(body.contents[1].role, 'model');
   assert.equal(body.systemInstruction.parts[0].text, 'SYS');
@@ -82,7 +85,9 @@ test('readChunk understands every provider (stream and non-stream)', () => {
 test('model list requests and parsing', () => {
   assert.equal(buildModelsRequest('groq', 'k').url, 'https://api.groq.com/openai/v1/models');
   assert.match(buildModelsRequest('cohere', 'k').url, /api\.cohere\.com\/v1\/models/);
-  assert.match(buildModelsRequest('gemini', 'a b').url, /key=a%20b/);
+  const gemModels = buildModelsRequest('gemini', 'a b');
+  assert.equal(gemModels.url, 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200');
+  assert.equal(gemModels.init.headers['x-goog-api-key'], 'a b');
   assert.deepEqual(parseModelList('groq', { data: [{ id: 'whisper-large-v3' }, { id: 'llama-3.3-70b-versatile' }, { id: 'llama-guard-4' }, { id: 'llama-3.1-8b-instant' }] }),
     ['llama-3.1-8b-instant', 'llama-3.3-70b-versatile']);
   assert.deepEqual(parseModelList('openai', { data: [{ id: 'text-embedding-3-small' }, { id: 'gpt-4.1' }, { id: 'whisper-1' }, { id: 'o3-mini' }, { id: 'dall-e-3' }] }), ['gpt-4.1', 'o3-mini']);

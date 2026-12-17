@@ -99,8 +99,8 @@ export default function ConnectionStatusPill({ onClick }: { onClick?: () => void
           <KindIcon kind={pill.kind} busy={pill.busy} />
         </span>
         <span className={`${labelAlways ? 'flex' : 'hidden sm:flex'} min-w-0 flex-col items-start leading-none`}>
-          <span className={`${labelAlways ? 'max-w-[84px] sm:max-w-none' : ''} truncate text-[10px] font-black uppercase tracking-[0.14em]`}>{pill.label}</span>
-          <span className="mt-0.5 hidden max-w-[170px] truncate text-[9px] font-medium normal-case tracking-normal opacity-75 sm:block">{pill.detail}</span>
+          <span className={`${labelAlways ? 'max-w-[84px] sm:max-w-none' : ''} truncate text-xs font-black uppercase tracking-[0.12em]`}>{pill.label}</span>
+          <span className="mt-0.5 hidden max-w-[170px] truncate text-xs font-medium normal-case tracking-normal opacity-80 sm:block">{pill.detail}</span>
         </span>
       </button>
       <span role="status" aria-live="polite" className="sr-only">{announcement}</span>

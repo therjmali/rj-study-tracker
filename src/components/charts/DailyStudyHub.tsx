@@ -10,6 +10,7 @@ import { computeStudyRhythm } from '../../lib/studyRhythm';
 import { DAY_PERIOD_LABELS, type DayPeriod } from '../../lib/dayPeriods';
 import { getLocalDateStr, formatStudyTime, getEffectiveStudyMinutes, getUnifiedTotalMinutes } from '../../lib/utils';
 import { completionsInRange } from '../../lib/topicActivity';
+import { computePeriodGoalTargets, getMonthlyTopicGoal } from '../../lib/goalTargets';
 
 type HubFilter = 'month' | '7d' | '15d' | '30d' | 'all' | 'custom';
 
@@ -152,19 +153,23 @@ export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessi
     return [
       { label: 'Daily', icon: '📅', done: allTimeStreak.todayDone, goal: studyGoals.dailyTopics, unit: '' },
       { label: 'Weekly', icon: '📆', done: w, goal: studyGoals.weeklyTopics, unit: '' },
-      { label: 'Monthly', icon: '🗓️', done: m, goal: studyGoals.monthlyTopics, unit: '' },
+      { label: 'Monthly', icon: '🗓️', done: m, goal: getMonthlyTopicGoal(studyGoals), unit: '' },
     ];
   }, [subjects, studyGoals, allTimeStreak.todayDone]);
 
-  // Period targets (filtered view) — scaled by the number of days in the window
+  // Period targets (filtered view) — shared calculation with Home ticker; pro-rata figure labeled explicitly as on-track pace
   const periodGoals = useMemo(() => {
     if (!studyGoals) return null;
+    const isMonthPeriod = filter === 'month';
+    const targets = computePeriodGoalTargets(studyGoals, totalDays, { isMonthPeriod });
     return [
-      { label: 'Topics', icon: '📚', done: stats.topics, goal: studyGoals.dailyTopics * totalDays, unit: '' },
-      { label: 'Hours', icon: '⏱️', done: Math.round((stats.minutes / 60) * 10) / 10, goal: studyGoals.dailyHours * totalDays, unit: 'h' },
-      { label: 'Active days', icon: '🔥', done: stats.active, goal: totalDays, unit: '' },
+      { label: isMonthPeriod ? 'Monthly' : 'Topics', icon: '📚', done: stats.topics, goal: targets.topicsGoal, unit: '' },
+      { label: 'Hours', icon: '⏱️', done: Math.round((stats.minutes / 60) * 10) / 10, goal: targets.hoursGoal, unit: 'h' },
+      isMonthPeriod
+        ? { label: `On-track (${totalDays}d)`, icon: '📈', done: stats.topics, goal: targets.onTrackTopics, unit: '' }
+        : { label: 'Active days', icon: '🔥', done: stats.active, goal: totalDays, unit: '' },
     ];
-  }, [studyGoals, stats, totalDays]);
+  }, [studyGoals, stats, totalDays, filter]);
 
   const goals = filter === 'all' ? liveGoals : periodGoals;
 
@@ -188,21 +193,21 @@ export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessi
             <Flame className="w-4 h-4 text-destructive" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-[13px] font-bold text-foreground leading-tight">Daily Study Hub</h3>
-            <p className="text-[10px] text-muted-foreground font-medium truncate">
+            <h3 className="text-sm font-bold text-foreground leading-tight">Daily Study Hub</h3>
+            <p className="text-xs text-muted-foreground font-medium truncate">
               {stats.current}d streak · {stats.topics} topics · {stats.consistency}%
             </p>
           </div>
         </button>
         <button onClick={() => { setFilterOpen(p => !p); if (!open) setOpen(true); }} aria-expanded={filterOpen} aria-label="Change period"
-          className={`shrink-0 h-8 pl-2 pr-1.5 rounded-full border text-[10px] font-black flex items-center gap-1 active:scale-95 transition-all ${
-            filter !== 'all' || filterOpen ? 'bg-primary/10 border-primary/30 text-primary' : 'bg-muted/20 border-border/15 text-muted-foreground'
+          className={`shrink-0 h-10 pl-3 pr-2 rounded-full border text-xs font-black flex items-center gap-1 active:scale-95 transition-all ${
+            filter !== 'all' || filterOpen ? 'bg-primary/10 border-primary/30 text-primary' : 'bg-muted/20 border-border/20 text-muted-foreground'
           }`}>
           <CalendarRange className="w-3.5 h-3.5" />
           <span className="max-w-[5.5rem] truncate">{filterLabel.short}</span>
-          <ChevronDown className={`w-3 h-3 transition-transform ${filterOpen ? 'rotate-180' : ''}`} />
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${filterOpen ? 'rotate-180' : ''}`} />
         </button>
-        <button onClick={() => setOpen(p => !p)} aria-label={open ? 'Collapse' : 'Expand'} className="shrink-0 w-7 h-8 flex items-center justify-center">
+        <button onClick={() => setOpen(p => !p)} aria-label={open ? 'Collapse' : 'Expand'} className="shrink-0 w-10 h-10 flex items-center justify-center">
           <motion.div animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.2 }}>
             <ChevronDown className="w-4 h-4 text-muted-foreground" />
           </motion.div>
@@ -225,8 +230,8 @@ export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessi
                       <div className="flex flex-wrap gap-1.5">
                         {FILTERS.map(f => (
                           <button key={f.id} onClick={() => { setFilter(f.id); if (f.id !== 'custom') setFilterOpen(false); navigator.vibrate?.(8); }}
-                            className={`h-7 px-2.5 rounded-full border text-[10px] font-bold flex items-center gap-1 active:scale-95 transition-all ${
-                              filter === f.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted/15 border-border/15 text-muted-foreground'
+                            className={`h-9 px-3 rounded-full border text-xs font-bold flex items-center gap-1 active:scale-95 transition-all ${
+                              filter === f.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted/20 border-border/20 text-muted-foreground'
                             }`}>
                             {filter === f.id && <Check className="w-3 h-3" />}{f.label}
                           </button>
@@ -235,12 +240,12 @@ export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessi
                       {filter === 'custom' && (
                         <div className="grid grid-cols-2 gap-2">
                           <input type="date" aria-label="From" value={customFrom} max={customTo || today} onChange={e => setCustomFrom(e.target.value)}
-                            className="h-8 text-[11px] font-mono rounded-lg border border-border/20 bg-card px-2" />
+                            className="h-9 text-xs font-mono rounded-lg border border-border/25 bg-card px-2" />
                           <input type="date" aria-label="To" value={customTo} min={customFrom || undefined} max={today} onChange={e => setCustomTo(e.target.value)}
-                            className="h-8 text-[11px] font-mono rounded-lg border border-border/20 bg-card px-2" />
+                            className="h-9 text-xs font-mono rounded-lg border border-border/25 bg-card px-2" />
                         </div>
                       )}
-                      <p className="text-[9px] text-muted-foreground/70 font-semibold">{rangeText} · applies to consistency, targets, topics, study time & rhythm · streak is always overall</p>
+                      <p className="text-xs text-muted-foreground font-semibold">{rangeText} · applies to consistency, targets, topics, study time & rhythm · streak is always overall</p>
                     </div>
                   </motion.div>
                 )}
@@ -255,29 +260,29 @@ export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessi
                 <Kpi label="Study" value={formatStudyTime(stats.minutes)} sub={onOpenTodayStudyTime ? 'Today in Calendar →' : filter === 'all' ? 'all time' : 'in period'} onClick={onOpenTodayStudyTime} />
               </div>
               {milestone && (
-                <p className="text-[10px] font-bold text-chart-4 -mt-1">{milestone.emoji} {milestone.label}</p>
+                <p className="text-xs font-bold text-chart-4 -mt-1">{milestone.emoji} {milestone.label}</p>
               )}
 
               {/* ── Targets ── */}
               {goals && (
                 <div>
-                  <p className="text-[9px] font-black text-muted-foreground/70 uppercase tracking-[0.14em] mb-1.5">
-                    🎯 Targets <span className="normal-case tracking-normal font-semibold text-muted-foreground/50">{filter === 'all' ? '· live' : `· ${totalDays}-day goal`}</span>
+                  <p className="text-xs font-black text-muted-foreground uppercase tracking-[0.12em] mb-1.5">
+                    🎯 Targets <span className="normal-case tracking-normal font-semibold text-muted-foreground">{filter === 'all' ? '· live' : `· ${totalDays}-day goal`}</span>
                   </p>
                   <div className="grid grid-cols-3 gap-1.5">
                     {goals.map(t => {
                       const pct = t.goal > 0 ? Math.min(100, Math.round((t.done / t.goal) * 100)) : 0;
                       const goalTxt = t.unit === 'h' ? `${t.done}/${Math.round(t.goal)}h` : `${t.done}/${t.goal}`;
                       return (
-                        <div key={t.label} className="rounded-xl border border-border/10 bg-card/35 px-2 py-1.5">
+                        <div key={t.label} className="rounded-xl border border-border/15 bg-card/35 px-2 py-1.5">
                           <div className="flex items-center justify-between gap-1">
-                            <span className="min-w-0 flex-1"><FitText max={11} min={8} className="font-bold text-foreground">{t.icon} {t.label}</FitText></span>
-                            <span className={`text-[10px] font-black font-mono ${pct >= 100 ? 'text-secondary' : pct >= 50 ? 'text-primary' : 'text-destructive'}`}>{pct}%</span>
+                            <span className="min-w-0 flex-1"><FitText max={12} min={10} className="font-bold text-foreground">{t.icon} {t.label}</FitText></span>
+                            <span className={`text-xs font-black font-mono ${pct >= 100 ? 'text-secondary' : pct >= 50 ? 'text-primary' : 'text-destructive'}`}>{pct}%</span>
                           </div>
                           <div className="h-1.5 rounded-full bg-muted/30 overflow-hidden my-1">
                             <div className={`h-full rounded-full transition-all duration-700 ${pct >= 100 ? 'bg-secondary' : 'bg-primary'}`} style={{ width: `${pct}%` }} />
                           </div>
-                          <FitText max={11} min={8} className="font-mono font-bold text-muted-foreground">{goalTxt}</FitText>
+                          <FitText max={12} min={10} className="font-mono font-bold text-muted-foreground">{goalTxt}</FitText>
                         </div>
                       );
                     })}
@@ -288,9 +293,9 @@ export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessi
               {/* ── Study rhythm: hours + topics per shift ── */}
               <div>
                 <div className="flex items-baseline justify-between mb-1.5 gap-2">
-                  <p className="text-[9px] font-black text-muted-foreground/70 uppercase tracking-[0.14em]">🕐 Study Rhythm</p>
-                  <p className="text-[10px] font-mono font-bold text-foreground truncate">
-                    {formatStudyTime(rhythm.assigned)} <span className="font-sans text-muted-foreground/60 font-semibold">· {rhythmTopics} topics</span>
+                  <p className="text-xs font-black text-muted-foreground uppercase tracking-[0.12em]">🕐 Study Rhythm</p>
+                  <p className="text-xs font-mono font-bold text-foreground truncate">
+                    {formatStudyTime(rhythm.assigned)} <span className="font-sans text-muted-foreground font-semibold">· {rhythmTopics} topics</span>
                   </p>
                 </div>
 
@@ -316,20 +321,20 @@ export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessi
                         className={`relative overflow-hidden rounded-2xl border min-h-[96px] flex flex-col items-center justify-between px-1 pt-2 pb-1.5 text-center transition-shadow ${isPeak ? 'border-primary/50 shadow-[0_6px_18px_-8px_hsl(var(--primary)/0.55)] ring-1 ring-primary/25' : 'border-border/12'} bg-card/40`}>
                         {/* rising fill */}
                         <div className="absolute inset-x-0 bottom-0 transition-[height] duration-700 ease-out" style={{ height: `${fill}%`, background: `linear-gradient(to top, ${SHIFT_STYLE[p.key].bar}55, ${SHIFT_STYLE[p.key].bar}12)` }} aria-hidden />
-                        {isPeak && <span className="absolute top-1 right-1 text-[9px] leading-none" aria-hidden>👑</span>}
+                        {isPeak && <span className="absolute top-1 right-1 text-xs leading-none" aria-hidden>👑</span>}
                         <span className="relative text-[19px] leading-none" aria-hidden>{p.emoji}</span>
                         <div className="relative w-full min-w-0">
-                          <FitText max={10} min={7} className="font-bold text-muted-foreground leading-none">{p.label}</FitText>
-                          <FitText max={15} min={9} className={`font-black font-mono leading-tight mt-0.5 ${m > 0 ? 'text-foreground' : 'text-muted-foreground/50'}`}>{m > 0 ? formatStudyTime(m) : '—'}</FitText>
+                          <FitText max={12} min={10} className="font-bold text-muted-foreground leading-none">{p.label}</FitText>
+                          <FitText max={15} min={11} className={`font-black font-mono leading-tight mt-0.5 ${m > 0 ? 'text-foreground' : 'text-muted-foreground'}`}>{m > 0 ? formatStudyTime(m) : '—'}</FitText>
                         </div>
-                        <p className="relative text-[9.5px] font-bold font-mono text-muted-foreground leading-none">{n}<span className="font-sans"> {n === 1 ? 'topic' : 'topics'}</span> · {share}%</p>
+                        <p className="relative text-xs font-bold font-mono text-muted-foreground leading-none">{n}<span className="font-sans"> {n === 1 ? 'topic' : 'topics'}</span> · {share}%</p>
                       </div>
                     );
                   })}
                 </div>
 
                 {rhythm.unassigned > 0 && (
-                  <p className="text-[9px] text-muted-foreground/60 font-medium mt-1.5">
+                  <p className="text-xs text-muted-foreground font-medium mt-1.5">
                     {formatStudyTime(rhythm.unassigned)} has no time of day yet — log with a time to place it.
                   </p>
                 )}
