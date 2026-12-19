@@ -120,7 +120,7 @@ tag replaces the APK on that release instead of piling up builds.
 3. **Push** `POST /v1/sync { baseVersion, sections }`.
    A concurrent push from another device returns `409` with the current document; the client
    merges and retries (up to four times) instead of overwriting.
-4. **Apply** to localStorage, then reload once so every screen and hook sees the merged data.
+4. **Apply** to localStorage and swap the merged data into the running app in place (`rehydrateApp`) — no reload, so the open screen and the session survive; an edit made in that very instant is merged back in.
    Any unresolved field difference is preserved in **Cloud sync → Recovery → Conflicts**.
 
 ## Privacy

@@ -1,5 +1,22 @@
 # Changelog
 
+## 23.2.0 — Silent Background Sync (no more restarts), Faster Server & Safer Sign-in
+
+**🔄 Cloud data now arrives in the background — the app never restarts**
+- **Live refresh instead of reload (`changeBus.ts`, `syncEngine.ts`, `useLocalStorage.ts`, `subjectStore.ts`, `CloudGate.tsx`):** When the internet returns and the cloud copy has new data, it is merged and swapped into the running app in place. The old code reloaded the whole page whenever anything changed, which threw you out of the unit, chat or sheet you were in and made the app start from scratch. Now the screen, open sheets, scroll position and signed-in session all stay exactly as they are; only the new data appears. A quiet “☁️ Updated from your other device” confirmation shows at most once every 20 s, and only for study data.
+- **Nothing you type is lost (`syncEngine.ts`):** an edit made in the very instant the merge lands — even one React had queued but not yet drawn — is merged into the new data and uploaded by a follow-up sync. Swapping cloud data in is never treated as your own edit, so nothing is re-saved or echoed back.
+- **Every screen follows (`useRehydrated.ts`):** to-dos, excluded subjects, calendar notes and preferences, clock style, ticker choices, profile photo/cover, themes & skins, widget customisation and reminder/nightly times all update live. Restore points and “download cloud copy” are instant too — no more “reloading…”.
+- **Self-healing retry (`syncEngine.ts`):** if the server is slow or briefly unreachable, the sync retries quietly after 4 s → 10 s → 30 s → 60 s instead of waiting for the next 45 s poll.
+
+**⚡ Faster server (`supabase/migrations/20261219_sync_push_fast_path.sql`, `schema.sql`)**
+- After every successful upload the server rebuilt your entire data (~3.5 MB, ≈ 590 ms of database time) only to keep its small metadata. It now reads the metadata directly (≈ 1 ms). Same API, so older app versions keep working. Already applied to the live project.
+
+**🛡️ Safer**
+- **Reconnecting can no longer sign you out (`authStore.ts`):** the “is this device still in my device list?” check signs out only on a clean answer, never when the lookup itself failed or timed out right after the connection returned.
+- **Restoring a safety copy no longer deletes unrelated sections (`syncEngine.ts`):** it used to clear every section that was not part of the copy.
+
+**🧪 Tests:** new `live-rehydrate.test.mjs` (8) and `live-sync.test.tsx` (3, real engine + real storage hook, including the typed-during-merge race).
+
 ## 23.1.0 — AntiGem 44-Theme Interactive Suite, 18 Scenic Wallpapers & Custom Studio
 
 **🎨 Complete AntiGem Theme & Wallpaper Engine**

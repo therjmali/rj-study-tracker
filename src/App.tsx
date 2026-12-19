@@ -40,6 +40,7 @@ import { getAppName } from './lib/brandConfig';
 import { renumberTopicNumbers } from './lib/renumberTopics';
 import { moveSubject } from './lib/subjectOrder';
 import { useTodos } from './hooks/useTodos';
+import { useRehydrated } from './hooks/useRehydrated';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import TopHeader from './components/layout/TopHeader';
 import BottomNav from './components/layout/BottomNav';
@@ -617,6 +618,13 @@ function AppInner() {
   });
   const [localCoverGradient, setLocalCoverGradient] = useState<string | undefined>(() => {
     try { const v = localStorage.getItem('nursetrack-cover-gradient'); return v || undefined; } catch { return undefined; }
+  });
+  // Profile photo / cover changed on another device and merged here while the app is open: show it without reloading.
+  useRehydrated(['nursetrack-avatar', 'nursetrack-cover-gradient'], () => {
+    try {
+      setLocalAvatar(localStorage.getItem('nursetrack-avatar') || undefined);
+      setLocalCoverGradient(localStorage.getItem('nursetrack-cover-gradient') || undefined);
+    } catch { /* keep what is shown */ }
   });
   const [dbSessionsRaw, setDbSessions] = useLocalStorage<DbStudySession[]>('nursing-dbsessions-v1', []);
   // one bad record (null entry, missing date, minutes saved as text) must never crash a screen

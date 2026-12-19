@@ -14,6 +14,9 @@
  *    every unresolved difference is preserved in the conflict list.
  *  • A push can never blind-overwrite another device: it must name the version
  *    it merged against (409 → merge → retry, up to four times).
+ *  • Cloud data is swapped into the running app IN PLACE (rehydrateApp) — the app never reloads, so the screen,
+ *    the open sheet and the signed-in session survive every background sync. An edit made in the very instant the
+ *    merge lands is merged back in, never dropped.
  */
 import { useSyncExternalStore } from 'react';
 import { CloudError } from './http';
@@ -23,13 +26,13 @@ import { getSession } from './session';
 import { getCloudAuthState } from './authStore';
 import { getCloudEndpoint, isCloudConfigured } from './config';
 import { getDeviceIdentity } from './device';
-import { flushPendingWrites, onLocalChange, setSyncWriteGuard } from './changeBus';
+import { flushPendingWrites, notifyLocalChange, onLateEdit, onLocalChange, rehydrateApp, setSyncWriteGuard, type PendingEdit } from './changeBus';
 import { deepEqual, MergeConflict } from './merge3';
 import { mergeSections } from './mergeSections';
 import {
   SYNC_SECTION_MAP, SYNC_SECTIONS, SyncMeta,
   clearBase, clearMeta, fingerprint, loadBase, loadMeta, readAllLocalSections,
-  removeSectionValue, saveBase, saveMeta, unreadableLocalSections, writeSectionValue,
+  readSectionValue, removeSectionValue, saveBase, saveMeta, unreadableLocalSections, writeSectionValue,
 } from './sections';
 import { getConnectivity, subscribeConnectivity } from '../connectivity';
 
@@ -267,6 +270,79 @@ function applySectionsToDevice(target: Record<string, unknown>, skip: ReadonlySe
   return changed;
 }
 
+/** What the last swap started from, so an edit discovered a moment later can still be merged against it. */
+let lastSwap: { startedFrom: Record<string, unknown>; at: number } | null = null;
+const LATE_EDIT_WINDOW_MS = 15_000;
+
+/**
+ * Merge edits that were on screen but not saved when cloud data landed into the data that now fills the screen.
+ * Three-way: the device copy the sync started from is the common ancestor, the on-screen value is "mine", and what
+ * is now on disk (the cloud merge) is "theirs". Returns the keys whose value changed (written, shown, to be uploaded).
+ */
+function recoverEdits(
+  edits: PendingEdit[],
+  current: (key: string) => unknown,
+  startedFrom: Record<string, unknown>,
+): { recovered: string[]; conflicts: SyncConflictRecord[] } {
+  const known = edits.filter(edit => !!SYNC_SECTION_MAP[edit.key]);
+  if (known.length === 0) return { recovered: [], conflicts: [] };
+  const baseSub: Record<string, unknown> = {};
+  const localSub: Record<string, unknown> = {};
+  const remoteSub: Record<string, unknown> = {};
+  for (const edit of known) {
+    baseSub[edit.key] = startedFrom[edit.key];
+    localSub[edit.key] = edit.value;
+    remoteSub[edit.key] = current(edit.key);
+  }
+  const result = mergeSections({ base: baseSub, local: localSub, remote: remoteSub });
+  const overlay: Record<string, unknown> = {};
+  const recovered: string[] = [];
+  for (const edit of known) {
+    const value = result.merged[edit.key];
+    if (value === undefined || deepEqual(value, remoteSub[edit.key])) continue;
+    overlay[edit.key] = value;
+    recovered.push(edit.key);
+  }
+  if (recovered.length) {
+    // Write ONLY the recovered sections (everything else is skipped, never deleted), then show them.
+    const skip = new Set(SYNC_SECTIONS.map(def => def.key).filter(key => !recovered.includes(key)));
+    applySectionsToDevice(overlay, skip);
+    rehydrateApp(recovered);
+  }
+  const conflicts: SyncConflictRecord[] = [];
+  for (const c of result.conflicts) conflicts.push(...recordConflicts(c.key, c.conflicts));
+  return { recovered, conflicts };
+}
+
+/**
+ * Write the merged data to disk AND hand it to the running app, in one synchronous step (no await in between, so
+ * no stale in-memory value can be saved over it). Returns the sections that changed.
+ *
+ * An edit that was on screen but not yet saved when the data landed comes back from the app as a "pending edit".
+ * It is merged into the new data, written, and queued for upload — so the student's last keystroke is never lost
+ * to a background sync.
+ */
+function applyMergedToApp(
+  merged: Record<string, unknown>,
+  skip: ReadonlySet<string>,
+  startedFrom: Record<string, unknown>,
+): { applied: string[]; recovered: string[]; conflicts: SyncConflictRecord[] } {
+  const applied = applySectionsToDevice(merged, skip);
+  if (applied.length === 0) return { applied, recovered: [], conflicts: [] };
+  lastSwap = { startedFrom, at: Date.now() };
+  const pending = rehydrateApp(applied);
+  const { recovered, conflicts } = recoverEdits(pending, key => merged[key], startedFrom);
+  return { applied, recovered, conflicts };
+}
+
+// An update React had queued but not rendered yet when the swap happened is discovered as the swap renders.
+onLateEdit(edit => {
+  if (!lastSwap || Date.now() - lastSwap.at > LATE_EDIT_WINDOW_MS) return;
+  const { recovered, conflicts } = recoverEdits([edit], key => { const def = SYNC_SECTION_MAP[key]; return def ? readSectionValue(def) : undefined; }, lastSwap.startedFrom);
+  if (conflicts.length) persistConflicts([...conflicts, ...state.conflicts].slice(0, MAX_CONFLICTS));
+  if (recovered.length) notifyLocalChange();
+});
+
 function remoteFromDoc(doc: RemoteDoc, base: Record<string, unknown>): Record<string, unknown> {
   const remote: Record<string, unknown> = { ...base, ...(doc.data ?? {}) };
   for (const key of doc.changedKeys ?? []) {
@@ -284,6 +360,35 @@ let unsubscribers: Array<() => void> = [];
 let running: Promise<SyncResult> | null = null;
 let queued = false;
 let pendingChoice: { remote: Record<string, unknown>; local: Record<string, unknown>; base: Record<string, unknown>; doc: RemoteDoc } | null = null;
+
+/* ── self-healing retry: a slow or briefly unreachable server is retried quietly (4 s → 10 s → 30 s → 60 s) ── */
+
+const RETRY_STEPS_MS = [4_000, 10_000, 30_000, 60_000];
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retryStep = 0;
+
+function clearRetry(): void {
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+}
+
+function isTransient(err: unknown): boolean {
+  if (!(err instanceof CloudError)) return false;
+  if (err.code === 'timeout' || err.code === 'offline') return true;
+  return err.status >= 500;
+}
+
+function scheduleRetry(err: unknown): void {
+  clearRetry();
+  if (!started || !readAutoSync() || !isTransient(err)) return;
+  // Truly offline: the connectivity monitor starts a sync the moment the network is back.
+  if (err instanceof CloudError && err.code === 'offline' && getConnectivity().status === 'offline') return;
+  const delay = RETRY_STEPS_MS[Math.min(retryStep, RETRY_STEPS_MS.length - 1)];
+  retryStep += 1;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (document.visibilityState === 'visible') void syncNow('retry');
+  }, delay);
+}
 
 function setOnline(online: boolean): void {
   setState({ online, ...(online ? {} : { phase: getSession() ? 'offline' : 'disabled' }) });
@@ -345,6 +450,8 @@ export function stopSyncEngine(): void {
   started = false;
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   if (localTimer) { clearTimeout(localTimer); localTimer = null; }
+  clearRetry();
+  retryStep = 0;
   for (const off of unsubscribers) { try { off(); } catch { /* ignore */ } }
   unsubscribers = [];
   queued = false;
@@ -377,12 +484,17 @@ export function syncNow(reason = 'manual'): Promise<SyncResult> {
     return Promise.resolve({ ok: false, reason, skipped: true, error: 'Cloud not configured' });
   }
   running = performSync(reason)
+    .then(result => {
+      if (result.ok) { retryStep = 0; clearRetry(); }
+      return result;
+    })
     .catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);
       const phase: SyncPhase = err instanceof CloudError && err.code === 'offline' ? 'offline' : 'error';
       setState({ phase, error: message, lastReason: reason });
       const meta = loadMeta();
       saveMeta({ ...meta, lastError: message });
+      scheduleRetry(err);
       return { ok: false, reason, error: message };
     })
     .finally(() => {
@@ -562,10 +674,11 @@ async function performSync(reason: string): Promise<SyncResult> {
   });
   if (atRisk.length) await saveSafetyCopy(session.user.id, reason, Object.fromEntries(atRisk.map(def => [def.key, local[def.key]])));
 
-  const appliedKeys = applySectionsToDevice(merged, touched);
-  // Between writing merged data and the reload that re-reads it, no debounced
-  // React write may land on top of it.
-  if (appliedKeys.length) setSyncWriteGuard(true);
+  // Swap the merged data into the running app right now (no reload). Edits made on screen in this very instant
+  // are merged back in and uploaded by the follow-up sync.
+  const swap = applyMergedToApp(merged, touched, local);
+  const appliedKeys = swap.applied;
+  newConflicts.push(...swap.conflicts);
 
   const nextMeta: SyncMeta = {
     ...meta,
@@ -609,7 +722,12 @@ async function performSync(reason: string): Promise<SyncResult> {
   });
 
   if (appliedKeys.length) {
+    // Purely informational now (a quiet "synced" toast): the data is already live in the app.
     window.dispatchEvent(new CustomEvent('rj:cloud-data-applied', { detail: { keys: appliedKeys, reason } }));
+  }
+  if (swap.recovered.length) {
+    // An on-screen edit was merged into the new data: let the normal pipeline upload it.
+    notifyLocalChange();
   } else if (touched.size > 0) {
     // Newer local values are waiting: upload them shortly (no reload needed).
     setTimeout(() => { void syncNow('settle'); }, 700);
@@ -688,7 +806,9 @@ export async function fetchRevisions(): Promise<Revision[]> {
 
 export async function restoreRevision(version: number): Promise<SyncResult> {
   const data = await restoreRevisionRemote(version);
+  // Explicit restore: this IS the data the student asked for, so it replaces what is on screen (in place, no reload).
   const applied = applySectionsToDevice(data.data);
+  rehydrateApp(applied);
   await saveBase(data.data);
   const meta = loadMeta();
   saveMeta({
@@ -715,8 +835,10 @@ export async function restoreSafetyCopy(id: string): Promise<SyncResult> {
   const current = readAllLocalSections();
   const now = Object.fromEntries(Object.keys(copy.sections).filter(k => current[k] !== undefined).map(k => [k, current[k]]));
   const { merged } = mergeSections({ base: {}, local: copy.sections, remote: now });
-  const applied = applySectionsToDevice(merged);
+  const applied = applySectionsToDevice(merged, new Set(SYNC_SECTIONS.map(def => def.key).filter(key => !(key in merged))));
+  rehydrateApp(applied);
   await deleteSafetyCopy(id);
+  if (applied.length) notifyLocalChange();
   if (applied.length) window.dispatchEvent(new CustomEvent('rj:cloud-data-applied', { detail: { keys: applied, reason: 'restore' } }));
   return { ok: true, reason: 'restore-copy', pulled: applied };
 }

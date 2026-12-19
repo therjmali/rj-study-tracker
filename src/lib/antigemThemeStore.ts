@@ -24,6 +24,7 @@ import {
   type ScenicArtId,
 } from './antigemThemes.mjs';
 import { loadUserWallpaper } from './wallpaperStore';
+import { onRehydrated } from '../platform/cloud/changeBus';
 
 export const ANTIGEM_THEME_KEY = 'rj_antigem_theme_v1';
 export const ANTIGEM_EVENT = 'rj:antigem-theme-changed';
@@ -247,6 +248,19 @@ function saveState(next: AntiGemThemeState): void {
   if (typeof window !== 'undefined') {
     try { window.dispatchEvent(new Event(ANTIGEM_EVENT)); } catch { /* ignore */ }
   }
+}
+
+// Theme / skin choices follow the account. When another device's choice is merged onto this one while the app is
+// open, drop the cached copy, repaint the document and tell every subscriber — no reload needed.
+if (typeof window !== 'undefined') {
+  const THEME_KEYS = [ANTIGEM_THEME_KEY, 'nursing-settings-v2', 'rj_app_skin_v1', 'rj_skin_auto_rotate_v1'];
+  onRehydrated(keys => {
+    if (!THEME_KEYS.some(k => keys.has(k))) return;
+    cachedRawJson = undefined;
+    cachedLegacySig = null;
+    try { applyThemeToDocument(); } catch { /* ignore */ }
+    try { window.dispatchEvent(new Event(ANTIGEM_EVENT)); } catch { /* ignore */ }
+  });
 }
 
 function bindSystemListener() {

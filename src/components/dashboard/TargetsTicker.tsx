@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@project/compo
 import type { Subject, DailyLog, StudyGoals, ExamConfig, DbStudySession } from '../../types';
 import { getCurrentWeekStart, getCurrentMonthStart, formatStudyHours, getEffectiveStudyMinutes } from '../../lib/utils';
 import { useToday } from '../../hooks/useToday';
+import { useRehydrated } from '../../hooks/useRehydrated';
 import { useStreak } from '../../hooks/useStreak';
 import { completionsOn, completionsInRange } from '../../lib/topicActivity';
 import { getMonthlyTopicGoal } from '../../lib/goalTargets';
@@ -114,6 +115,9 @@ export default function TargetsTicker({ studyGoals, subjects, dailyLogs, exams, 
   });
   const [tickerSettingsOpen, setTickerSettingsOpen] = useState(false);
   useEffect(() => { localStorage.setItem(TICKER_KEY, JSON.stringify(tickerPrefs)); }, [tickerPrefs]);
+  useRehydrated(TICKER_KEY, () => {
+    try { setTickerPrefs({ ...defaultPrefs, ...JSON.parse(localStorage.getItem(TICKER_KEY) || '{}') }); } catch { /* keep */ }
+  });
   const togglePref = (key: TickerItem) => setTickerPrefs(p => ({ ...p, [key]: !p[key] }));
 
   const monthlyTopicTarget = getMonthlyTopicGoal(studyGoals);

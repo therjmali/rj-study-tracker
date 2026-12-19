@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { useRehydrated } from './useRehydrated';
 
 export interface TodoItem {
   id: string;
@@ -31,6 +32,9 @@ export function useTodos() {
   useEffect(() => {
     persistTodos(todos);
   }, [todos]);
+
+  // Another device changed the to-do list and the cloud merge just landed: show it without reloading the app.
+  useRehydrated(STORAGE_KEY, () => setTodos(loadTodos()));
 
   const addTodo = useCallback((todo: Omit<TodoItem, 'id' | 'createdAt' | 'completed'>) => {
     setTodos(prev => [...prev, {

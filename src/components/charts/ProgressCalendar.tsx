@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useRef, Fragment } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useRehydrated } from '../../hooks/useRehydrated';
 import { ChevronLeft, ChevronRight, Trophy, Timer, CheckCheck, CalendarCheck, X, CalendarRange, CalendarDays, Settings2, Eye, EyeOff, Link2, Unlink2 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import GlowCard from '../shared/GlowCard';
@@ -181,6 +182,14 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
 
   const [completeWeek, setCompleteWeek] = useState(() => {
     try { return localStorage.getItem('nursetrack-complete-week') !== 'false'; } catch { return true; }
+  });
+
+  // Cloud data merged onto this device while the app is open: pick up the calendar preferences in place.
+  useRehydrated(['nursetrack-calendar-sync', 'nursetrack-complete-week'], () => {
+    try {
+      setCalendarSync(localStorage.getItem('nursetrack-calendar-sync') === 'true');
+      setCompleteWeek(localStorage.getItem('nursetrack-complete-week') !== 'false');
+    } catch { /* keep what is shown */ }
   });
 
   interface CalendarDay {

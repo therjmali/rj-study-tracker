@@ -133,6 +133,22 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   )
 $$;
 
+-- Metadata-only view of a user's sections (hash / updatedAt / deviceId) — ~1 ms instead of the ~590 ms a full
+-- _sync_payload costs, used by sync_push after a successful write.
+create or replace function public._sync_sections_meta(p_uid uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    jsonb_object_agg(key, jsonb_build_object('hash', hash, 'updatedAt', updated_at, 'deviceId', device_id)),
+    '{}'::jsonb)
+  from public.sync_sections
+  where user_id = p_uid
+$$;
+
 create or replace function public._sync_add_revision(p_uid uuid, p_version integer, p_device text, p_keys text[])
 returns void language plpgsql security definer set search_path = '' as $$
 declare
@@ -253,7 +269,7 @@ begin
 
   if coalesce(array_length(applied, 1), 0) = 0 then
     return jsonb_build_object('version', d.version, 'updatedAt', d.updated_at,
-      'sections', (public._sync_payload(uid, d.version, d.updated_at, null) -> 'sections'),
+      'sections', public._sync_sections_meta(uid),
       'applied', '[]'::jsonb, 'rejected', rejected, 'unchanged', true);
   end if;
 
@@ -262,7 +278,7 @@ begin
   perform public._sync_add_revision(uid, d.version, p_device_id, array(select regexp_replace(a, '^-', '') from unnest(applied) a));
 
   return jsonb_build_object('version', d.version, 'updatedAt', d.updated_at,
-    'sections', (public._sync_payload(uid, d.version, d.updated_at, null) -> 'sections'),
+    'sections', public._sync_sections_meta(uid),
     'applied', to_jsonb(applied), 'rejected', rejected, 'unchanged', false);
 end $$;
 
@@ -324,6 +340,7 @@ end $$;
 
 -- ── Lock the functions down: signed-in users only ──────────────────────────
 revoke all on function public._sync_payload(uuid, integer, timestamptz, jsonb)  from public, anon, authenticated;
+revoke all on function public._sync_sections_meta(uuid) from public, anon, authenticated;
 revoke all on function public._sync_add_revision(uuid, integer, text, text[])   from public, anon, authenticated;
 revoke all on function public.handle_new_user()                                 from public, anon, authenticated;
 

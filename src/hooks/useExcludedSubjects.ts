@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useRehydrated } from './useRehydrated';
 
 const EXCLUDED_KEY = 'nursetrack-excluded-subjects';
 
@@ -12,6 +13,9 @@ export function useExcludedSubjects() {
   useEffect(() => {
     localStorage.setItem(EXCLUDED_KEY, JSON.stringify([...excludedSubjects]));
   }, [excludedSubjects]);
+
+  // Cloud data merged onto this device while the app is open
+  useRehydrated(EXCLUDED_KEY, () => setExcludedSubjects(loadExcluded()));
 
   // Listen for changes from other components
   useEffect(() => {

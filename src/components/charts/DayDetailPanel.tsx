@@ -62,6 +62,7 @@ export interface CalendarTopicInfo {
 }
 
 import { openUnitTime } from '../../lib/unitTime';
+import { useRehydrated } from '../../hooks/useRehydrated';
 
 const NOTES_KEY = 'nursetrack-calendar-notes';
 function loadNotes(): Record<string, string> {
@@ -172,6 +173,13 @@ export default function DayDetailPanel({
     // Add Study Time stays open (the student's own collapse is respected) when they switch days
     setEditingSess(null);
   }, [selectedDate]);
+
+  // Notes merged from another device while this panel is open: show them, but never overwrite a note being typed.
+  useRehydrated(NOTES_KEY, () => {
+    const latest = loadNotes();
+    setCalendarNotes(latest);
+    if (!moodDirty) setCalNoteText(latest[selectedDate] || '');
+  });
 
   const handleMoodSelect = (m: DailyLog['mood']) => { setMoodVal(m); setMoodDirty(true); };
   const handleSaveMoodNotes = () => {

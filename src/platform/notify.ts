@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { isNative } from './native';
+import { onRehydrated } from './cloud/changeBus';
 import { buildReport, fmtMinutes, loadStoredInput } from '../lib/progressReport';
 
 export interface ReminderTime { id: string; time: string; label: string; enabled: boolean }
@@ -49,6 +50,13 @@ export function getNotifySettings(): NotifySettings {
     };
   } catch { cached = { ...DEFAULTS, nightly: { ...DEFAULTS.nightly } }; }
   return cached!;
+}
+
+// Reminder / nightly times merged from another device while the app is open: re-read and re-arm the alarms here.
+if (typeof window !== 'undefined') {
+  onRehydrated(keys => {
+    if (keys.has(KEY)) { try { window.dispatchEvent(new Event(EVENT)); } catch { /* ignore */ } }
+  });
 }
 
 export function saveNotifySettings(next: NotifySettings): void {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { flushPendingWrites, isSyncWriteGuarded, notifyLocalChange, registerFlusher } from './cloud/changeBus';
+import { flushPendingWrites, isSyncWriteGuarded, notifyLocalChange, registerFlusher, registerRehydrator, reportLateEdit } from './cloud/changeBus';
 import { reportStorageWriteFailure } from '../lib/storageHealth';
 import { withDefaults } from '../hooks/useLocalStorage';
 import type { AppState, Subject } from '../types';
@@ -196,6 +196,17 @@ export function materializeMonolithicTracker(
   return { v6Len: serialized.length, v6UpdatedAt: state.lastUpdated };
 }
 
+/** Subject slices left behind by a subject another device deleted must not linger in storage. */
+function removeOrphanShards(keepIds: string[], storage: Storage = localStorage): void {
+  const keep = new Set(keepIds.map(id => `${SUBJECT_KEY_PREFIX}${id}`));
+  const stale: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && k.startsWith(SUBJECT_KEY_PREFIX) && !keep.has(k)) stale.push(k);
+  }
+  for (const k of stale) { try { storage.removeItem(k); } catch { /* ignore */ } }
+}
+
 function scheduleBackground(fn: () => void, delayMs: number): ReturnType<typeof setTimeout> {
   if (typeof requestIdleCallback === 'function') {
     return requestIdleCallback(() => fn(), { timeout: delayMs }) as unknown as ReturnType<typeof setTimeout>;
@@ -219,6 +230,10 @@ export function useSubjectAppState(defaultState: AppState): [AppState, (v: AppSt
   const [state, setState] = useState<AppState>(() => loadShardedAppState(defaultState));
 
   const latestRef = useRef(state);
+  const defaultRef = useRef(defaultState);
+  defaultRef.current = defaultState;
+  /** The state object a cloud merge was swapped in as: the render it causes is NOT a user edit. */
+  const rehydratedRef = useRef<AppState | null>(null);
   const prevSubjectsRef = useRef<Subject[]>(state.subjects);
   const orderedIdsRef = useRef<string[]>(state.subjects.map(s => s.id).filter(Boolean));
   const metaStampRef = useRef<{ v6Len?: number; v6UpdatedAt?: string } | null>(null);
@@ -272,6 +287,11 @@ export function useSubjectAppState(defaultState: AppState): [AppState, (v: AppSt
 
   useEffect(() => {
     latestRef.current = state;
+    if (rehydratedRef.current === state) {
+      rehydratedRef.current = null;
+      mountedRef.current = true;
+      return;
+    }
     if (!mountedRef.current) {
       mountedRef.current = true;
       return;
@@ -283,6 +303,32 @@ export function useSubjectAppState(defaultState: AppState): [AppState, (v: AppSt
     if (v6TimerRef.current != null) cancelBackground(v6TimerRef.current);
     v6TimerRef.current = scheduleBackground(flushV6, 700);
   }, [state, flushShards, flushV6]);
+
+  // Cloud data merged onto this device while the app is open: adopt it in place (no reload, no lost screen).
+  useEffect(() => registerRehydrator(keys => {
+    if (!keys.has(MONOLITHIC_TRACKER_KEY)) return;
+    // Edits that were not saved yet are handed back so the sync engine can merge them into the new data.
+    const hadEdit = dirtyShardsRef.current || dirtyV6Ref.current;
+    const before = latestRef.current;
+    if (v6TimerRef.current != null) { cancelBackground(v6TimerRef.current); v6TimerRef.current = undefined; }
+    dirtyShardsRef.current = false;
+    dirtyV6Ref.current = false;
+    const next = loadShardedAppState(defaultRef.current);
+    const ids = next.subjects.map(s => s.id).filter(Boolean);
+    removeOrphanShards(ids);
+    latestRef.current = next;
+    prevSubjectsRef.current = next.subjects;
+    orderedIdsRef.current = ids;
+    metaStampRef.current = null;
+    rehydratedRef.current = next;
+    // If an update was queued but not rendered yet, `prev` is no longer what is on screen: that edit is reported
+    // so it is merged into the new data instead of being replaced by it.
+    setState(prev => {
+      if (prev !== before) reportLateEdit({ key: MONOLITHIC_TRACKER_KEY, value: prev });
+      return next;
+    });
+    return hadEdit ? [{ key: MONOLITHIC_TRACKER_KEY, value: before }] : undefined;
+  }), []);
 
   useEffect(() => {
     const unregister = registerFlusher(flushV6);

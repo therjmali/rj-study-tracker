@@ -297,9 +297,11 @@ async function verifySession(): Promise<boolean> {
 
     // Removed from another device's list → sign this device out.
     const device = getDeviceIdentity();
-    const { data: row } = await sb.from('devices').select('device_id').eq('user_id', user.id).eq('device_id', device.id).maybeSingle();
-    const { count } = await sb.from('devices').select('device_id', { count: 'exact', head: true }).eq('user_id', user.id);
-    if (!row && (count ?? 0) > 0 && wasRegistered(user.id)) {
+    const { data: row, error: rowError } = await sb.from('devices').select('device_id').eq('user_id', user.id).eq('device_id', device.id).maybeSingle();
+    const { count, error: countError } = await sb.from('devices').select('device_id', { count: 'exact', head: true }).eq('user_id', user.id);
+    // Only a CLEAN answer ("the list loaded and this device is not in it") may sign this device out. A failed or
+    // timed-out lookup — typical right after the connection returns — must never end the session.
+    if (!rowError && !countError && !row && (count ?? 0) > 0 && wasRegistered(user.id)) {
       await signOut({ silent: false });
       return false;
     }

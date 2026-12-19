@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isImageAvatar } from './avatar';
+import { onRehydrated } from '../platform/cloud/changeBus';
 
 /* ─────────────────────────────────────────────────────────────────────────────────────────────
  * Android Widget Studio — configuration model
@@ -364,6 +365,15 @@ export function parseWidgetStore(raw: string | null | undefined): WidgetConfigSt
 
 export const WIDGET_CONFIG_KEY = 'nursetrack-widget-config-v1';
 const WIDGET_CONFIG_EVENT = 'rj:widget-config-changed';
+
+// Widget customisation merged from another device while the app is open: refresh every widget view in place.
+if (typeof window !== 'undefined') {
+  onRehydrated(keys => {
+    if (keys.has('nursetrack-widget-config-v1')) {
+      try { window.dispatchEvent(new Event(WIDGET_CONFIG_EVENT)); } catch { /* ignore */ }
+    }
+  });
+}
 
 export function loadWidgetStore(): WidgetConfigStore {
   try {

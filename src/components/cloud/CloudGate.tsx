@@ -2,68 +2,39 @@
  * App-level cloud guardrails.
  *
  *  1. First contact with an account that already has data → ask before mixing.
- *  2. Data changed by another device → toast, then reload so every screen (and
- *     every hook's in-memory state) reflects the merged result. Writes are
- *     paused in the moment between the merge and the reload.
+ *  2. Data changed by another device → the sync engine has ALREADY swapped it into the running app (in place,
+ *     no reload — the screen, open sheets and the session stay exactly as they are). All that is left to do
+ *     here is a short, quiet confirmation.
  */
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeftRight, Cloud, Loader2, RefreshCw, Smartphone, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, Cloud, Loader2, Smartphone, Sparkles } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { toast } from 'sonner';
 import { resolveFirstSync, useSyncState } from '../../platform/cloud/syncEngine';
 
-const RELOAD_LOG_KEY = 'rj-cloud-reload-log-v1';
-const APPLIED_TOAST_KEY = 'rj-cloud-applied-toast-v1';
-const RELOAD_WINDOW_MS = 30_000;
-const RELOAD_MAX = 2;
-
-/** Records an automatic reload; returns false when we are reloading too often (a loop). */
-function allowAutoReload(): boolean {
-  try {
-    const now = Date.now();
-    const recent = (JSON.parse(sessionStorage.getItem(RELOAD_LOG_KEY) || '[]') as number[]).filter(t => now - t < RELOAD_WINDOW_MS);
-    if (recent.length >= RELOAD_MAX) { sessionStorage.setItem(RELOAD_LOG_KEY, JSON.stringify(recent)); return false; }
-    sessionStorage.setItem(RELOAD_LOG_KEY, JSON.stringify([...recent, now]));
-  } catch { /* sessionStorage unavailable → allow */ }
-  return true;
-}
+/** Sections that hold study progress (as opposed to look-and-feel settings) earn a visible confirmation. */
+const STUDY_KEYS = new Set([
+  'nursing-tracker-v6', 'nursing-dbsessions-v1', 'nursetrack-todos', 'nursetrack-calendar-notes', 'nursing-reminders-v1',
+  'nursing-gamification-v2', 'nursing-store-v1', 'nursing-coins-v1', 'nursing-history-v1', 'nursing-trash-v1',
+]);
+const TOAST_GAP_MS = 20_000;
+let lastToastAt = 0;
 
 export default function CloudGate() {
   const sync = useSyncState();
   const [busy, setBusy] = useState<'merge' | 'cloud' | 'device' | null>(null);
-  const [reloading, setReloading] = useState(false);
-
-  // The reload above happens immediately, so the confirmation is shown here, right after the refreshed app starts.
-  useEffect(() => {
-    try {
-      const n = sessionStorage.getItem(APPLIED_TOAST_KEY);
-      if (n === null) return;
-      sessionStorage.removeItem(APPLIED_TOAST_KEY);
-      toast.success('☁️ Changes from another device were applied', { duration: 3500 });
-    } catch { /* ignore */ }
-  }, []);
 
   useEffect(() => {
     const onApplied = (event: Event) => {
-      const detail = (event as CustomEvent<{ reason?: string }>).detail;
-      if (detail?.reason === 'restore') return; // the Sync Center reloads itself
-      if (!allowAutoReload()) {
-        // Safety net: never trap the user in a refresh loop. The merged data is already on disk, so saving STAYS
-        // paused (the screen still shows the old data — letting it save would overwrite the merge, and push that
-        // overwrite to every device) until the student refreshes.
-        toast.warning('☁️ Refresh to continue', {
-          description: 'Cloud changes were merged. Refresh now — changes made before refreshing are not saved.',
-          duration: Infinity,
-          action: { label: 'Refresh', onClick: () => window.location.reload() },
-        });
-        return;
-      }
-      // Reload at once: the merged data is already on disk, and every moment the old screen stays alive is a moment
-      // in which an edit could be lost. The toast is shown after the reload.
-      try { sessionStorage.setItem(APPLIED_TOAST_KEY, String((event as CustomEvent<{ keys?: string[] }>).detail?.keys?.length ?? 0)); } catch { /* ignore */ }
-      setReloading(true);
-      window.location.reload();
+      const detail = (event as CustomEvent<{ reason?: string; keys?: string[] }>).detail;
+      if (detail?.reason === 'restore') return; // the Sync Center confirms restores itself
+      const keys = detail?.keys ?? [];
+      if (!keys.some(key => STUDY_KEYS.has(key))) return;   // look-and-feel settings change silently
+      const now = Date.now();
+      if (now - lastToastAt < TOAST_GAP_MS) return;          // never nag during a busy sync
+      lastToastAt = now;
+      toast.success('☁️ Updated from your other device', { id: 'cloud-applied', duration: 2500 });
     };
     window.addEventListener('rj:cloud-data-applied', onApplied);
     return () => window.removeEventListener('rj:cloud-data-applied', onApplied);
@@ -75,7 +46,6 @@ export default function CloudGate() {
       const result = await resolveFirstSync(choice);
       if (result.ok) {
         toast.success(choice === 'merge' ? 'Merged — nothing was lost' : choice === 'cloud' ? 'Cloud copy downloaded' : 'This device uploaded');
-        window.setTimeout(() => window.location.reload(), 600);
       } else {
         toast.error(result.error || 'Sync did not finish. You can retry from Cloud sync.');
       }
@@ -161,18 +131,6 @@ export default function CloudGate() {
                 </Button>
               </div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {reloading && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[290] flex items-center gap-2 rounded-full border border-border/25 bg-card/95 px-4 py-2 shadow-lg backdrop-blur"
-          >
-            <RefreshCw className="w-3.5 h-3.5 animate-spin text-primary" />
-            <span className="text-[11px] font-bold text-foreground">Applying cloud changes…</span>
           </motion.div>
         )}
       </AnimatePresence>

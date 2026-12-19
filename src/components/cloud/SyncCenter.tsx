@@ -186,7 +186,6 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
         try {
           const result = await pullCloudOverDevice();
           toast.success(result.ok ? 'Cloud copy downloaded' : 'Nothing to download');
-          setTimeout(() => window.location.reload(), 400);
         } catch (err) { toast.error(err instanceof Error ? err.message : 'Download failed'); }
         finally { setBusy(null); }
         break;
@@ -230,8 +229,7 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
         setBusy('restore');
         try {
           await restoreRevision(confirm.revision.version);
-          toast.success('Restore point applied — reloading');
-          setTimeout(() => window.location.reload(), 700);
+          toast.success('Restore point applied');
         } catch (err) { toast.error(err instanceof Error ? err.message : 'Restore failed'); }
         finally { setBusy(null); }
         break;
@@ -823,7 +821,7 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
               {confirm?.kind === 'delete-account' && 'Your account, devices, cloud data and restore points are deleted permanently. This device keeps its local copy.'}
               {confirm?.kind === 'revoke-device' && 'That device will need your password to sign in again. Its local data is untouched.'}
               {confirm?.kind === 'revoke-others' && 'Only this device stays signed in. All other devices must sign in again.'}
-              {confirm?.kind === 'restore' && 'The cloud copy will be replaced by this restore point and this device will reload. The current version stays available as its own restore point.'}
+              {confirm?.kind === 'restore' && 'The cloud copy will be replaced by this restore point and this device updates instantly, without restarting. The current version stays available as its own restore point.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
 

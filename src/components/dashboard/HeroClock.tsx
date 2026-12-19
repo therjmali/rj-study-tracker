@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useClock } from '../../hooks/useClock';
+import { useRehydrated } from '../../hooks/useRehydrated';
 import FlipCard from '../shared/FlipCard';
 
 function FlipDigit({ value, color = 'text-foreground' }: { value: string; color?: string }) {
@@ -299,6 +300,11 @@ export default function HeroClock() {
   useEffect(() => {
     try { localStorage.setItem(CLOCK_MODE_KEY, style); } catch {}
   }, [style]);
+
+  // The clock style follows the account: adopt a change merged from another device without reloading.
+  useRehydrated(CLOCK_MODE_KEY, () => {
+    try { const v = localStorage.getItem(CLOCK_MODE_KEY); setStyle(v === 'analog' || v === 'flip' ? v : 'digital'); } catch { /* keep */ }
+  });
 
   const handleFlip = () => {
     if (isFlipping) return;

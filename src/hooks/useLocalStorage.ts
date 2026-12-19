@@ -1,6 +1,6 @@
 import { reportStorageWriteFailure } from '../lib/storageHealth';
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { isSyncWriteGuarded, notifyLocalChange, registerFlusher, flushPendingWrites } from '../platform/cloud/changeBus';
+import { isSyncWriteGuarded, notifyLocalChange, registerFlusher, registerRehydrator, reportLateEdit, flushPendingWrites } from '../platform/cloud/changeBus';
 
 // Keys that hold large data get a longer debounce
 const HEAVY_KEYS = new Set(['nursing-tracker-v6', 'nursing-history-v1']);
@@ -63,6 +63,10 @@ export function useLocalStorage<T>(key: string, defaultValue: T): [T, (v: T | ((
   });
 
   const latestRef = useRef(value);
+  const defaultRef = useRef(defaultValue);
+  defaultRef.current = defaultValue;
+  /** Set when cloud data was swapped in: the render it causes is NOT a user edit and must not be written back. */
+  const rehydratedRef = useRef<{ v: T } | null>(null);
   const dirtyRef = useRef(false);
   const mountedRef = useRef(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
@@ -90,12 +94,40 @@ export function useLocalStorage<T>(key: string, defaultValue: T): [T, (v: T | ((
   // Schedule a write whenever the value changes (skip the initial mount)
   useEffect(() => {
     latestRef.current = value;
+    if (rehydratedRef.current && Object.is(rehydratedRef.current.v, value)) { rehydratedRef.current = null; mountedRef.current = true; return; }
     if (!mountedRef.current) { mountedRef.current = true; return; }
     dirtyRef.current = true;
     if (isImmediate) { flush(); return; }
     if (timeoutRef.current != null) cancelWrite(timeoutRef.current);
     timeoutRef.current = scheduleWrite(flush, debounceMs);
   }, [value, isImmediate, debounceMs, flush]);
+
+  // Cloud data merged onto this device while the app is open: adopt it in place (no reload, no lost screen).
+  useEffect(() => registerRehydrator(keys => {
+    if (!keys.has(key)) return;
+    let next: T;
+    try {
+      const stored = localStorage.getItem(key);
+      next = stored ? withDefaults(defaultRef.current, JSON.parse(stored)) : defaultRef.current;
+    } catch { return; }
+    // An on-screen edit that was not on disk yet is handed back so the sync engine can merge it into the new data.
+    const hadEdit = dirtyRef.current;
+    const before = latestRef.current;
+    if (timeoutRef.current != null) { cancelWrite(timeoutRef.current); timeoutRef.current = undefined; }
+    dirtyRef.current = false;
+    let same = false;
+    try { same = JSON.stringify(next) === JSON.stringify(before); } catch { /* treat as different */ }
+    if (same) return;
+    latestRef.current = next;
+    rehydratedRef.current = { v: next };
+    // If an update was queued but not rendered yet, `prev` is no longer what is on screen: that edit is reported
+    // so it is merged into the new data instead of being replaced by it.
+    setValue(prev => {
+      if (!Object.is(prev, before)) reportLateEdit({ key, value: prev });
+      return next;
+    });
+    return hadEdit ? [{ key, value: before }] : undefined;
+  }), [key]);
 
   // Never lose a pending write: flush when the app is backgrounded / closed / unmounted
   useEffect(() => {
