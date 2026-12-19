@@ -118,6 +118,35 @@ test('auto-uncompress hysteresis returns compressed section to plain JSON once s
   assert.equal(enc.mode, 'plain');
 });
 
+test('multi-MB JSON compresses via gzip-inline even on a 16 MB server (prevents Free-tier statement_timeout)', async () => {
+  const big = {
+    subjects: [{
+      id: 's1',
+      name: 'MSN',
+      units: [{
+        id: 'u1',
+        name: 'U1',
+        subTopics: Array.from({ length: 600 }, (_, i) => ({
+          id: `t-${i}`,
+          name: `Topic ${i}`,
+          notes: 'High yield nursing notes repeated for realistic compression testing. '.repeat(25),
+        })),
+      }],
+    }],
+    dailyLogs: [],
+  };
+  const rawBytes = C.estimateJsonbBytes(big);
+  assert.ok(rawBytes > 1_000_000 && rawBytes < 4_000_000, `expected 1-4 MB, got ${rawBytes}`);
+
+  const enc = C.encodeSectionForUpload('nursing-tracker-v6', big, {
+    limits: { maxSectionBytes: 16 * 1024 * 1024, maxAccountBytes: 64 * 1024 * 1024, maxSections: 200, supportsChunks: true },
+  });
+  assert.equal(enc.mode, 'gzip-inline');
+  assert.ok(enc.wireBytes < 200_000, `expected compact gzip payload, got ${enc.wireBytes}`);
+  const decoded = await C.decodeSectionEnvelope('nursing-tracker-v6', enc.manifest);
+  assert.deepEqual(decoded, big);
+});
+
 test('device-only data: attachment URLs are stripped from wire copy and restored locally without mutation', () => {
   const pdfUrl = `data:application/pdf;base64,${'A'.repeat(10000)}`;
   const tracker = {

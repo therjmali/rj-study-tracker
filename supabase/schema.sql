@@ -173,7 +173,7 @@ as $$
 $$;
 
 create or replace function public._sync_add_revision(p_uid uuid, p_version integer, p_device text, p_keys text[])
-returns void language plpgsql security definer set search_path = '' as $$
+returns void language plpgsql security definer set search_path = '' set statement_timeout = '30s' as $$
 declare
   c_recent   constant integer := 5;                -- newest individual uploads kept
   c_days     constant integer := 14;               -- daily checkpoints kept (1 per UTC day)
@@ -182,9 +182,8 @@ declare
   snap       jsonb;
   snap_bytes integer;
 begin
-  select coalesce(jsonb_object_agg(key, value), '{}'::jsonb)
-    into snap from public.sync_sections where user_id = p_uid;
-  snap_bytes := octet_length(snap::text);
+  select coalesce(jsonb_object_agg(key, value), '{}'::jsonb), coalesce(sum(bytes), 0)::integer
+    into snap, snap_bytes from public.sync_sections where user_id = p_uid;
 
   insert into public.sync_revisions (user_id, version, device_id, keys, snapshot, bytes)
   values (p_uid, p_version, p_device, coalesce(p_keys, '{}'), snap, snap_bytes)
@@ -225,7 +224,7 @@ end $$;
 
 -- ── Public RPCs (called by the app; always scoped to auth.uid()) ───────────
 create or replace function public.sync_pull(p_have jsonb default null)
-returns jsonb language plpgsql security definer set search_path = '' as $$
+returns jsonb language plpgsql security definer set search_path = '' set statement_timeout = '30s' as $$
 declare
   uid uuid := auth.uid();
   d   public.sync_docs;
@@ -241,13 +240,14 @@ create or replace function public.sync_push(
   p_sections     jsonb,
   p_deletions    text[],
   p_device_id    text default null
-) returns jsonb language plpgsql security definer set search_path = '' as $$
+) returns jsonb language plpgsql security definer set search_path = '' set statement_timeout = '30s' as $$
 declare
   uid         uuid := auth.uid();
   d           public.sync_docs;
   k           text;
   incoming    jsonb;
   val         jsonb;
+  val_txt     text;
   sz          integer;
   h           text;
   existing_h  text;
@@ -287,12 +287,13 @@ begin
     if jsonb_typeof(incoming) <> 'object' or not (incoming ? 'value') then
       rejected := rejected || jsonb_build_object('key', k, 'reason', 'missing_value'); continue;
     end if;
-    val := incoming -> 'value';
-    sz  := octet_length(val::text);
+    val     := incoming -> 'value';
+    val_txt := val::text;
+    sz      := octet_length(val_txt);
     if sz > max_section then
       rejected := rejected || jsonb_build_object('key', k, 'reason', 'section_too_large', 'bytes', sz, 'limit', max_section); continue;
     end if;
-    h := md5(val::text);
+    h := md5(val_txt);
     select hash, bytes into existing_h, existing_sz from public.sync_sections where user_id = uid and key = k;
     if existing_h = h then continue; end if;
     if existing_h is null then
@@ -349,7 +350,7 @@ begin
 end $$;
 
 create or replace function public.sync_restore(p_version integer, p_device_id text default null)
-returns jsonb language plpgsql security definer set search_path = '' as $$
+returns jsonb language plpgsql security definer set search_path = '' set statement_timeout = '30s' as $$
 declare
   uid uuid := auth.uid();
   snap jsonb;

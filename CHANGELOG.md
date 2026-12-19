@@ -1,5 +1,15 @@
 # Changelog
 
+## 23.3.1 — Fix `57014` Statement Timeout on Multi-MB Syncs (10× Smaller Pushes & Faster Postgres)
+
+**⚡ Fixes "The cloud database took too long to answer"**
+- **Always compress sections over 750 KB (`payloadCodec.mjs`):** Previously, raising the server limit to 16 MB also raised the client's plain-JSON threshold to 14 MB, sending a ~5.85 MB syllabus uncompressed in one RPC and hitting Supabase Free-tier's 8 s `statement_timeout`. Now any section over `750 KB` automatically compresses with `fflate` gzip (~8–12× smaller, staying ~400–600 KB on the wire and in Postgres), while smaller sections remain plain JSON. Incompressible sections skip gzip when it wouldn't help and still fit safely on the server.
+- **One chunk per RPC (`syncEngine.ts`):** When a payload splits into multiple `.__c.<i>` chunks, each chunk now uploads in its own ~1 MB RPC instead of bundling all chunks into one multi-MB request, with automatic rollback if any chunk is rejected.
+- **Faster Postgres RPCs (`supabase/migrations/20261221_sync_fast_and_lean.sql`, `schema.sql`):** Removes duplicate `val::text` serialization inside `sync_push`, reuses cached `sum(bytes)` in `_sync_add_revision` instead of re-serializing the full snapshot to text, and sets a 30 s `statement_timeout` on `sync_pull`, `sync_push`, and `sync_restore`.
+- **Auto-expanded diagnostics (`SyncCenter.tsx`):** Automatically opens **Cloud storage health** when a timeout or size error occurs so the heaviest sections and image optimizer are immediately visible.
+
+**🧪 Tests:** added regression tests for `MAX_PLAIN_JSON_BYTES` compression on 16 MB servers (`cloud-codec.test.mjs`) and one-chunk-per-RPC uploads (`sync-scale.test.tsx`).
+
 ## 23.3.0 — Cloud Sync Scale, `section_too_large` Immunity, Media Optimizer & Diagnostics
 
 **☁️ Eliminates `section_too_large` & scales cloud sync seamlessly**

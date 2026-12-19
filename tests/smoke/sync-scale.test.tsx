@@ -312,7 +312,7 @@ describe('sync scale & section_too_large immunity', () => {
     expect(isCodecEnvelope(cloud.sections[TRACKER].value)).toBe(true);
   });
 
-  it('uploads incompressible >4 MB payload in 2-phase chunks and cleans up orphan chunks when shrunk', async () => {
+  it('uploads incompressible >4 MB payload one chunk per RPC and cleans up orphan chunks when shrunk', async () => {
     const noise = crypto.randomBytes(3_200_000).toString('base64');
     write(TRACKER, {
       subjects: [{ id: 's1', name: 'Cover', image: `data:image/jpeg;base64,${noise}`, units: [] }],
@@ -324,6 +324,8 @@ describe('sync scale & section_too_large immunity', () => {
     const chunkKeys = Object.keys(cloud.sections).filter(isChunkKey);
     expect(chunkKeys.length).toBeGreaterThanOrEqual(2);
     expect(cloud.sections[TRACKER].value.chunkCount).toBe(chunkKeys.length);
+    // One chunk per RPC + final manifest push = at least chunkKeys.length + 1 calls.
+    expect(cloud.pushCalls).toBeGreaterThanOrEqual(chunkKeys.length + 1);
 
     // Shrink back below plain threshold → engine self-heals to plain JSON and deletes old chunks.
     write(TRACKER, { subjects: [{ id: 's1', name: 'Cover', units: [] }], dailyLogs: [] });

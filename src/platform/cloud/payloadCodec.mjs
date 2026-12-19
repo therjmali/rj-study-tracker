@@ -25,8 +25,11 @@ export const DEFAULT_SERVER_LIMITS = Object.freeze({
 
 export const PLAIN_SAFE_RATIO = 0.88;
 export const UNCOMPRESS_HYSTERESIS_RATIO = 0.80;
-export const SINGLE_GZIP_MAX_BYTES = 2_400_000;
-export const DEFAULT_CHUNK_TARGET_BYTES = 1_200_000;
+/** Cap plain JSON even on 16 MB servers so multi-MB sections stay fast over mobile networks & Free-tier CPUs. */
+export const MAX_PLAIN_JSON_BYTES = 750_000;
+export const UNCOMPRESS_HYSTERESIS_BYTES = 600_000;
+export const SINGLE_GZIP_MAX_BYTES = 1_500_000;
+export const DEFAULT_CHUNK_TARGET_BYTES = 1_000_000;
 const B64_SLICE_BYTES = 0x8000;
 
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
@@ -168,7 +171,8 @@ export function encodeSectionForUpload(key, value, opts = {}) {
   const forceCompress = Boolean(opts.forceCompress);
   const wasCompressed = Boolean(opts.wasCompressed);
   const rawEstBytes = estimateJsonbBytes(value);
-  const plainLimit = Math.floor(limits.maxSectionBytes * (wasCompressed ? UNCOMPRESS_HYSTERESIS_RATIO : PLAIN_SAFE_RATIO));
+  const serverPlainLimit = Math.floor(limits.maxSectionBytes * (wasCompressed ? UNCOMPRESS_HYSTERESIS_RATIO : PLAIN_SAFE_RATIO));
+  const plainLimit = Math.min(serverPlainLimit, wasCompressed ? UNCOMPRESS_HYSTERESIS_BYTES : MAX_PLAIN_JSON_BYTES);
 
   if (!forceCompress && rawEstBytes <= plainLimit) {
     return {
@@ -197,8 +201,8 @@ export function encodeSectionForUpload(key, value, opts = {}) {
       data: b64,
     };
     const wireBytes = estimateJsonbBytes(manifest);
-    // If compression didn't help AND plain actually fits safely, stay plain (older client compatibility).
-    if (!forceCompress && wireBytes >= rawEstBytes && rawEstBytes <= plainLimit) {
+    // If compression didn't help AND plain fits safely under the server limit, stay plain.
+    if (!forceCompress && wireBytes >= rawEstBytes && rawEstBytes <= serverPlainLimit) {
       return {
         mode: 'plain',
         manifest: value,

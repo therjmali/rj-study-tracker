@@ -59,6 +59,8 @@ export interface CloudSizeReport {
 export const DEFAULT_SERVER_LIMITS: Readonly<ServerLimits>;
 export const PLAIN_SAFE_RATIO: number;
 export const UNCOMPRESS_HYSTERESIS_RATIO: number;
+export const MAX_PLAIN_JSON_BYTES: number;
+export const UNCOMPRESS_HYSTERESIS_BYTES: number;
 export const SINGLE_GZIP_MAX_BYTES: number;
 export const DEFAULT_CHUNK_TARGET_BYTES: number;
 

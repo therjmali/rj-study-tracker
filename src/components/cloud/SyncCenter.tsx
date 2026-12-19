@@ -124,6 +124,12 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
   const [storageOpen, setStorageOpen] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
 
+  useEffect(() => {
+    if (sync.phase === 'error' && (sync.rejectedSections.length > 0 || /too long|timeout|large/i.test(sync.error ?? ''))) {
+      setStorageOpen(true);
+    }
+  }, [sync.phase, sync.rejectedSections.length, sync.error]);
+
   const sizeReport = useMemo(() => {
     void sync.lastSyncAt;
     void sync.version;

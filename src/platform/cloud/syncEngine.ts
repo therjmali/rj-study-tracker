@@ -916,30 +916,38 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
       const attemptApplied: string[] = [];
       const attemptRejected: RemoteRejectedItem[] = [...plan.preRejected];
 
-      // Phase 1: push chunk rows BEFORE manifests so the server can never hold a dangling manifest.
+      // Phase 1: push chunk rows one-at-a-time BEFORE manifests so each RPC stays ~1 MB (prevents 8 s
+      // Postgres statement_timeout on Free-tier CPUs) and the server can never hold a dangling manifest.
       const rollbackChunkDeletes: string[] = [];
       if (hasChunks) {
-        const chunkRes = await pushDoc({ baseVersion: version, sections: plan.chunkRows, deletions: [] });
-        version = chunkRes.version;
-        serverSections = chunkRes.sections ?? serverSections;
-        if (chunkRes.limits) serverLimits = normalizeServerLimits(chunkRes.limits);
-        if (chunkRes.bytes !== undefined) cloudBytes = chunkRes.bytes;
-        attemptApplied.push(...(chunkRes.applied ?? []));
+        const appliedByParent = new Map<string, string[]>();
+        const badParents = new Set<string>();
+        for (const [ck, chunkEntry] of Object.entries(plan.chunkRows)) {
+          const parent = parentKeyOfChunk(ck) ?? ck;
+          if (badParents.has(parent)) continue;
+          const chunkRes = await pushDoc({ baseVersion: version, sections: { [ck]: chunkEntry }, deletions: [] });
+          version = chunkRes.version;
+          serverSections = chunkRes.sections ?? serverSections;
+          if (chunkRes.limits) serverLimits = normalizeServerLimits(chunkRes.limits);
+          if (chunkRes.bytes !== undefined) cloudBytes = chunkRes.bytes;
+          attemptApplied.push(...(chunkRes.applied ?? []));
 
-        const chunkRej = chunkRes.rejected ?? [];
-        if (chunkRej.length > 0) {
-          // Do not write manifests that depend on rejected chunks, and clean up any partial chunks written in Phase 1.
-          const badParents = new Set(chunkRej.map(r => parentKeyOfChunk(r.key) ?? r.key));
-          for (const bp of badParents) {
-            delete plan.manifestRows[bp];
-            finalCompressed.delete(bp);
-            for (const appliedKey of chunkRes.applied ?? []) {
-              if (!appliedKey.startsWith('-') && parentKeyOfChunk(appliedKey) === bp) {
-                rollbackChunkDeletes.push(appliedKey);
-              }
+          for (const appliedKey of chunkRes.applied ?? []) {
+            if (!appliedKey.startsWith('-') && parentKeyOfChunk(appliedKey) === parent) {
+              const list = appliedByParent.get(parent) ?? [];
+              list.push(appliedKey);
+              appliedByParent.set(parent, list);
             }
           }
-          attemptRejected.push(...chunkRej);
+
+          const chunkRej = chunkRes.rejected ?? [];
+          if (chunkRej.length > 0) {
+            badParents.add(parent);
+            delete plan.manifestRows[parent];
+            finalCompressed.delete(parent);
+            for (const appliedKey of appliedByParent.get(parent) ?? []) rollbackChunkDeletes.push(appliedKey);
+            attemptRejected.push(...chunkRej);
+          }
         }
       }
 
