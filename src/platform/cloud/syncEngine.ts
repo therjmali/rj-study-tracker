@@ -36,7 +36,8 @@ import { getCloudEndpoint, isCloudConfigured } from './config';
 import { getDeviceIdentity } from './device';
 import { flushPendingWrites, notifyLocalChange, onLateEdit, onLocalChange, rehydrateApp, setSyncWriteGuard, type PendingEdit } from './changeBus';
 import { deepEqual, MergeConflict } from './merge3';
-import { mergeSections } from './mergeSections';
+import { PROTECTED_SECTIONS, hasMeaningfulStudyValue, mergeSections } from './mergeSections';
+import { rebuildMonolithicFromShards } from '../subjectStore';
 import {
   DEFAULT_SERVER_LIMITS,
   TRACKER_KEY,
@@ -262,6 +263,7 @@ function mapOwnedChunks(sections: Record<string, RemoteSectionMeta> | undefined)
 /* ── local change detection ─────────────────────────────────────────── */
 
 export function getLocalPendingKeys(): string[] {
+  rebuildMonolithicFromShards();
   const meta = loadMeta();
   const local = readAllLocalSections();
   const pending: string[] = [];
@@ -288,6 +290,7 @@ function refreshPending(): void {
 
 export function analyzeCloudPayload(): CloudSizeReport {
   flushPendingWrites();
+  rebuildMonolithicFromShards();
   const local = readAllLocalSections();
   return analyzeAllSections(local, serverLimits);
 }
@@ -400,7 +403,11 @@ function formatRejections(raw: RemoteRejectedItem[]): SyncRejectedRecord[] {
   });
 }
 
-function applySectionsToDevice(target: Record<string, unknown>, skip: ReadonlySet<string> = new Set()): string[] {
+function applySectionsToDevice(
+  target: Record<string, unknown>,
+  skip: ReadonlySet<string> = new Set(),
+  opts: { allowCoreDelete?: boolean } = {},
+): string[] {
   const changed: string[] = [];
   setSyncWriteGuard(true);
   try {
@@ -414,6 +421,9 @@ function applySectionsToDevice(target: Record<string, unknown>, skip: ReadonlySe
         try { return JSON.parse(currentRaw); } catch { return undefined; }
       })();
       if (next === undefined) {
+        if (!opts.allowCoreDelete && PROTECTED_SECTIONS.has(def.key) && hasMeaningfulStudyValue(def.key, current)) {
+          continue; // never silently wipe populated study data on device
+        }
         if (currentRaw !== null) { removeSectionValue(def); changed.push(def.key); }
         continue;
       }
@@ -793,6 +803,7 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
   const remote = toWireSections(remoteFromDoc(doc, base));
   // Read device data AFTER the network round-trip so we merge against the freshest copy.
   flushPendingWrites();
+  rebuildMonolithicFromShards();
   const rawLocal = readAllLocalSections();
   const localAttachmentUrls = extractLocalAttachmentUrls(rawLocal[TRACKER_KEY]);
   const local = toWireSections(rawLocal);
@@ -826,6 +837,21 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
   const decision = meta.firstSyncDecision ?? (remoteCount === 0 ? 'device' : 'merge');
   const preferRemote = (key: string) => firstContact && decision === 'merge' && SYNC_SECTION_MAP[key]?.group === 'preferences';
   const unreadable = unreadableLocalSections();
+
+  if (decision === 'device' && !hasMeaningfulStudyValue(TRACKER_KEY, local[TRACKER_KEY]) && hasMeaningfulStudyValue(TRACKER_KEY, remote[TRACKER_KEY])) {
+    throw new CloudError(
+      'Blocked empty upload: this device has 0 subjects while the cloud has study data. Tap "Download the cloud copy" here, or upload from the device that has your subjects.',
+      'empty_wipe_blocked',
+      400,
+    );
+  }
+  if (decision === 'cloud' && !hasMeaningfulStudyValue(TRACKER_KEY, remote[TRACKER_KEY]) && hasMeaningfulStudyValue(TRACKER_KEY, local[TRACKER_KEY])) {
+    throw new CloudError(
+      'Blocked empty download: the cloud copy has 0 subjects while this device has study data. Tap "Upload this device" to restore the cloud copy.',
+      'empty_wipe_blocked',
+      400,
+    );
+  }
 
   let merged: Record<string, unknown> = {};
   const newConflicts: SyncConflictRecord[] = [];
@@ -872,7 +898,12 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
       }
       pendingLogical[def.key] = value;
     }
-    const deletions = Object.keys(targetRemote).filter(key => targetMerged[key] === undefined && SYNC_SECTION_MAP[key]);
+    const deletions = Object.keys(targetRemote).filter(key => {
+      if (targetMerged[key] !== undefined || !SYNC_SECTION_MAP[key]) return false;
+      // Never delete a populated core study section on the server from sync.
+      if (PROTECTED_SECTIONS.has(key) && hasMeaningfulStudyValue(key, targetRemote[key])) return false;
+      return true;
+    });
     return { pendingLogical, deletions, skippedBlocked };
   };
 
@@ -1241,7 +1272,7 @@ export async function restoreRevision(version: number): Promise<SyncResult> {
   if (data.limits) serverLimits = normalizeServerLimits(data.limits);
   const wireData = toWireSections(data.data);
   const deviceData = withRestoredAttachments(wireData, localAttachmentUrls);
-  const applied = applySectionsToDevice(deviceData);
+  const applied = applySectionsToDevice(deviceData, new Set(), { allowCoreDelete: true });
   rehydrateApp(applied);
   await saveBase(wireData);
   const meta = loadMeta();

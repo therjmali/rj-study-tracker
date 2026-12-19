@@ -72,6 +72,7 @@ test('H5: sharded per-subject storage rewrites only changed subjects and syncs n
     loadShardedAppState,
     syncShardedDiff,
     materializeMonolithicTracker,
+    rebuildMonolithicFromShards,
     TRACKER_META_KEY,
     SUBJECT_KEY_PREFIX,
     MONOLITHIC_TRACKER_KEY,
@@ -130,4 +131,12 @@ test('H5: sharded per-subject storage rewrites only changed subjects and syncs n
   const afterExternal = loadShardedAppState(initialState, mock);
   assert.equal(afterExternal.subjects.length, 1);
   assert.equal(afterExternal.subjects[0].id, 'sub-2');
+
+  // Missing nursing-tracker-v6 with valid non-empty shards self-heals automatically.
+  mock.removeItem(MONOLITHIC_TRACKER_KEY);
+  const repaired = rebuildMonolithicFromShards(mock);
+  assert.equal(repaired, true);
+  const healed = JSON.parse(mock.getItem(MONOLITHIC_TRACKER_KEY));
+  assert.equal(healed.subjects.length, 1);
+  assert.equal(healed.subjects[0].id, 'sub-2');
 });

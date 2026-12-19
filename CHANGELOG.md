@@ -1,5 +1,15 @@
 # Changelog
 
+## 23.3.2 — Critical Data-Safety Fixes (Never Wipe Study Data, Auto-Heal Missing `nursing-tracker-v6`)
+
+**🛡️ Prevents two-device empty overwrites & silently missing syllabus keys**
+- **Protected core study sections (`mergeSections.ts`, `syncEngine.ts`):** `nursing-tracker-v6` and `nursing-dbsessions-v1` can no longer be silently deleted wholesale during a background merge when another device omits them, sends an empty startup default (`subjects: []`), or sends an undecoded codec envelope — the populated copy always survives and logs a conflict. Individual deleted topics/subjects/sessions inside the section still sync normally.
+- **Empty-wipe guard on manual transfers (`syncEngine.ts`):** Blocks **"Upload this device"** from wiping a populated cloud copy when this device has `0` subjects, and blocks **"Download the cloud copy"** from wiping populated local data when the cloud copy has `0` subjects.
+- **Automatic shard self-healing (`subjectStore.ts`, `syncEngine.ts`):** Adds `rebuildMonolithicFromShards()` and calls it on mount, during `flushPendingWrites()`, before `syncNow()`, and inside `Cloud storage health` so if `nursing-tracker-v6` is ever missing while `rj-subject-v1:*` shards hold subjects, it is rebuilt immediately (never showing `3.0 KB` alongside live subjects again).
+- **Version indicator (`SyncCenter.tsx`):** Shows `App version` under **Connection** so both devices can be verified side-by-side.
+
+**🧪 Tests:** added regression tests for shard self-healing (`storage-recovery.test.mjs`), protected study-section merges (`sync-merge.test.mjs`), and empty-wipe guards (`sync-scale.test.tsx`).
+
 ## 23.3.1 — Fix `57014` Statement Timeout on Multi-MB Syncs (10× Smaller Pushes & Faster Postgres)
 
 **⚡ Fixes "The cloud database took too long to answer"**

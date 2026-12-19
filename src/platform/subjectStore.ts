@@ -179,6 +179,45 @@ export function syncShardedDiff(
   return orderedIds;
 }
 
+/**
+ * Reconstructs and writes `nursing-tracker-v6` from `rj-subject-v1:*` shards + `rj-tracker-meta-v1`
+ * when the monolithic key is missing or corrupt while valid non-empty shards exist.
+ * Returns true if `nursing-tracker-v6` was repaired.
+ */
+export function rebuildMonolithicFromShards(storage: StorageLike = defaultStorage()): boolean {
+  const rawV6 = storage.getItem(MONOLITHIC_TRACKER_KEY);
+  const parsedV6 = safeParseJson<Partial<AppState>>(rawV6);
+  if (parsedV6 && Array.isArray(parsedV6.subjects) && parsedV6.subjects.length > 0) return false;
+
+  const meta = safeParseJson<TrackerMeta>(storage.getItem(TRACKER_META_KEY));
+  if (!meta || !Array.isArray(meta.subjectIds) || meta.subjectIds.length === 0) return false;
+
+  const loaded: Subject[] = [];
+  for (const id of meta.subjectIds) {
+    const s = safeParseJson<Subject>(storage.getItem(`${SUBJECT_KEY_PREFIX}${id}`));
+    if (!s || typeof s.id !== 'string') return false;
+    loaded.push(s);
+  }
+  if (loaded.length === 0) return false;
+
+  const { subjectIds, dirtyV6: _d, v6Len: _l, v6Hash: _h, v6UpdatedAt: _u, ...metaRest } = meta;
+  const rebuilt = { ...metaRest, subjects: loaded } as AppState;
+  const serialized = JSON.stringify(rebuilt);
+  try {
+    storage.setItem(MONOLITHIC_TRACKER_KEY, serialized);
+  } catch (err) {
+    reportStorageWriteFailure(MONOLITHIC_TRACKER_KEY, err);
+    return false;
+  }
+  writeMeta(storage, buildMeta(rebuilt, subjectIds, {
+    dirtyV6: false,
+    v6Len: serialized.length,
+    v6Hash: cyrb53(serialized),
+    v6UpdatedAt: rebuilt.lastUpdated,
+  }));
+  return true;
+}
+
 /** Materialize the backward-compatible `nursing-tracker-v6` JSON blob for cloud sync, snapshots, and export. */
 export function materializeMonolithicTracker(
   state: AppState,
@@ -273,6 +312,13 @@ export function useSubjectAppState(defaultState: AppState): [AppState, (v: AppSt
       v6TimerRef.current = undefined;
     }
     flushShards();
+    // Self-heal if `nursing-tracker-v6` disappeared while live subjects exist in memory/shards.
+    if (!dirtyV6Ref.current && latestRef.current.subjects.length > 0 && !isSyncWriteGuarded()) {
+      const existing = safeParseJson<Partial<AppState>>(localStorage.getItem(MONOLITHIC_TRACKER_KEY));
+      if (!existing || !Array.isArray(existing.subjects) || existing.subjects.length === 0) {
+        dirtyV6Ref.current = true;
+      }
+    }
     if (!dirtyV6Ref.current) return;
     dirtyV6Ref.current = false;
     if (isSyncWriteGuarded()) return;
@@ -284,12 +330,13 @@ export function useSubjectAppState(defaultState: AppState): [AppState, (v: AppSt
     setState(prev => (typeof v === 'function' ? (v as (p: AppState) => AppState)(prev) : v));
   }, []);
 
-  // Catch up monolithic mirror if the prior session closed right after a shard write.
+  // Catch up monolithic mirror if the prior session closed right after a shard write or v6 was dropped.
   useEffect(() => {
     const meta = safeParseJson<TrackerMeta>(localStorage.getItem(TRACKER_META_KEY));
-    if (meta?.dirtyV6) {
+    const missingV6 = latestRef.current.subjects.length > 0 && !localStorage.getItem(MONOLITHIC_TRACKER_KEY);
+    if (meta?.dirtyV6 || missingV6) {
       dirtyV6Ref.current = true;
-      v6TimerRef.current = scheduleBackground(flushV6, 500);
+      v6TimerRef.current = scheduleBackground(flushV6, missingV6 ? 50 : 500);
     }
   }, [flushV6]);
 

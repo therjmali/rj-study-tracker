@@ -175,6 +175,27 @@ test('an unreadable local section never deletes the cloud copy', () => {
   assert.deepEqual(r.merged, { a: { x: 1 } });
 });
 
+test('core study sections (nursing-tracker-v6 & sessions) are NEVER silently wiped by a missing, blank, or undecoded copy', () => {
+  const real = doc0();
+  const sess = [{ id: 's1', date: '2026-12-03', minutes: 45, type: 'Other', description: 'Study' }];
+  // Missing in remote even when base == local → local survives!
+  const r1 = M.mergeSections({ base: { [TRACKER]: real, [SESS]: sess }, local: { [TRACKER]: real, [SESS]: sess }, remote: {} });
+  assert.equal(r1.merged[TRACKER].subjects.length, 1);
+  assert.equal(r1.merged[SESS].length, 1);
+  assert.ok(r1.conflicts.length >= 2);
+  // Missing in local even when base == remote → remote survives!
+  const r2 = M.mergeSections({ base: { [TRACKER]: real, [SESS]: sess }, local: {}, remote: { [TRACKER]: real, [SESS]: sess } });
+  assert.equal(r2.merged[TRACKER].subjects.length, 1);
+  assert.equal(r2.merged[SESS].length, 1);
+  // Blank startup default on remote cannot wipe populated local tracker.
+  const blank = { subjects: [], dailyLogs: [], folders: [] };
+  const r3 = M.mergeSections({ base: { [TRACKER]: real }, local: { [TRACKER]: real }, remote: { [TRACKER]: blank } });
+  assert.equal(r3.merged[TRACKER].subjects.length, 1);
+  // Undecoded gzip envelope (from an older client) cannot wipe populated local tracker.
+  const r4 = M.mergeSections({ base: { [TRACKER]: real }, local: { [TRACKER]: real }, remote: { [TRACKER]: { __rjCodec: 'gzip-b64-v1', sha: 'x', data: 'abc' } } });
+  assert.equal(r4.merged[TRACKER].subjects.length, 1);
+});
+
 test('records deleted on one device (untouched elsewhere) are deleted everywhere, and stay deleted', () => {
   const srv = makeServer(), a = makeDevice('a'), b = makeDevice('b');
   a.local[TRACKER] = doc0(); a.local[SESS] = []; a.local[PREFS] = {};

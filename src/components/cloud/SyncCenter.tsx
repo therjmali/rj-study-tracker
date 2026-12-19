@@ -20,6 +20,7 @@ import {
 } from '@project/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import type { AppState, DbStudySession, DailyLog, HistoryEntry, Reminder, TrashItem, UserSettings } from '../../types';
+import { APP_VERSION } from '../../types';
 import { formatStudyTime, getUnifiedTotalMinutes } from '../../lib/utils';
 import {
   CloudDevice, changePassword, deleteCloudAccount, listDevices, refreshAccount,
@@ -712,6 +713,7 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                 </div>
                 <div className="divide-y divide-border/10">
                   <Row label="Server" value={getCloudEndpoint()} mono />
+                  <Row label="App version" value={APP_VERSION} mono />
                   <Row label="This device" value={`${getDeviceIdentity().name} · ${getDeviceIdentity().platform}`} onEdit={() => { setDeviceName(getDeviceIdentity().name); setRenameOpen(true); }} />
                   <Row label="Signed in" value={cloud.session ? new Date(cloud.session.signedInAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—'} />
                   <Row label="Security" value="TLS/HTTPS · Supabase Auth · per-user Row-Level Security" />

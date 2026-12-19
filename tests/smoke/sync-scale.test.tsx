@@ -199,7 +199,7 @@ vi.mock('../../src/platform/cloud/migrate', async (orig) => ({
   markMigrationVerified: async () => {},
 }));
 
-import { syncNow, getSyncState, restoreRevision } from '../../src/platform/cloud/syncEngine';
+import { syncNow, getSyncState, restoreRevision, pushDeviceOverCloud, pullCloudOverDevice } from '../../src/platform/cloud/syncEngine';
 import { clearBase, clearMeta } from '../../src/platform/cloud/sections';
 
 const TRACKER = 'nursing-tracker-v6';
@@ -375,5 +375,26 @@ describe('sync scale & section_too_large immunity', () => {
     expect(res.ok, res.error).toBe(true);
     expect(SETTINGS in cloud.sections).toBe(false);
     expect(cloud.sections[TRACKER].value.subjects[0].name).toBe('MSN Updated');
+  });
+
+  it('blocks empty device from wiping populated cloud AND blocks empty cloud from wiping populated device', async () => {
+    const populated = { subjects: [{ id: 's1', name: 'MSN', units: [] }], dailyLogs: [] };
+    cloud.sections[TRACKER] = { value: populated, hash: 'h1', bytes: 80, updatedAt: new Date().toISOString() };
+    cloud.version = 1;
+    // Empty device tries "Upload this device" → blocked!
+    write(TRACKER, { subjects: [], dailyLogs: [] });
+    const blockedUp = await pushDeviceOverCloud();
+    expect(blockedUp.ok).toBe(false);
+    expect(blockedUp.error).toMatch(/Blocked empty upload/);
+    expect(cloud.sections[TRACKER].value.subjects).toHaveLength(1);
+
+    // Populated device tries "Download cloud copy" when cloud is empty → blocked!
+    cloud.sections = {};
+    cloud.version = 2;
+    write(TRACKER, populated);
+    const blockedDown = await pullCloudOverDevice();
+    expect(blockedDown.ok).toBe(false);
+    expect(blockedDown.error).toMatch(/Blocked empty download/);
+    expect(read(TRACKER).subjects).toHaveLength(1);
   });
 });
