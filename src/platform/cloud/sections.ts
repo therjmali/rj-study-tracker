@@ -57,6 +57,7 @@ export const DEVICE_ONLY_KEYS = [
   'AI chat history',
   'Your display profile on this device',
   'Uploaded attachments & generated files',
+  'Custom wallpaper picture',
   'UI filters, tab state and onboarding flags',
   'Automatic-backup settings for this device',
 ];
@@ -68,10 +69,14 @@ export interface SyncMeta {
   userId: string | null;
   endpoint: string;
   version: number;
-  /** Server-computed hash per section, as last confirmed by the server. */
+  /** Server-computed hash per section (and chunk key), as last confirmed by the server. */
   serverHashes: Record<string, string>;
-  /** Local content fingerprint per section, as last pushed/pulled. */
+  /** Local content fingerprint per logical (wire-normalized) section, as last pushed/pulled. */
   localFingerprints: Record<string, string>;
+  /** Logical keys currently stored on the server using compressed/chunked envelopes. */
+  compressedKeys?: string[];
+  /** Logical keys whose exact fingerprint was permanently rejected for size/quota limits (prevents poll spam). */
+  blockedFingerprints?: Record<string, string>;
   lastSyncAt: string | null;
   lastError: string | null;
   firstSyncDecision: 'merge' | 'cloud' | 'device' | null;
@@ -83,6 +88,8 @@ export const EMPTY_META: SyncMeta = {
   version: 0,
   serverHashes: {},
   localFingerprints: {},
+  compressedKeys: [],
+  blockedFingerprints: {},
   lastSyncAt: null,
   lastError: null,
   firstSyncDecision: null,
@@ -98,6 +105,8 @@ export function loadMeta(): SyncMeta {
       ...parsed,
       serverHashes: parsed?.serverHashes && typeof parsed.serverHashes === 'object' ? parsed.serverHashes : {},
       localFingerprints: parsed?.localFingerprints && typeof parsed.localFingerprints === 'object' ? parsed.localFingerprints : {},
+      compressedKeys: Array.isArray(parsed?.compressedKeys) ? parsed.compressedKeys.filter((k: unknown) => typeof k === 'string') : [],
+      blockedFingerprints: parsed?.blockedFingerprints && typeof parsed.blockedFingerprints === 'object' ? parsed.blockedFingerprints : {},
       version: Number(parsed?.version) || 0,
     };
   } catch {

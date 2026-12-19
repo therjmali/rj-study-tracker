@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushPendingWrites, isSyncWriteGuarded, notifyLocalChange, registerFlusher, registerRehydrator, reportLateEdit } from './cloud/changeBus';
 import { reportStorageWriteFailure } from '../lib/storageHealth';
 import { withDefaults } from '../hooks/useLocalStorage';
+import { cyrb53 } from './cloud/payloadCodec.mjs';
 import type { AppState, Subject } from '../types';
 
 export const MONOLITHIC_TRACKER_KEY = 'nursing-tracker-v6';
@@ -12,6 +13,7 @@ interface TrackerMeta extends Omit<AppState, 'subjects'> {
   subjectIds: string[];
   dirtyV6?: boolean;
   v6Len?: number;
+  v6Hash?: string;
   v6UpdatedAt?: string;
 }
 
@@ -77,18 +79,20 @@ export function loadShardedAppState(defaultState: AppState, storage: StorageLike
   }
 
   // Detect whether nursing-tracker-v6 changed externally since our last materialized write.
+  // Checking v6Hash catches same-length, same-timestamp cloud merges (e.g. "Easy" -> "Hard").
   const v6Untouched =
     !!rawV6 &&
     !!meta &&
     meta.v6Len === rawV6.length &&
-    meta.v6UpdatedAt === parsedV6?.lastUpdated;
+    meta.v6UpdatedAt === parsedV6?.lastUpdated &&
+    (!meta.v6Hash || meta.v6Hash === cyrb53(rawV6));
 
   const canUseSharded =
     shardedSubjects !== null &&
     (!rawV6 || (v6Untouched && (meta!.dirtyV6 === true || (parsedV6?.subjects?.length ?? 0) === shardedSubjects.length)));
 
   if (canUseSharded && meta) {
-    const { subjectIds: _ids, dirtyV6: _d, v6Len: _l, v6UpdatedAt: _u, ...metaRest } = meta;
+    const { subjectIds: _ids, dirtyV6: _d, v6Len: _l, v6Hash: _h, v6UpdatedAt: _u, ...metaRest } = meta;
     return withDefaults(defaultState, {
       ...metaRest,
       subjects: shardedSubjects,
@@ -101,6 +105,7 @@ export function loadShardedAppState(defaultState: AppState, storage: StorageLike
       persistAllShards(next, storage, {
         dirtyV6: false,
         v6Len: rawV6?.length,
+        v6Hash: rawV6 ? cyrb53(rawV6) : undefined,
         v6UpdatedAt: parsedV6.lastUpdated,
       });
     }
@@ -134,7 +139,7 @@ export function persistAllShards(
 export function syncShardedDiff(
   prevSubjects: Subject[],
   nextState: AppState,
-  metaStamp: { v6Len?: number; v6UpdatedAt?: string },
+  metaStamp: { v6Len?: number; v6Hash?: string; v6UpdatedAt?: string },
   storage: StorageLike = defaultStorage(),
 ): string[] {
   const prevById = new Map<string, Subject>();
@@ -168,6 +173,7 @@ export function syncShardedDiff(
   writeMeta(storage, buildMeta(nextState, orderedIds, {
     dirtyV6: true,
     v6Len: metaStamp.v6Len,
+    v6Hash: metaStamp.v6Hash,
     v6UpdatedAt: metaStamp.v6UpdatedAt,
   }));
   return orderedIds;
@@ -178,7 +184,7 @@ export function materializeMonolithicTracker(
   state: AppState,
   subjectIds: string[],
   storage: StorageLike = defaultStorage(),
-): { v6Len?: number; v6UpdatedAt?: string } {
+): { v6Len?: number; v6Hash?: string; v6UpdatedAt?: string } {
   const serialized = JSON.stringify(state);
   try {
     storage.setItem(MONOLITHIC_TRACKER_KEY, serialized);
@@ -186,14 +192,16 @@ export function materializeMonolithicTracker(
     reportStorageWriteFailure(MONOLITHIC_TRACKER_KEY, err);
     return {};
   }
+  const v6Hash = cyrb53(serialized);
   const stamp = {
     dirtyV6: false,
     v6Len: serialized.length,
+    v6Hash,
     v6UpdatedAt: state.lastUpdated,
   };
   writeMeta(storage, buildMeta(state, subjectIds, stamp));
   notifyLocalChange(MONOLITHIC_TRACKER_KEY);
-  return { v6Len: serialized.length, v6UpdatedAt: state.lastUpdated };
+  return { v6Len: serialized.length, v6Hash, v6UpdatedAt: state.lastUpdated };
 }
 
 /** Subject slices left behind by a subject another device deleted must not linger in storage. */
@@ -236,7 +244,7 @@ export function useSubjectAppState(defaultState: AppState): [AppState, (v: AppSt
   const rehydratedRef = useRef<AppState | null>(null);
   const prevSubjectsRef = useRef<Subject[]>(state.subjects);
   const orderedIdsRef = useRef<string[]>(state.subjects.map(s => s.id).filter(Boolean));
-  const metaStampRef = useRef<{ v6Len?: number; v6UpdatedAt?: string } | null>(null);
+  const metaStampRef = useRef<{ v6Len?: number; v6Hash?: string; v6UpdatedAt?: string } | null>(null);
 
   const dirtyShardsRef = useRef(false);
   const dirtyV6Ref = useRef(false);
@@ -246,7 +254,7 @@ export function useSubjectAppState(defaultState: AppState): [AppState, (v: AppSt
   const getMetaStamp = useCallback(() => {
     if (metaStampRef.current === null) {
       const meta = safeParseJson<TrackerMeta>(localStorage.getItem(TRACKER_META_KEY));
-      metaStampRef.current = { v6Len: meta?.v6Len, v6UpdatedAt: meta?.v6UpdatedAt };
+      metaStampRef.current = { v6Len: meta?.v6Len, v6Hash: meta?.v6Hash, v6UpdatedAt: meta?.v6UpdatedAt };
     }
     return metaStampRef.current;
   }, []);

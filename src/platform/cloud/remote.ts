@@ -1,14 +1,26 @@
 /**
  * Remote data access for the sync engine — every call is a Postgres function
  * (see supabase/schema.sql) that works only on the signed-in user's own rows.
- * Same contract the old Node server had: pull (incremental), push with a base
- * version (conflict → 409 → merge → retry), restore points, wipe.
+ * Transparently decodes compressed (`gzip-b64-v1`) and chunked (`<key>.__c.<i>`)
+ * sections so callers always work with logical section values.
  */
 import { CloudError, toCloudError } from './http';
 import { getSupabase } from './supabase';
 import { getDeviceIdentity } from './device';
+import {
+  DEFAULT_SERVER_LIMITS,
+  decodeSectionEnvelope,
+  isChunkKey,
+  isCodecEnvelope,
+  normalizeServerLimits,
+  parentKeyOfChunk,
+  type ServerLimits,
+} from './payloadCodec.mjs';
 
-export interface RemoteSectionMeta { hash: string; updatedAt: string; deviceId?: string | null }
+export type { ServerLimits } from './payloadCodec.mjs';
+
+export interface RemoteSectionMeta { hash: string; updatedAt: string; deviceId?: string | null; bytes?: number }
+export interface RemoteRejectedItem { key: string; reason: string; bytes?: number; limit?: number }
 export interface RemoteDoc {
   version: number;
   updatedAt: string;
@@ -16,18 +28,42 @@ export interface RemoteDoc {
   data: Record<string, unknown>;
   changedKeys?: string[];
   bytes?: number;
+  limits?: ServerLimits;
+  /** Logical keys currently stored on the server in a compressed/chunked envelope. */
+  compressedKeys?: string[];
+  /** Logical key → chunk keys currently present in `sections`. */
+  ownedChunks?: Record<string, string[]>;
 }
 export interface PushResult {
   version: number;
   updatedAt: string;
   sections: Record<string, RemoteSectionMeta>;
   applied: string[];
-  rejected?: Array<{ key: string; reason: string }>;
+  rejected?: RemoteRejectedItem[];
   unchanged?: boolean;
+  bytes?: number;
+  limits?: ServerLimits;
 }
 export interface RevisionRow { version: number; at: string; deviceId: string | null; keys: string[]; bytes: number }
 
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 45_000;
+
+let cachedLimits: ServerLimits = { ...DEFAULT_SERVER_LIMITS };
+
+export function getServerLimits(): ServerLimits {
+  return cachedLimits;
+}
+
+export function updateServerLimits(raw: unknown): ServerLimits {
+  if (raw && typeof raw === 'object') {
+    cachedLimits = normalizeServerLimits(raw);
+  }
+  return cachedLimits;
+}
+
+export function resetServerLimits(): void {
+  cachedLimits = { ...DEFAULT_SERVER_LIMITS };
+}
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const controller = new AbortController();
@@ -44,6 +80,89 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   }
 }
 
+/** Fetch specific chunk rows directly (protected by RLS: `sync_sections: read own`). */
+export async function fetchChunkRows(keys: string[]): Promise<Record<string, unknown>> {
+  if (!keys.length) return {};
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const sb = await getSupabase();
+    const { data, error } = await sb
+      .from('sync_sections')
+      .select('key, value')
+      .in('key', keys)
+      .abortSignal(controller.signal);
+    if (error) throw toCloudError(error);
+    const out: Record<string, unknown> = {};
+    for (const row of data ?? []) {
+      if (row && typeof row.key === 'string') out[row.key] = row.value;
+    }
+    return out;
+  } catch (err) {
+    throw toCloudError(err);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Collects `logicalKey -> [chunkKeys...]` from server section metadata. */
+export function mapOwnedChunks(sections: Record<string, RemoteSectionMeta> | undefined): Record<string, string[]> {
+  const owned: Record<string, string[]> = {};
+  if (!sections) return owned;
+  for (const key of Object.keys(sections)) {
+    const parent = parentKeyOfChunk(key);
+    if (!parent) continue;
+    (owned[parent] ??= []).push(key);
+  }
+  return owned;
+}
+
+/**
+ * Decodes any compressed/chunked logical sections inside a raw RPC payload,
+ * stripping internal `.__c.<i>` rows from `data` / `changedKeys` while keeping
+ * `sections` untouched so incremental `p_have` stays exact.
+ */
+async function hydrateRemoteDoc(raw: RemoteDoc): Promise<RemoteDoc> {
+  if (raw.limits) updateServerLimits(raw.limits);
+  const rawData = raw.data ?? {};
+  const ownedChunks = mapOwnedChunks(raw.sections);
+  const decodedData: Record<string, unknown> = {};
+  const compressedKeys: string[] = [];
+
+  for (const [key, value] of Object.entries(rawData)) {
+    if (isChunkKey(key)) continue;
+    if (isCodecEnvelope(value)) {
+      compressedKeys.push(key);
+      const decoded = await decodeSectionEnvelope(key, value, async neededKeys => {
+        const rows: Record<string, unknown> = {};
+        const missing: string[] = [];
+        for (const ck of neededKeys) {
+          if (ck in rawData) rows[ck] = rawData[ck];
+          else missing.push(ck);
+        }
+        if (missing.length > 0) {
+          const fetched = await fetchChunkRows(missing);
+          Object.assign(rows, fetched);
+        }
+        return rows;
+      });
+      decodedData[key] = decoded;
+    } else {
+      decodedData[key] = value;
+    }
+  }
+
+  const changedKeys = (raw.changedKeys ?? []).filter(k => !isChunkKey(k));
+  return {
+    ...raw,
+    data: decodedData,
+    changedKeys,
+    limits: raw.limits ? normalizeServerLimits(raw.limits) : cachedLimits,
+    compressedKeys,
+    ownedChunks,
+  };
+}
+
 /** "key:hash,key:hash" (the engine's format) → { key: hash } */
 function parseHave(have: string): Record<string, string> | null {
   const out: Record<string, string> = {};
@@ -54,8 +173,9 @@ function parseHave(have: string): Record<string, string> | null {
   return Object.keys(out).length ? out : null;
 }
 
-export function pullDoc(have: string): Promise<RemoteDoc> {
-  return rpc<RemoteDoc>('sync_pull', { p_have: have ? parseHave(have) : null });
+export async function pullDoc(have: string): Promise<RemoteDoc> {
+  const raw = await rpc<RemoteDoc>('sync_pull', { p_have: have ? parseHave(have) : null });
+  return hydrateRemoteDoc(raw);
 }
 
 export async function pushDoc(body: {
@@ -63,16 +183,34 @@ export async function pushDoc(body: {
   sections: Record<string, { value: unknown; updatedAt: string }>;
   deletions: string[];
 }): Promise<PushResult> {
-  const res = await rpc<PushResult & { conflict?: boolean }>('sync_push', {
+  const res = await rpc<PushResult & { conflict?: boolean; data?: Record<string, unknown>; changedKeys?: string[] }>('sync_push', {
     p_base_version: body.baseVersion,
     p_sections: body.sections,
     p_deletions: body.deletions,
     p_device_id: getDeviceIdentity().id,
   });
+  if (res.limits) updateServerLimits(res.limits);
   if (res.conflict) {
-    throw new CloudError('Another device saved changes first. Merging…', 'version_conflict', 409, res as unknown as Record<string, unknown>);
+    const conflictDoc = await hydrateRemoteDoc({
+      version: res.version,
+      updatedAt: res.updatedAt,
+      sections: res.sections ?? {},
+      data: res.data ?? {},
+      changedKeys: res.changedKeys ?? [],
+      bytes: res.bytes,
+      limits: res.limits,
+    });
+    throw new CloudError(
+      'Another device saved changes first. Merging…',
+      'version_conflict',
+      409,
+      conflictDoc as unknown as Record<string, unknown>,
+    );
   }
-  return res;
+  return {
+    ...res,
+    limits: res.limits ? normalizeServerLimits(res.limits) : cachedLimits,
+  };
 }
 
 export async function listRevisions(): Promise<RevisionRow[]> {
@@ -80,8 +218,9 @@ export async function listRevisions(): Promise<RevisionRow[]> {
   return res.revisions ?? [];
 }
 
-export function restoreRevisionRemote(version: number): Promise<RemoteDoc> {
-  return rpc<RemoteDoc>('sync_restore', { p_version: version, p_device_id: getDeviceIdentity().id });
+export async function restoreRevisionRemote(version: number): Promise<RemoteDoc> {
+  const raw = await rpc<RemoteDoc>('sync_restore', { p_version: version, p_device_id: getDeviceIdentity().id });
+  return hydrateRemoteDoc(raw);
 }
 
 export async function wipeRemote(): Promise<void> {

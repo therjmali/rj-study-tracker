@@ -1,5 +1,23 @@
 # Changelog
 
+## 23.3.0 — Cloud Sync Scale, `section_too_large` Immunity, Media Optimizer & Diagnostics
+
+**☁️ Eliminates `section_too_large` & scales cloud sync seamlessly**
+- **Automatic transparent compression & 2-phase chunking (`payloadCodec.mjs`, `remote.ts`, `syncEngine.ts`):** Sections within the server's safe plain-JSON limit stay plain JSON for full backward compatibility. Sections that exceed the limit (or are rejected with `section_too_large` / HTTP `413`) automatically compress via `fflate` gzip (`gzip-b64-v1`, typically 8–12× smaller — turning a 4.5 MB `nursing-tracker-v6` into ~400 KB) and, if even compressed data exceeds the safe chunk threshold, upload in safe 2-phase chunks (`<key>.__c.<i>`) before updating the manifest. Checksum-verified decoding runs transparently on pull, `409` conflict retry, revision restore, and cloud backup export, and sections automatically self-heal back to plain JSON once safely under limit.
+- **Device-only attachment payloads never bloat sync (`payloadCodec.mjs`, `syncEngine.ts`, `TopicAttachments.tsx`):** Inline `data:` URLs inside `topic.attachments` are kept strictly on the device (metadata still syncs so other devices show `"Stored on another device"` cleanly instead of broken links), preventing multi-MB PDFs/images from ever breaking `nursing-tracker-v6`.
+- **Upgraded Supabase schema & idempotent migration (`supabase/migrations/20261220_sync_scale_and_safety.sql`, `supabase/schema.sql`):** Raises limits (`max_section` 4 MB → 16 MB, `max_account` 12 MB → 64 MB, `max_count` 40 → 200), fixes the quota double-counting bug when updating existing sections, adds cached `bytes` columns on `sync_sections` and `sync_revisions` for instant polls and revision lists, caps per-account revision history at 48 MB (keeping at least the 3 newest snapshots), and returns live `limits` + `bytes`/`limit` rejection metadata. Works immediately even before the SQL migration is run.
+
+**🛡️ 360° sync engine & storage reliability fixes**
+- **Non-looping partial rejection handling (`syncEngine.ts`, `sections.ts`):** Accepted sections still commit their server `version` and hashes even if another section is rejected, while a fingerprint circuit breaker stops 45 s background polls from repeatedly uploading unchanged oversized sections.
+- **Race, timeout & conflict fixes (`http.ts`, `syncEngine.ts`, `subjectStore.ts`, `cloudExport.ts`, `CloudGate.tsx`, `CloudDataManager.tsx`):** Checks abort/timeout before `status === 0` so timeouts are never misreported as offline; maps HTTP `413` (`payload_too_large`), Postgres `57014` (`statement timeout`, retryable), and `54000` (`section_too_large`); deletes removed sections properly during `409` conflict retries; guards `restoreRevision` and `wipeCloudCopy` against concurrent syncs; adds a `v6Hash` check in `subjectStore.ts` to detect same-length/same-timestamp cloud merges; flushes pending writes before `compareDeviceWithCloud`; keeps `pendingKeys` honest during settle syncs; fixes `"Decide later"` in `CloudGate.tsx`; and updates `CloudDataManager.tsx` to sum all synced sections and notify/rehydrate on clear.
+- **Lighter media uploads (`files.ts`, `upload.ts`, `AddSubjectSheet.tsx`, `CreateFolderSheet.tsx`, `ExamCountdown.tsx`, `ReminderForm.tsx`, `QuotesManager.tsx`):** Compresses synced media uploads cleanly (especially data-URL fallbacks when no service worker controller is active), aligns `AddSubjectSheet` validation message (`5 MB`), and adds 5 MB guards to reminder and quote uploads.
+
+**✨ Cloud Sync Center diagnostics & one-tap recovery (`SyncCenter.tsx`, `StatusStrip.tsx`, `mediaOptimizer.ts`)**
+- **Cloud storage health meter:** Expandable per-section breakdown with live quota bars, `gzip` indicator, heaviest subjects list, and accurate Supabase security details (`TLS/HTTPS · Supabase Auth · per-user Row-Level Security`).
+- **Actionable rejection recovery card:** Shows exact section size vs limit, embedded image/attachment breakdown, one-tap **Optimize images & sync** (takes a safety copy first; shrinks only oversized `>120 KB` inline images), and **Compress & sync now**. Clearer status summary in `StatusStrip` (no longer truncating `(section_too_large)`).
+
+**🧪 Tests:** new `cloud-codec.test.mjs` (9 tests) and `sync-scale.test.tsx` (6 real-engine tests against a strict 4 MB/12 MB/40-section Postgres-like server).
+
 ## 23.2.0 — Silent Background Sync (no more restarts), Faster Server & Safer Sign-in
 
 **🔄 Cloud data now arrives in the background — the app never restarts**

@@ -8,6 +8,8 @@ import type { AppState, UserSettings, HistoryEntry, TrashItem, Reminder, DbStudy
 import { formatStudyTime, getUnifiedTotalMinutes } from '../../lib/utils';
 import GlowCard from '../shared/GlowCard';
 import { flushAllLocalStorage } from '../../hooks/useLocalStorage';
+import { notifyLocalChange, rehydrateApp } from '../../platform/cloud/changeBus';
+import { totalLocalBytes } from '../../platform/cloud/sections';
 
 interface Props {
   appState: AppState;
@@ -98,13 +100,12 @@ export default function CloudDataManager({ appState, settings, history, trash, r
   ], [subjects, dailyLogs, settings, history, trash, reminders, totalTopics, doneTopics]);
 
   const totalSize = useMemo(() => {
-    const keys = ['nursing-tracker-v6', 'nursing-settings-v2', 'nursing-history-v1', 'nursing-trash-v1', 'nursing-reminders-v1', 'nursetrack-todos', 'nursing-gamification-v2', 'nursing-store-v1', 'nursing-coins-v1', 'nursetrack-calendar-notes', 'nursetrack-ticker-prefs'];
-    let total = 0;
-    keys.forEach(k => { try { const v = localStorage.getItem(k); if (v) total += new Blob([v]).size; } catch {} });
+    flushAllLocalStorage();
+    const total = totalLocalBytes();
     if (total < 1024) return `${total} B`;
     if (total < 1024 * 1024) return `${(total / 1024).toFixed(1)} KB`;
     return `${(total / (1024 * 1024)).toFixed(2)} MB`;
-  }, []);
+  }, [subjects, dailyLogs, settings, history, trash, reminders]);
 
   const exportCategory = (cat: DataCategory) => {
     try {
@@ -123,6 +124,8 @@ export default function CloudDataManager({ appState, settings, history, trash, r
     if (!deleteTarget) return;
     try {
       localStorage.removeItem(deleteTarget.lsKey);
+      rehydrateApp([deleteTarget.lsKey]);
+      notifyLocalChange(deleteTarget.lsKey);
       toast.success(`🗑️ ${deleteTarget.title} data cleared`);
     } catch { toast.error('Failed to clear'); }
     setDeleteTarget(null);

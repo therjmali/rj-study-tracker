@@ -78,7 +78,7 @@ export default function CreateFolderSheet({ open, onClose, onSave, editFolder, o
     if (file.size > 10 * 1024 * 1024) { toast.error('Image must be under 10MB'); return; }
     setUploading(true);
     try {
-      const { url } = await upload(file);
+      const { url } = await upload(file, { purpose: 'media' });
       setCoverImage(url);
       toast.success('Cover image uploaded!');
     } catch {
@@ -94,7 +94,7 @@ export default function CreateFolderSheet({ open, onClose, onSave, editFolder, o
     if (file.size > 2 * 1024 * 1024) { toast.error('Icon must be under 2MB'); return; }
     setUploadingIcon(true);
     try {
-      const { url } = await upload(file);
+      const { url } = await upload(file, { purpose: 'media', maxEdge: 512 });
       setCustomIconUrl(url);
       setIcon(url); // Store URL as icon
       toast.success('Custom icon uploaded!');

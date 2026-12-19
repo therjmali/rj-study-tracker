@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, ArrowLeft, ArrowUpFromLine, Cloud, CloudOff, Download, HardDrive, History, Loader2, Lock, Laptop, LogOut, Pencil, RefreshCw, RotateCcw, ShieldCheck, Smartphone, Trash2, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowUpFromLine, ChevronDown, Cloud, CloudOff, Download, HardDrive, History, Loader2, Lock, Laptop, LogOut, Pencil, RefreshCw, RotateCcw, ShieldCheck, Smartphone, Sparkles, Trash2, WifiOff, X } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Switch } from '@project/components/ui/switch';
@@ -28,11 +28,12 @@ import {
 import { getCloudEndpoint } from '../../platform/cloud/config';
 import { getDeviceIdentity, renameDevice } from '../../platform/cloud/device';
 import {
-  clearConflicts, fetchRevisions, pullCloudOverDevice, pushDeviceOverCloud,
+  analyzeCloudPayload, clearConflicts, compactEmbeddedMedia, fetchRevisions, pullCloudOverDevice, pushDeviceOverCloud,
   requestFullPull, resolveFirstSync, restoreRevision, Revision, setAutoSync,
-  syncNow, useSyncState, wipeCloudCopy, listSafetyCopies, restoreSafetyCopy, deleteSafetyCopy, SafetyCopy,
+  syncNow, syncNowForceCompress, useSyncState, wipeCloudCopy, listSafetyCopies, restoreSafetyCopy, deleteSafetyCopy, SafetyCopy,
 } from '../../platform/cloud/syncEngine';
-import { DEVICE_ONLY_KEYS, totalLocalBytes } from '../../platform/cloud/sections';
+import { DEVICE_ONLY_KEYS, SYNC_SECTION_MAP } from '../../platform/cloud/sections';
+import { formatSyncBytes } from '../../platform/cloud/payloadCodec.mjs';
 import { formatAttachmentBytes, summarizeLocalAttachments } from '../../lib/attachments';
 import { useAuth } from '../../platform/auth';
 import CloudDataManager from './CloudDataManager';
@@ -120,6 +121,42 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
   const [pwConfirm, setPwConfirm] = useState('');
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwBusy, setPwBusy] = useState(false);
+  const [storageOpen, setStorageOpen] = useState(false);
+  const [optimizing, setOptimizing] = useState(false);
+
+  const sizeReport = useMemo(() => {
+    void sync.lastSyncAt;
+    void sync.version;
+    void sync.pendingKeys.length;
+    void sync.serverLimits;
+    return analyzeCloudPayload();
+  }, [sync.lastSyncAt, sync.version, sync.pendingKeys.length, sync.serverLimits]);
+
+  const handleOptimizeImages = async () => {
+    setOptimizing(true);
+    try {
+      const res = await compactEmbeddedMedia();
+      if (res.imagesShrunk === 0) {
+        toast.info('No oversized embedded images found. Try "Compress & sync" instead.');
+      } else {
+        const msg = `Shrunk ${res.imagesShrunk} image${res.imagesShrunk === 1 ? '' : 's'} — saved ${formatSyncBytes(res.savedBytes)}`;
+        if (res.synced && !res.synced.ok && res.synced.error) {
+          toast.warning(`${msg}, but sync still needs attention: ${res.synced.error}`);
+        } else {
+          toast.success(msg);
+        }
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not optimize images');
+    } finally {
+      setOptimizing(false);
+    }
+  };
+
+  const handleForceCompressSync = () => run('compress-sync', async () => {
+    const result = await syncNowForceCompress();
+    if (!result.ok && result.error) throw new Error(result.error);
+  }, 'Compressed & synced');
 
   const subjects = appState.subjects;
   const localAttachments = useMemo(() => summarizeLocalAttachments(subjects), [subjects]);
@@ -413,9 +450,9 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                     <div className="flex-1 min-w-0">
                       <p className="text-[13px] font-bold text-foreground">{statusCopy.label}</p>
                       <p className="text-[10.5px] text-muted-foreground mt-0.5">
-                        Last sync {relativeTime(sync.lastSyncAt)} · cloud version {sync.version} · {bytesLabel(totalLocalBytes())} on this device
+                        Last sync {relativeTime(sync.lastSyncAt)} · cloud version {sync.version} · {bytesLabel(sizeReport.totalRawBytes)} / {bytesLabel(sizeReport.accountLimitBytes)} quota
                       </p>
-                      {sync.error && <p className="text-[10.5px] text-destructive font-semibold mt-1">{sync.error}</p>}
+                      {sync.error && sync.rejectedSections.length === 0 && <p className="text-[10.5px] text-destructive font-semibold mt-1">{sync.error}</p>}
                       {cloud.offlineNotice && !sync.error && <p className="text-[10.5px] text-chart-4 font-semibold mt-1">{cloud.offlineNotice}</p>}
                     </div>
                     <Button
@@ -426,6 +463,77 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                       Sync now
                     </Button>
                   </div>
+
+                  {sync.rejectedSections.length > 0 && (
+                    <div className="mt-3 rounded-xl border border-destructive/30 bg-destructive/8 p-3 space-y-2.5" data-testid="sync-rejected-card">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[11px] font-bold text-destructive">
+                            {sync.rejectedSections.length === 1
+                              ? `${sync.rejectedSections[0].label} couldn't upload yet`
+                              : `${sync.rejectedSections.length} sections couldn't upload yet`}
+                          </p>
+                          <div className="mt-1 space-y-1">
+                            {sync.rejectedSections.map(rej => (
+                              <p key={rej.key} className="text-[10px] text-foreground/90 leading-relaxed">
+                                <span className="font-mono font-semibold">{rej.key}</span> — {rej.message}
+                              </p>
+                            ))}
+                          </div>
+                          {(sizeReport.totalInlineAttachmentBytes > 0 || sizeReport.totalInlineImageBytes > 0) && (
+                            <p className="text-[10px] text-muted-foreground mt-1.5 leading-relaxed">
+                              Found{' '}
+                              {sizeReport.totalInlineImageBytes > 0 && <strong className="text-foreground">{formatSyncBytes(sizeReport.totalInlineImageBytes)} embedded images</strong>}
+                              {sizeReport.totalInlineImageBytes > 0 && sizeReport.totalInlineAttachmentBytes > 0 && ' · '}
+                              {sizeReport.totalInlineAttachmentBytes > 0 && <strong className="text-foreground">{formatSyncBytes(sizeReport.totalInlineAttachmentBytes)} device-only attachment blobs</strong>}
+                              {' '}(kept safe on this device).
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {sizeReport.totalInlineImageBytes > 120_000 && (
+                          <Button
+                            size="sm"
+                            onClick={handleOptimizeImages}
+                            disabled={optimizing || busy !== null || sync.phase === 'syncing'}
+                            className="h-8 rounded-lg text-[10.5px] font-bold gap-1.5"
+                          >
+                            {optimizing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                            Optimize images &amp; sync
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={handleForceCompressSync}
+                          disabled={optimizing || busy !== null || sync.phase === 'syncing'}
+                          className="h-8 rounded-lg text-[10.5px] font-bold gap-1.5"
+                        >
+                          {busy === 'compress-sync' ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                          Compress &amp; sync now
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setStorageOpen(true)}
+                          className="h-8 rounded-lg text-[10.5px] font-bold"
+                        >
+                          Inspect sizes
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {sync.compressedKeys.length > 0 && sync.rejectedSections.length === 0 && (
+                    <div className="mt-3 rounded-xl border border-primary/20 bg-primary/6 px-3 py-2 flex items-start gap-2">
+                      <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                      <p className="text-[10px] text-muted-foreground leading-relaxed">
+                        <strong className="text-foreground">Compressed sync active</strong> for {sync.compressedKeys.length} large section{sync.compressedKeys.length === 1 ? '' : 's'} — uploads stay fast and under the server limit. Keep all your other devices updated to the latest app version.
+                      </p>
+                    </div>
+                  )}
 
                   {sync.pendingKeys.length > 0 && (
                     <div className="mt-3 rounded-xl border border-chart-4/25 bg-chart-4/8 px-3 py-2">
@@ -498,6 +606,99 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                 </div>
               </div>
 
+              {/* Cloud storage health & section breakdown */}
+              <div className="rounded-2xl border border-border/15 bg-card/25 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setStorageOpen(v => !v)}
+                  aria-expanded={storageOpen}
+                  className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-muted/10 transition-colors"
+                >
+                  <HardDrive className="w-4 h-4 text-primary shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[12px] font-bold text-foreground">Cloud storage health</p>
+                      <span className="text-[10px] font-mono font-semibold text-muted-foreground">
+                        {formatSyncBytes(sizeReport.totalWireCandidateBytes)} / {formatSyncBytes(sizeReport.accountLimitBytes)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full rounded-full bg-muted/40 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          sizeReport.accountPct >= 85 ? 'bg-destructive' : sizeReport.accountPct >= 60 ? 'bg-chart-4' : 'bg-secondary'
+                        }`}
+                        style={{ width: `${Math.min(100, Math.max(2, (sizeReport.totalWireCandidateBytes / Math.max(1, sizeReport.accountLimitBytes)) * 100))}%` }}
+                      />
+                    </div>
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      Per-section limit: {formatSyncBytes(sizeReport.sectionLimitBytes)} · tap to inspect breakdown
+                    </p>
+                  </div>
+                  <ChevronDown className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform ${storageOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {storageOpen && (
+                  <div className="border-t border-border/10 px-4 py-3 space-y-3">
+                    <div className="space-y-2">
+                      {sizeReport.items.slice(0, 8).map(item => {
+                        const isCompressed = sync.compressedKeys.includes(item.key);
+                        const barPct = Math.min(100, Math.max(1, (item.wireCandidateBytes / Math.max(1, item.limitBytes)) * 100));
+                        const barTone = item.pctOfLimit >= 85 ? 'bg-destructive' : item.pctOfLimit >= 60 ? 'bg-chart-4' : 'bg-primary';
+                        return (
+                          <div key={item.key} className="space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                              <span className="truncate font-semibold text-foreground flex items-center gap-1.5">
+                                {SYNC_SECTION_MAP[item.key]?.label ?? item.key}
+                                {isCompressed && (
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">gzip</span>
+                                )}
+                              </span>
+                              <span className="font-mono text-muted-foreground shrink-0">
+                                {formatSyncBytes(item.wireCandidateBytes)}
+                                {item.wireCandidateBytes !== item.rawBytes && (
+                                  <span className="text-[10px] opacity-70"> (from {formatSyncBytes(item.rawBytes)})</span>
+                                )}
+                              </span>
+                            </div>
+                            <div className="h-1 w-full rounded-full bg-muted/35 overflow-hidden">
+                              <div className={`h-full rounded-full ${barTone}`} style={{ width: `${barPct}%` }} />
+                            </div>
+                            {item.key === 'nursing-tracker-v6' && item.topSubjects.length > 0 && (
+                              <p className="text-[10px] text-muted-foreground truncate">
+                                Largest: {item.topSubjects.slice(0, 3).map(s => `${s.name} (${formatSyncBytes(s.bytes)})`).join(' · ')}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1 border-t border-border/10">
+                      {sizeReport.totalInlineImageBytes > 120_000 && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={handleOptimizeImages}
+                          disabled={optimizing || busy !== null || sync.phase === 'syncing'}
+                          className="h-8 rounded-lg text-[10.5px] font-bold gap-1.5"
+                        >
+                          {optimizing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                          Optimize embedded images
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleForceCompressSync}
+                        disabled={optimizing || busy !== null || sync.phase === 'syncing'}
+                        className="h-8 rounded-lg text-[10.5px] font-bold gap-1.5"
+                      >
+                        {busy === 'compress-sync' ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                        Compress &amp; sync
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Connection details */}
               <div className="rounded-2xl border border-border/15 bg-card/25 overflow-hidden">
                 <div className="px-4 py-3 border-b border-border/10">
@@ -507,7 +708,7 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                   <Row label="Server" value={getCloudEndpoint()} mono />
                   <Row label="This device" value={`${getDeviceIdentity().name} · ${getDeviceIdentity().platform}`} onEdit={() => { setDeviceName(getDeviceIdentity().name); setRenameOpen(true); }} />
                   <Row label="Signed in" value={cloud.session ? new Date(cloud.session.signedInAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—'} />
-                  <Row label="Security" value="HTTPS · password hashed with scrypt · rotating refresh tokens" />
+                  <Row label="Security" value="TLS/HTTPS · Supabase Auth · per-user Row-Level Security" />
                 </div>
                 <div className="grid grid-cols-2 gap-2 p-3">
                   <Button variant="outline" size="sm" onClick={() => { setPwError(null); setPwCurrent(''); setPwNew(''); setPwConfirm(''); setPasswordOpen(true); }} className="h-8 rounded-lg text-[10.5px] font-bold gap-1.5">

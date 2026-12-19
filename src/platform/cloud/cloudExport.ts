@@ -6,7 +6,9 @@ import { APP_VERSION } from '../../types';
 import { buildManifest, BACKUP_VERSION } from '../backupFormat';
 import { CATALOG_MAP, toRaw, type CatalogGroup } from '../dataCatalog';
 import { pullDoc } from './remote';
+import { flushPendingWrites } from './changeBus';
 import { SYNC_SECTIONS, fingerprint, loadBase, readAllLocalSections } from './sections';
+import { toWireSection } from './payloadCodec.mjs';
 import { deepEqual } from './merge3';
 import { listDevices } from './authStore';
 
@@ -80,6 +82,7 @@ export interface SectionRow {
 const bytes = (value: unknown, type: 'json' | 'string'): number => (value === undefined ? 0 : new TextEncoder().encode(toRaw({ type }, value)).length);
 
 export async function compareDeviceWithCloud(): Promise<{ rows: SectionRow[]; version: number; updatedAt: string }> {
+  flushPendingWrites();
   const [cloud, local, base, devices] = await Promise.all([
     fetchCloudSnapshot(),
     Promise.resolve(readAllLocalSections()),
@@ -88,8 +91,8 @@ export async function compareDeviceWithCloud(): Promise<{ rows: SectionRow[]; ve
   ]);
   const names = new Map<string, string>(devices.map(d => [d.id, d.name] as [string, string]));
   const rows: SectionRow[] = SYNC_SECTIONS.map(def => {
-    const l = local[def.key];
-    const r = cloud.data[def.key];
+    const l = local[def.key] !== undefined ? toWireSection(def.key, local[def.key]) : undefined;
+    const r = cloud.data[def.key] !== undefined ? toWireSection(def.key, cloud.data[def.key]) : undefined;
     const b = base[def.key];
     let state: SectionState;
     if (l === undefined && r === undefined) state = 'empty';

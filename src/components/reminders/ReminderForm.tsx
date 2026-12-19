@@ -60,7 +60,8 @@ export default function ReminderForm({ initial, onSave, onCancel }: Props) {
     try {
       for (const file of Array.from(files)) {
         if (!file.type.startsWith('image/')) { toast.error('Only images allowed'); continue; }
-        const { url } = await upload(file);
+        if (file.size > 5 * 1024 * 1024) { toast.error(`"${file.name}" must be under 5 MB`); continue; }
+        const { url } = await upload(file, { purpose: 'media' });
         setImages(prev => [...prev, { id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url: url, name: file.name }]);
       }
       toast.success('Image uploaded');

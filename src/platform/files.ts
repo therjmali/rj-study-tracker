@@ -55,15 +55,26 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
-/** Down-scale big raster images so photos of handwritten notes stay light. */
-async function optimiseImage(file: File): Promise<Blob> {
+export interface SaveFileOptions {
+  /** 'media' compresses aggressively (synced images); 'attachment' stays high-res (device-only notes/PDFs). */
+  purpose?: 'media' | 'attachment';
+  maxEdge?: number;
+  quality?: number;
+}
+
+/** Down-scale big raster images so photos stay light for local storage and cloud sync. */
+async function optimiseImage(file: File, opts: SaveFileOptions = {}, fallbackMode = false): Promise<Blob> {
   const compressible = /^image\/(jpeg|png|webp)$/.test(file.type);
-  if (!compressible || file.size < 350 * 1024) return file;
-  if (file.type === 'image/png' && file.size < 1.5 * 1024 * 1024) return file; // screenshots / icons
+  if (!compressible) return file;
+  const isMedia = opts.purpose === 'media';
+  const minBytes = fallbackMode && isMedia ? 60 * 1024 : isMedia ? 160 * 1024 : 350 * 1024;
+  if (file.size < minBytes) return file;
+  if (!isMedia && !fallbackMode && file.type === 'image/png' && file.size < 1.5 * 1024 * 1024) return file;
 
   try {
     const bitmap = await createImageBitmap(file);
-    const maxEdge = 1920;
+    const maxEdge = opts.maxEdge ?? (isMedia ? 1280 : 1920);
+    const quality = opts.quality ?? (isMedia ? 0.80 : 0.85);
     const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
     const w = Math.max(1, Math.round(bitmap.width * scale));
     const h = Math.max(1, Math.round(bitmap.height * scale));
@@ -76,7 +87,7 @@ async function optimiseImage(file: File): Promise<Blob> {
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(bitmap, 0, 0, w, h);
     bitmap.close?.();
-    const out = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/jpeg', 0.85));
+    const out = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/jpeg', quality));
     return out && out.size < file.size ? out : file;
   } catch {
     return file;
@@ -88,13 +99,17 @@ function swReady(): boolean {
 }
 
 /** Persist a file and return a URL that can be rendered or opened. */
-export async function saveFile(file: File): Promise<{ id: string; url: string; name: string; size: number; type: string }> {
-  const blob = await optimiseImage(file);
+export async function saveFile(
+  file: File,
+  opts: SaveFileOptions = {},
+): Promise<{ id: string; url: string; name: string; size: number; type: string }> {
+  const ready = swReady();
+  const blob = await optimiseImage(file, opts, !ready);
   const type = blob.type || file.type || 'application/octet-stream';
 
   // Without an active service worker (first visit, dev server, private mode)
   // there is nothing to serve /__files/ URLs, so fall back to a data URL.
-  if (!swReady()) {
+  if (!ready) {
     if (blob.size > MAX_FALLBACK_BYTES) {
       throw new Error('This file is large — reload the app once so offline storage is ready, then try again.');
     }

@@ -24,6 +24,7 @@ let lastToastAt = 0;
 export default function CloudGate() {
   const sync = useSyncState();
   const [busy, setBusy] = useState<'merge' | 'cloud' | 'device' | null>(null);
+  const [dismissedVersion, setDismissedVersion] = useState<number | null>(null);
 
   useEffect(() => {
     const onApplied = (event: Event) => {
@@ -59,7 +60,7 @@ export default function CloudGate() {
   return (
     <>
       <AnimatePresence>
-        {sync.needsChoice && (
+        {sync.needsChoice && dismissedVersion !== sync.needsChoice.remoteVersion && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-[300] bg-foreground/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-6"
@@ -126,7 +127,7 @@ export default function CloudGate() {
                   </button>
                 </div>
 
-                <Button variant="ghost" size="sm" onClick={() => setBusy(null)} className="w-full h-8 text-[10.5px] text-muted-foreground">
+                <Button variant="ghost" size="sm" onClick={() => { setBusy(null); setDismissedVersion(sync.needsChoice?.remoteVersion ?? null); }} className="w-full h-8 text-[10.5px] text-muted-foreground">
                   Decide later
                 </Button>
               </div>

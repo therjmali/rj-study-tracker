@@ -54,7 +54,15 @@ export default function StatusStrip({ onJump }: { onJump: (itemId: string) => vo
   } else if (sync.phase === 'syncing') {
     tiles.push({ id: 'cloud', tone: 'busy', icon: <Loader2 className={`${ic} animate-spin`} />, label: C, title: 'Syncing…', detail: 'Updating your devices', jump: 'cloudSync', pulse: true });
   } else if (sync.phase === 'error') {
-    tiles.push({ id: 'cloud', tone: 'bad', icon: <AlertTriangle className={ic} />, label: C, title: 'Sync problem', detail: sync.error?.slice(0, 40) || 'Tap for details', jump: 'cloudSync' });
+    const firstRej = sync.rejectedSections[0];
+    const detail = firstRej?.reason === 'section_too_large'
+      ? 'Section too large · tap to fix'
+      : firstRej?.reason === 'account_quota_exceeded'
+        ? 'Cloud quota full · tap to fix'
+        : firstRej?.reason === 'too_many_sections'
+          ? 'Section limit hit · tap to fix'
+          : sync.error?.slice(0, 48) || 'Tap for details';
+    tiles.push({ id: 'cloud', tone: 'bad', icon: <AlertTriangle className={ic} />, label: C, title: 'Sync problem', detail, jump: 'cloudSync' });
   } else if (!sync.online) {
     tiles.push({ id: 'cloud', tone: 'warn', icon: <CloudOff className={ic} />, label: C, title: 'Offline', detail: sync.pendingKeys.length ? `${sync.pendingKeys.length} change${sync.pendingKeys.length > 1 ? 's' : ''} waiting` : 'Saved on this device', jump: 'cloudSync' });
   } else if (sync.phase === 'paused') {

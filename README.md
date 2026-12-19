@@ -117,7 +117,7 @@ tag replaces the APK on that release instead of piling up builds.
 1. **Pull** `GET /v1/sync?have=…` — only sections whose server hash changed come back.
 2. **Merge** each changed section against the last synced copy (the base):
    unchanged side wins, both changed → merge per entity and per field.
-3. **Push** `POST /v1/sync { baseVersion, sections }`.
+3. **Push** `POST /v1/sync { baseVersion, sections }` (via Supabase RPC `sync_push`, keeping device-only `data:` attachment blobs local and automatically compressing/chunking oversized sections when needed via `gzip-b64-v1`).
    A concurrent push from another device returns `409` with the current document; the client
    merges and retries (up to four times) instead of overwriting.
 4. **Apply** to localStorage and swap the merged data into the running app in place (`rehydrateApp`) — no reload, so the open screen and the session survive; an edit made in that very instant is merged back in.

@@ -233,12 +233,13 @@ function AttachmentCard({ attachment, onDelete, onPreview }: { attachment: Topic
   const isImage = isImageFile(attachment.name);
   const isPdf = isPdfFile(attachment.name);
   const isTxt = isTxtFile(attachment.name);
+  const available = Boolean(attachment.url);
 
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       className="flex items-start gap-2.5 p-2.5 rounded-xl bg-muted/20 border border-border/10 group hover:border-border/30 transition-all">
       {/* Thumbnail / Icon */}
-      {isImage ? (
+      {isImage && available ? (
         <button onClick={onPreview} className="relative w-12 h-12 rounded-lg overflow-hidden bg-muted shrink-0 hover:opacity-80 transition-opacity group/thumb">
           <img src={attachment.url} alt={attachment.name} className="w-full h-full object-cover" loading="lazy" />
           <div className="absolute inset-0 bg-black/0 group-hover/thumb:bg-black/20 transition-colors flex items-center justify-center">
@@ -260,24 +261,27 @@ function AttachmentCard({ attachment, onDelete, onPreview }: { attachment: Topic
         <p className="text-xs font-bold text-foreground truncate">{attachment.name}</p>
         <p className="text-[10px] text-muted-foreground mt-0.5">
           {formatFileSize(attachment.size)} · {formatDate(attachment.uploadedAt)}
+          {!available && ' · Stored on another device'}
         </p>
-        {isTxt && <TxtPreview url={attachment.url} />}
+        {isTxt && available && <TxtPreview url={attachment.url} />}
       </div>
 
       {/* Actions */}
       <div className="flex items-center gap-1 shrink-0 pt-1">
-        {isPdf ? (
+        {isPdf && available ? (
           <a href={attachment.url} target="_blank" rel="noopener noreferrer"
             className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-all"
             title="Open PDF">
             <Eye className="w-3.5 h-3.5" />
           </a>
         ) : null}
-        <a href={attachment.url} download={attachment.name} target="_blank" rel="noopener noreferrer"
-          className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-all"
-          title="Download">
-          <Download className="w-3.5 h-3.5" />
-        </a>
+        {available && (
+          <a href={attachment.url} download={attachment.name} target="_blank" rel="noopener noreferrer"
+            className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-all"
+            title="Download">
+            <Download className="w-3.5 h-3.5" />
+          </a>
+        )}
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <button className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all" title="Delete">

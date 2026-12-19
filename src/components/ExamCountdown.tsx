@@ -194,7 +194,7 @@ function ImageUploadField({ label, helperText, value, onChange, placeholder }: {
       return;
     }
     try {
-      const { url } = await upload(file);
+      const { url } = await upload(file, { purpose: 'media' });
       onChange(url);
       toast.success('Image uploaded!');
     } catch {

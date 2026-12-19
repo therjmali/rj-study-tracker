@@ -116,10 +116,10 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) { toast.error('Please select an image file'); return; }
-    if (file.size > MAX_FILE_SIZE) { toast.error('Image must be under 2 MB'); return; }
+    if (file.size > MAX_FILE_SIZE) { toast.error('Image must be under 5 MB'); return; }
     setUploading(true);
     try {
-      const { url } = await upload(file);
+      const { url } = await upload(file, { purpose: 'media' });
       setImage(url);
       toast.success('📸 Image uploaded!');
     } catch { toast.error('Upload failed, try again'); }
@@ -132,7 +132,7 @@ export default function AddSubjectSheet({ open, onClose, onSave, editSubject }: 
     if (file.size > 2 * 1024 * 1024) { toast.error('Icon must be under 2MB'); return; }
     setUploadingIcon(true);
     try {
-      const { url } = await upload(file);
+      const { url } = await upload(file, { purpose: 'media', maxEdge: 512 });
       setCustomIconUrl(url);
       setIcon(url);
       toast.success('Custom icon uploaded!');

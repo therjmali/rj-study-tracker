@@ -3,7 +3,7 @@
  *
  * One loop, every 45 seconds and on every meaningful local edit:
  *
- *   pull (only sections that changed)  →  three-way merge  →  push  →  apply
+ *   pull (only sections that changed)  →  three-way merge  →  encode/compress/chunk  →  push  →  apply
  *
  * Guarantees
  * ----------
@@ -14,13 +14,21 @@
  *    every unresolved difference is preserved in the conflict list.
  *  • A push can never blind-overwrite another device: it must name the version
  *    it merged against (409 → merge → retry, up to four times).
- *  • Cloud data is swapped into the running app IN PLACE (rehydrateApp) — the app never reloads, so the screen,
- *    the open sheet and the signed-in session survive every background sync. An edit made in the very instant the
- *    merge lands is merged back in, never dropped.
+ *  • Device-only `data:` attachment URLs stay strictly on this device (metadata
+ *    still syncs), preventing multi-MB PDFs/photos from breaking cloud sync.
+ *  • Sections exceeding the server's safe plain-JSON limit are automatically
+ *    compressed (`gzip-b64-v1` via fflate) and, if still large, uploaded in safe
+ *    2-phase chunks (`<key>.__c.<i>`) so sync works even on the 4 MB schema.
+ *  • Permanent size/quota rejections never loop endlessly on 45 s polls; they
+ *    surface actionable diagnostics and commit all other healthy sections.
+ *  • Cloud data is swapped into the running app IN PLACE (rehydrateApp) — no reload.
  */
 import { useSyncExternalStore } from 'react';
 import { CloudError } from './http';
-import { pullDoc, pushDoc, listRevisions, restoreRevisionRemote, wipeRemote, type RemoteDoc } from './remote';
+import {
+  pullDoc, pushDoc, listRevisions, restoreRevisionRemote, wipeRemote,
+  type RemoteDoc, type RemoteRejectedItem, type RemoteSectionMeta,
+} from './remote';
 import { createPreMigrationBackup, deleteSafetyCopy, listSafetyCopies, markMigrationVerified, saveSafetyCopy } from './migrate';
 import { getSession } from './session';
 import { getCloudAuthState } from './authStore';
@@ -29,6 +37,24 @@ import { getDeviceIdentity } from './device';
 import { flushPendingWrites, notifyLocalChange, onLateEdit, onLocalChange, rehydrateApp, setSyncWriteGuard, type PendingEdit } from './changeBus';
 import { deepEqual, MergeConflict } from './merge3';
 import { mergeSections } from './mergeSections';
+import {
+  DEFAULT_SERVER_LIMITS,
+  TRACKER_KEY,
+  analyzeAllSections,
+  collectOptimizableImageUrls,
+  compactDataUrlMap,
+  encodeSectionForUpload,
+  extractLocalAttachmentUrls,
+  humanRejectionMessage,
+  isChunkKey,
+  normalizeServerLimits,
+  parentKeyOfChunk,
+  restoreLocalAttachmentUrls,
+  toWireSection,
+  type CloudSizeReport,
+  type ServerLimits,
+} from './payloadCodec.mjs';
+import { optimizeImageUrls } from './mediaOptimizer';
 import {
   SYNC_SECTION_MAP, SYNC_SECTIONS, SyncMeta,
   clearBase, clearMeta, fingerprint, loadBase, loadMeta, readAllLocalSections,
@@ -62,6 +88,15 @@ export interface SyncConflictRecord {
   remote?: unknown;
 }
 
+export interface SyncRejectedRecord {
+  key: string;
+  label: string;
+  reason: string;
+  message: string;
+  bytes?: number;
+  limit?: number;
+}
+
 export interface PendingChoice {
   localSections: number;
   remoteSections: number;
@@ -80,6 +115,10 @@ export interface SyncState {
   pendingKeys: string[];
   conflictCount: number;
   conflicts: SyncConflictRecord[];
+  rejectedSections: SyncRejectedRecord[];
+  compressedKeys: string[];
+  serverLimits: ServerLimits;
+  cloudBytes: number;
   error: string | null;
   online: boolean;
   autoSync: boolean;
@@ -93,6 +132,8 @@ const AUTOSYNC_KEY = 'rj-cloud-autosync-v1';
 const POLL_MS = 45_000;
 const LOCAL_DEBOUNCE_MS = 2500;
 const MAX_CONFLICTS = 40;
+const BYPASS_BLOCK_REASONS = new Set(['manual', 'optimize', 'force-compress', 'push-device', 'pull-cloud']);
+const SIZE_REJECTION_REASONS = new Set(['section_too_large', 'account_quota_exceeded', 'too_many_sections']);
 
 export interface SyncResult {
   ok: boolean;
@@ -101,6 +142,7 @@ export interface SyncResult {
   pushed?: string[];
   pulled?: string[];
   conflicts?: number;
+  rejected?: SyncRejectedRecord[];
   error?: string;
   skipped?: boolean;
 }
@@ -123,6 +165,8 @@ function readAutoSync(): boolean {
 const initialMeta = loadMeta();
 const initialConflicts = readConflicts();
 
+let serverLimits: ServerLimits = { ...DEFAULT_SERVER_LIMITS };
+
 let state: SyncState = {
   phase: !getSession() ? 'disabled' : readAutoSync() ? 'idle' : 'paused',
   endpoint: getCloudEndpoint(),
@@ -134,6 +178,10 @@ let state: SyncState = {
   pendingKeys: [],
   conflicts: initialConflicts,
   conflictCount: initialConflicts.length,
+  rejectedSections: [],
+  compressedKeys: initialMeta.compressedKeys ?? [],
+  serverLimits,
+  cloudBytes: 0,
   error: null,
   online: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
   autoSync: readAutoSync(),
@@ -178,6 +226,39 @@ export function clearConflicts(): void {
   persistConflicts([]);
 }
 
+/* ── wire normalization (device-only attachment URLs stay local) ─────── */
+
+function toWireSections(sections: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(sections)) {
+    if (v === undefined) continue;
+    out[k] = toWireSection(k, v);
+  }
+  return out;
+}
+
+function withRestoredAttachments(
+  sections: Record<string, unknown>,
+  localAttachmentUrls: Map<string, string>,
+): Record<string, unknown> {
+  if (localAttachmentUrls.size === 0 || sections[TRACKER_KEY] === undefined) return sections;
+  return {
+    ...sections,
+    [TRACKER_KEY]: restoreLocalAttachmentUrls(sections[TRACKER_KEY], localAttachmentUrls),
+  };
+}
+
+function mapOwnedChunks(sections: Record<string, RemoteSectionMeta> | undefined): Record<string, string[]> {
+  const owned: Record<string, string[]> = {};
+  if (!sections) return owned;
+  for (const key of Object.keys(sections)) {
+    const parent = parentKeyOfChunk(key);
+    if (!parent) continue;
+    (owned[parent] ??= []).push(key);
+  }
+  return owned;
+}
+
 /* ── local change detection ─────────────────────────────────────────── */
 
 export function getLocalPendingKeys(): string[] {
@@ -185,13 +266,14 @@ export function getLocalPendingKeys(): string[] {
   const local = readAllLocalSections();
   const pending: string[] = [];
   for (const def of SYNC_SECTIONS) {
-    const value = local[def.key];
+    const rawValue = local[def.key];
     const last = meta.localFingerprints[def.key];
-    if (value === undefined) {
+    if (rawValue === undefined) {
       if (last !== undefined) pending.push(def.key);
       continue;
     }
-    if (last === undefined || fingerprint(value) !== last) pending.push(def.key);
+    const wireValue = toWireSection(def.key, rawValue);
+    if (last === undefined || fingerprint(wireValue) !== last) pending.push(def.key);
   }
   return pending;
 }
@@ -200,6 +282,66 @@ function refreshPending(): void {
   const pending = getLocalPendingKeys();
   setState({ pendingKeys: pending });
   if (state.phase === 'synced' && pending.length > 0 && state.autoSync) setState({ phase: 'pending' });
+}
+
+/* ── diagnostics & one-tap image optimization ───────────────────────── */
+
+export function analyzeCloudPayload(): CloudSizeReport {
+  flushPendingWrites();
+  const local = readAllLocalSections();
+  return analyzeAllSections(local, serverLimits);
+}
+
+export interface MediaOptimizeSummary {
+  imagesShrunk: number;
+  bytesBefore: number;
+  bytesAfter: number;
+  savedBytes: number;
+  synced?: SyncResult;
+}
+
+/**
+ * Re-compresses oversized inline `data:image/*` (> 120 KB) inside synced sections
+ * (never touches text, notes, MCQs, progress, logs, or device-only attachments).
+ * Saves a safety copy first and triggers a cloud sync afterwards.
+ */
+export async function compactEmbeddedMedia(opts?: { maxEdge?: number; quality?: number }): Promise<MediaOptimizeSummary> {
+  flushPendingWrites();
+  const before = readAllLocalSections();
+  const beforeReport = analyzeAllSections(before, serverLimits);
+  const candidates = collectOptimizableImageUrls(before, 120_000);
+  if (candidates.length === 0) {
+    return { imagesShrunk: 0, bytesBefore: beforeReport.totalRawBytes, bytesAfter: beforeReport.totalRawBytes, savedBytes: 0 };
+  }
+
+  const { replacements, shrunkCount } = await optimizeImageUrls(candidates, {
+    maxEdge: opts?.maxEdge ?? 1280,
+    quality: opts?.quality ?? 0.78,
+  });
+  if (shrunkCount === 0) {
+    return { imagesShrunk: 0, bytesBefore: beforeReport.totalRawBytes, bytesAfter: beforeReport.totalRawBytes, savedBytes: 0 };
+  }
+
+  const session = getSession();
+  if (session) await saveSafetyCopy(session.user.id, 'pre-media-optimize', before);
+
+  const compacted = compactDataUrlMap(before, replacements);
+  const afterReport = analyzeAllSections(compacted, serverLimits);
+  const savedBytes = Math.max(0, beforeReport.totalRawBytes - afterReport.totalRawBytes);
+
+  const changedKeys = applySectionsToDevice(compacted);
+  if (changedKeys.length) rehydrateApp(changedKeys);
+
+  let synced: SyncResult | undefined;
+  if (session) synced = await syncNow('optimize');
+
+  return {
+    imagesShrunk: shrunkCount,
+    bytesBefore: beforeReport.totalRawBytes,
+    bytesAfter: afterReport.totalRawBytes,
+    savedBytes,
+    synced,
+  };
 }
 
 /* ── helpers ────────────────────────────────────────────────────────── */
@@ -243,6 +385,21 @@ function recordConflicts(key: string, conflicts: MergeConflict[]): SyncConflictR
   });
 }
 
+function formatRejections(raw: RemoteRejectedItem[]): SyncRejectedRecord[] {
+  return raw.map(item => {
+    const parent = parentKeyOfChunk(item.key) ?? item.key;
+    const def = SYNC_SECTION_MAP[parent];
+    return {
+      key: parent,
+      label: def?.label ?? parent,
+      reason: item.reason,
+      message: humanRejectionMessage(parent, item.reason, { bytes: item.bytes, limit: item.limit }),
+      bytes: item.bytes,
+      limit: item.limit,
+    };
+  });
+}
+
 function applySectionsToDevice(target: Record<string, unknown>, skip: ReadonlySet<string> = new Set()): string[] {
   const changed: string[] = [];
   setSyncWriteGuard(true);
@@ -274,11 +431,6 @@ function applySectionsToDevice(target: Record<string, unknown>, skip: ReadonlySe
 let lastSwap: { startedFrom: Record<string, unknown>; at: number } | null = null;
 const LATE_EDIT_WINDOW_MS = 15_000;
 
-/**
- * Merge edits that were on screen but not saved when cloud data landed into the data that now fills the screen.
- * Three-way: the device copy the sync started from is the common ancestor, the on-screen value is "mine", and what
- * is now on disk (the cloud merge) is "theirs". Returns the keys whose value changed (written, shown, to be uploaded).
- */
 function recoverEdits(
   edits: PendingEdit[],
   current: (key: string) => unknown,
@@ -304,7 +456,6 @@ function recoverEdits(
     recovered.push(edit.key);
   }
   if (recovered.length) {
-    // Write ONLY the recovered sections (everything else is skipped, never deleted), then show them.
     const skip = new Set(SYNC_SECTIONS.map(def => def.key).filter(key => !recovered.includes(key)));
     applySectionsToDevice(overlay, skip);
     rehydrateApp(recovered);
@@ -314,14 +465,6 @@ function recoverEdits(
   return { recovered, conflicts };
 }
 
-/**
- * Write the merged data to disk AND hand it to the running app, in one synchronous step (no await in between, so
- * no stale in-memory value can be saved over it). Returns the sections that changed.
- *
- * An edit that was on screen but not yet saved when the data landed comes back from the app as a "pending edit".
- * It is merged into the new data, written, and queued for upload — so the student's last keystroke is never lost
- * to a background sync.
- */
 function applyMergedToApp(
   merged: Record<string, unknown>,
   skip: ReadonlySet<string>,
@@ -335,20 +478,119 @@ function applyMergedToApp(
   return { applied, recovered, conflicts };
 }
 
-// An update React had queued but not rendered yet when the swap happened is discovered as the swap renders.
 onLateEdit(edit => {
   if (!lastSwap || Date.now() - lastSwap.at > LATE_EDIT_WINDOW_MS) return;
-  const { recovered, conflicts } = recoverEdits([edit], key => { const def = SYNC_SECTION_MAP[key]; return def ? readSectionValue(def) : undefined; }, lastSwap.startedFrom);
+  const { recovered, conflicts } = recoverEdits(
+    [edit],
+    key => { const def = SYNC_SECTION_MAP[key]; return def ? readSectionValue(def) : undefined; },
+    lastSwap.startedFrom,
+  );
   if (conflicts.length) persistConflicts([...conflicts, ...state.conflicts].slice(0, MAX_CONFLICTS));
   if (recovered.length) notifyLocalChange();
 });
 
 function remoteFromDoc(doc: RemoteDoc, base: Record<string, unknown>): Record<string, unknown> {
-  const remote: Record<string, unknown> = { ...base, ...(doc.data ?? {}) };
+  const remote: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(doc.data ?? {})) {
+    if (isChunkKey(key)) continue;
+    remote[key] = value;
+  }
   for (const key of doc.changedKeys ?? []) {
+    if (isChunkKey(key)) continue;
     if (!(key in (doc.data ?? {}))) delete remote[key];
   }
   return remote;
+}
+
+/* ── upload planner (plain / gzip-inline / 2-phase gzip-chunked) ────── */
+
+interface UploadPlan {
+  chunkRows: Record<string, { value: unknown; updatedAt: string }>;
+  manifestRows: Record<string, { value: unknown; updatedAt: string }>;
+  orphanDeletions: string[];
+  compressedNow: Set<string>;
+  logicalWireBytes: Record<string, number>;
+  logicalRawBytes: Record<string, number>;
+  preRejected: RemoteRejectedItem[];
+}
+
+function buildUploadPlan(
+  pendingLogical: Record<string, unknown>,
+  logicalDeletions: string[],
+  serverSections: Record<string, RemoteSectionMeta>,
+  wasCompressedSet: ReadonlySet<string>,
+  forceCompressKeys: ReadonlySet<string>,
+  limits: ServerLimits,
+  now: string,
+): UploadPlan {
+  const ownedChunks = mapOwnedChunks(serverSections);
+  const chunkRows: Record<string, { value: unknown; updatedAt: string }> = {};
+  const manifestRows: Record<string, { value: unknown; updatedAt: string }> = {};
+  const orphanDeletions = new Set<string>();
+  const compressedNow = new Set<string>();
+  const logicalWireBytes: Record<string, number> = {};
+  const logicalRawBytes: Record<string, number> = {};
+  const preRejected: RemoteRejectedItem[] = [];
+
+  for (const delKey of logicalDeletions) {
+    for (const ck of ownedChunks[delKey] ?? []) orphanDeletions.add(ck);
+  }
+
+  for (const [key, value] of Object.entries(pendingLogical)) {
+    const encoded = encodeSectionForUpload(key, value, {
+      limits,
+      forceCompress: forceCompressKeys.has(key),
+      wasCompressed: wasCompressedSet.has(key),
+    });
+    logicalWireBytes[key] = encoded.wireBytes;
+    logicalRawBytes[key] = encoded.rawEstBytes;
+
+    const newChunkKeys = Object.keys(encoded.chunks);
+    const oldChunkKeys = ownedChunks[key] ?? [];
+    const newChunkSet = new Set(newChunkKeys);
+    for (const oldCk of oldChunkKeys) {
+      if (!newChunkSet.has(oldCk)) orphanDeletions.add(oldCk);
+    }
+
+    if (encoded.mode !== 'plain') compressedNow.add(key);
+
+    if (encoded.mode === 'gzip-chunked') {
+      const projectedRows = new Set(Object.keys(serverSections));
+      for (const d of logicalDeletions) projectedRows.delete(d);
+      for (const d of orphanDeletions) projectedRows.delete(d);
+      projectedRows.add(key);
+      for (const ck of newChunkKeys) projectedRows.add(ck);
+
+      if (projectedRows.size > limits.maxSections) {
+        preRejected.push({
+          key,
+          reason: 'too_many_sections',
+          bytes: encoded.wireBytes,
+          limit: limits.maxSections,
+        });
+        // Never leave orphan deletions queued for a section we skipped.
+        for (const oldCk of oldChunkKeys) orphanDeletions.delete(oldCk);
+        continue;
+      }
+
+      for (const [ck, row] of Object.entries(encoded.chunks)) {
+        chunkRows[ck] = { value: row, updatedAt: now };
+      }
+      manifestRows[key] = { value: encoded.manifest, updatedAt: now };
+    } else {
+      manifestRows[key] = { value: encoded.manifest, updatedAt: now };
+    }
+  }
+
+  return {
+    chunkRows,
+    manifestRows,
+    orphanDeletions: [...orphanDeletions],
+    compressedNow,
+    logicalWireBytes,
+    logicalRawBytes,
+    preRejected,
+  };
 }
 
 /* ── engine lifecycle ───────────────────────────────────────────────── */
@@ -359,6 +601,7 @@ let localTimer: ReturnType<typeof setTimeout> | null = null;
 let unsubscribers: Array<() => void> = [];
 let running: Promise<SyncResult> | null = null;
 let queued = false;
+let queuedForceCompress = false;
 let pendingChoice: { remote: Record<string, unknown>; local: Record<string, unknown>; base: Record<string, unknown>; doc: RemoteDoc } | null = null;
 
 /* ── self-healing retry: a slow or briefly unreachable server is retried quietly (4 s → 10 s → 30 s → 60 s) ── */
@@ -380,7 +623,6 @@ function isTransient(err: unknown): boolean {
 function scheduleRetry(err: unknown): void {
   clearRetry();
   if (!started || !readAutoSync() || !isTransient(err)) return;
-  // Truly offline: the connectivity monitor starts a sync the moment the network is back.
   if (err instanceof CloudError && err.code === 'offline' && getConnectivity().status === 'offline') return;
   const delay = RETRY_STEPS_MS[Math.min(retryStep, RETRY_STEPS_MS.length - 1)];
   retryStep += 1;
@@ -414,7 +656,6 @@ export function startSyncEngine(): void {
   };
   const onEndpointChange = () => setState({ endpoint: getCloudEndpoint() });
 
-  // Real connectivity (device online AND cloud answering): pause when offline, sync the moment it recovers.
   let lastNet = getConnectivity().status;
   const onNet = () => {
     const next = getConnectivity().status;
@@ -455,11 +696,11 @@ export function stopSyncEngine(): void {
   for (const off of unsubscribers) { try { off(); } catch { /* ignore */ } }
   unsubscribers = [];
   queued = false;
+  queuedForceCompress = false;
   running = null;
   pendingChoice = null;
-  // No reload is coming after this point: let normal saves resume.
   setSyncWriteGuard(false);
-  setState({ phase: 'disabled', needsChoice: null, pendingKeys: [], error: null });
+  setState({ phase: 'disabled', needsChoice: null, pendingKeys: [], error: null, rejectedSections: [] });
 }
 
 export function setAutoSync(enabled: boolean): void {
@@ -470,9 +711,10 @@ export function setAutoSync(enabled: boolean): void {
 
 /* ── the sync itself ────────────────────────────────────────────────── */
 
-export function syncNow(reason = 'manual'): Promise<SyncResult> {
+export function syncNow(reason = 'manual', opts?: { forceCompress?: boolean }): Promise<SyncResult> {
   if (running) {
     queued = true;
+    if (opts?.forceCompress) queuedForceCompress = true;
     return running;
   }
   if (!getSession()) {
@@ -483,7 +725,7 @@ export function syncNow(reason = 'manual'): Promise<SyncResult> {
     setState({ phase: 'error', error: 'Cloud sync is not set up in this build.' });
     return Promise.resolve({ ok: false, reason, skipped: true, error: 'Cloud not configured' });
   }
-  running = performSync(reason)
+  running = performSync(reason, { forceCompress: opts?.forceCompress || reason === 'force-compress' })
     .then(result => {
       if (result.ok) { retryStep = 0; clearRetry(); }
       return result;
@@ -500,14 +742,20 @@ export function syncNow(reason = 'manual'): Promise<SyncResult> {
     .finally(() => {
       running = null;
       if (queued) {
+        const fc = queuedForceCompress;
         queued = false;
-        setTimeout(() => { void syncNow('queued'); }, 400);
+        queuedForceCompress = false;
+        setTimeout(() => { void syncNow('queued', fc ? { forceCompress: true } : undefined); }, 400);
       }
     });
   return running;
 }
 
-async function performSync(reason: string): Promise<SyncResult> {
+export function syncNowForceCompress(): Promise<SyncResult> {
+  return syncNow('force-compress', { forceCompress: true });
+}
+
+async function performSync(reason: string, opts: { forceCompress?: boolean } = {}): Promise<SyncResult> {
   const session = getSession();
   if (!session) return { ok: false, reason, skipped: true, error: 'Not signed in' };
 
@@ -515,7 +763,6 @@ async function performSync(reason: string): Promise<SyncResult> {
 
   let meta = loadMeta();
   if (meta.userId && meta.userId !== session.user.id) {
-    // A different account signed in on this device: never mix their base data.
     await clearBase();
     clearMeta();
     meta = loadMeta();
@@ -527,22 +774,31 @@ async function performSync(reason: string): Promise<SyncResult> {
     meta = loadMeta();
   }
 
+  const prevLimitMax = serverLimits.maxSectionBytes;
   const base = await loadBase();
 
-  const haveParts = SYNC_SECTIONS
-    .map(def => (meta.serverHashes[def.key] ? `${def.key}:${meta.serverHashes[def.key]}` : null))
-    .filter(Boolean) as string[];
+  // Send ALL known server hashes (including `.__c.<i>` chunk rows) so unchanged chunks stay cached.
+  const haveParts = Object.entries(meta.serverHashes)
+    .filter(([, h]) => Boolean(h))
+    .map(([k, h]) => `${k}:${h}`);
   const have = haveParts.join(',');
   const doc = await pullDoc(have);
-  const remote = remoteFromDoc(doc, base);
-  // Read the device data AFTER the network round-trip: the app keeps writing while we wait
-  // (default values at start-up, edits), and the merge must start from the freshest copy.
-  flushPendingWrites();   // an edit from the last second is still in memory — put it on disk so it is merged, not dropped
-  const local = readAllLocalSections();
+
+  if (doc.limits) {
+    serverLimits = normalizeServerLimits(doc.limits);
+  }
+  const blockedFingerprints: Record<string, string> =
+    serverLimits.maxSectionBytes > prevLimitMax ? {} : { ...(meta.blockedFingerprints ?? {}) };
+
+  const remote = toWireSections(remoteFromDoc(doc, base));
+  // Read device data AFTER the network round-trip so we merge against the freshest copy.
+  flushPendingWrites();
+  const rawLocal = readAllLocalSections();
+  const localAttachmentUrls = extractLocalAttachmentUrls(rawLocal[TRACKER_KEY]);
+  const local = toWireSections(rawLocal);
 
   const localCount = Object.keys(local).length;
   const remoteCount = Object.keys(remote).length;
-
   const localDiffers = SYNC_SECTIONS.some(def => !deepEqual(local[def.key] ?? null, remote[def.key] ?? null));
 
   // First contact with an account that already holds data: ask, never guess.
@@ -557,19 +813,17 @@ async function performSync(reason: string): Promise<SyncResult> {
         remoteUpdatedAt: doc.updatedAt ?? null,
       },
       version: doc.version,
+      serverLimits,
+      cloudBytes: doc.bytes ?? state.cloudBytes,
       lastReason: reason,
     });
     return { ok: false, reason, skipped: true, error: 'Choose how to combine this device with the cloud copy.' };
   }
 
-  // First time THIS account touches THIS device: keep an untouched copy of the
-  // on-device data before anything is merged or uploaded (see migrate.ts).
-  const firstContact = !meta.userId || !meta.lastSyncAt;   // no successful sync of this account on this device yet
-  if (firstContact && localCount > 0) await createPreMigrationBackup(session.user.id, local);
+  const firstContact = !meta.userId || !meta.lastSyncAt;
+  if (firstContact && localCount > 0) await createPreMigrationBackup(session.user.id, rawLocal);
 
   const decision = meta.firstSyncDecision ?? (remoteCount === 0 ? 'device' : 'merge');
-  // The cloud only wins a disagreement for SETTINGS on a device that is joining an account (its settings are start-up
-  // defaults). Study data — time, sessions, topics, moods — always keeps what this device recorded.
   const preferRemote = (key: string) => firstContact && decision === 'merge' && SYNC_SECTION_MAP[key]?.group === 'preferences';
   const unreadable = unreadableLocalSections();
 
@@ -586,99 +840,268 @@ async function performSync(reason: string): Promise<SyncResult> {
     for (const c of result.conflicts) newConflicts.push(...recordConflicts(c.key, c.conflicts));
   }
 
-  // Work out what the server is missing.
-  const sections: Record<string, { value: unknown; updatedAt: string }> = {};
-  const now = new Date().toISOString();
-  for (const def of SYNC_SECTIONS) {
-    const value = merged[def.key];
-    if (value === undefined) continue;
-    const remoteValue = remote[def.key];
-    if (decision === 'device' || remoteValue === undefined || fingerprint(value) !== fingerprint(remoteValue)) {
-      sections[def.key] = { value, updatedAt: now };
+  const bypassBlock = BYPASS_BLOCK_REASONS.has(reason) || reason.startsWith('first-sync:') || Boolean(opts.forceCompress);
+  const wasCompressedSet = new Set<string>([
+    ...(meta.compressedKeys ?? []),
+    ...(doc.compressedKeys ?? []),
+  ]);
+
+  const planPending = (
+    targetMerged: Record<string, unknown>,
+    targetRemote: Record<string, unknown>,
+    isForceDevice: boolean,
+  ) => {
+    const pendingLogical: Record<string, unknown> = {};
+    const skippedBlocked = new Set<string>();
+    for (const def of SYNC_SECTIONS) {
+      const value = targetMerged[def.key];
+      if (value === undefined) continue;
+      const remoteValue = targetRemote[def.key];
+      const differs = isForceDevice || remoteValue === undefined || fingerprint(value) !== fingerprint(remoteValue);
+      if (!differs) {
+        delete blockedFingerprints[def.key];
+        continue;
+      }
+      const fp = fingerprint(value);
+      if (!bypassBlock && blockedFingerprints[def.key] === fp) {
+        skippedBlocked.add(def.key);
+        continue;
+      }
+      if (blockedFingerprints[def.key] && blockedFingerprints[def.key] !== fp) {
+        delete blockedFingerprints[def.key];
+      }
+      pendingLogical[def.key] = value;
     }
+    const deletions = Object.keys(targetRemote).filter(key => targetMerged[key] === undefined && SYNC_SECTION_MAP[key]);
+    return { pendingLogical, deletions, skippedBlocked };
+  };
+
+  let { pendingLogical, deletions: logicalDeletions, skippedBlocked } = planPending(merged, remote, decision === 'device');
+  const forceCompressKeys = new Set<string>();
+  if (opts.forceCompress) {
+    for (const k of Object.keys(pendingLogical)) forceCompressKeys.add(k);
   }
-  let deletions = Object.keys(remote).filter(key => merged[key] === undefined && SYNC_SECTION_MAP[key]);
+  const escalatedKeys = new Set<string>();
 
   let version = doc.version;
-  let appliedToServer: string[] = [];
-  let serverSections = doc.sections ?? {};
+  const appliedToServer: string[] = [];
+  let serverSections: Record<string, RemoteSectionMeta> = doc.sections ?? {};
+  let cloudBytes = doc.bytes ?? state.cloudBytes;
+  let currentRemote = remote;
+  let finalCompressed = new Set<string>(wasCompressedSet);
+  const rejectedRaw: RemoteRejectedItem[] = [];
 
-  for (let attempt = 0; attempt < 4; attempt++) {
+  const now = new Date().toISOString();
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const plan = buildUploadPlan(
+      pendingLogical,
+      logicalDeletions,
+      serverSections,
+      finalCompressed,
+      forceCompressKeys,
+      serverLimits,
+      now,
+    );
+
+    // Update compressed membership for keys we actually queued.
+    for (const k of Object.keys(pendingLogical)) {
+      if (plan.compressedNow.has(k)) finalCompressed.add(k);
+      else finalCompressed.delete(k);
+    }
+    for (const delKey of logicalDeletions) finalCompressed.delete(delKey);
+
     try {
-      const res = await pushDoc({ baseVersion: version, sections, deletions });
-      version = res.version;
-      serverSections = res.sections ?? serverSections;
-      appliedToServer = res.applied ?? [];
-      const rejected = res.rejected ?? [];
-      if (rejected.length) {
-        const first = rejected[0];
-        throw new CloudError(`The server rejected "${first.key}" (${first.reason}).`, 'rejected', 400);
+      const hasChunks = Object.keys(plan.chunkRows).length > 0;
+      const attemptApplied: string[] = [];
+      const attemptRejected: RemoteRejectedItem[] = [...plan.preRejected];
+
+      // Phase 1: push chunk rows BEFORE manifests so the server can never hold a dangling manifest.
+      const rollbackChunkDeletes: string[] = [];
+      if (hasChunks) {
+        const chunkRes = await pushDoc({ baseVersion: version, sections: plan.chunkRows, deletions: [] });
+        version = chunkRes.version;
+        serverSections = chunkRes.sections ?? serverSections;
+        if (chunkRes.limits) serverLimits = normalizeServerLimits(chunkRes.limits);
+        if (chunkRes.bytes !== undefined) cloudBytes = chunkRes.bytes;
+        attemptApplied.push(...(chunkRes.applied ?? []));
+
+        const chunkRej = chunkRes.rejected ?? [];
+        if (chunkRej.length > 0) {
+          // Do not write manifests that depend on rejected chunks, and clean up any partial chunks written in Phase 1.
+          const badParents = new Set(chunkRej.map(r => parentKeyOfChunk(r.key) ?? r.key));
+          for (const bp of badParents) {
+            delete plan.manifestRows[bp];
+            finalCompressed.delete(bp);
+            for (const appliedKey of chunkRes.applied ?? []) {
+              if (!appliedKey.startsWith('-') && parentKeyOfChunk(appliedKey) === bp) {
+                rollbackChunkDeletes.push(appliedKey);
+              }
+            }
+          }
+          attemptRejected.push(...chunkRej);
+        }
       }
+
+      // Phase 2: push manifests, plain sections, and orphan/rolled-back chunk deletions.
+      const allDeletions = [...new Set([...logicalDeletions, ...plan.orphanDeletions, ...rollbackChunkDeletes])];
+      const phase2Res = await pushDoc({ baseVersion: version, sections: plan.manifestRows, deletions: allDeletions });
+      version = phase2Res.version;
+      serverSections = phase2Res.sections ?? serverSections;
+      if (phase2Res.limits) serverLimits = normalizeServerLimits(phase2Res.limits);
+      if (phase2Res.bytes !== undefined) cloudBytes = phase2Res.bytes;
+      attemptApplied.push(...(phase2Res.applied ?? []));
+      attemptRejected.push(...(phase2Res.rejected ?? []));
+
+      // Escalate unexpected `section_too_large` / 413 once via forced gzip compression.
+      const escalatable = attemptRejected.filter(r => {
+        const parent = parentKeyOfChunk(r.key) ?? r.key;
+        return r.reason === 'section_too_large' && !isChunkKey(r.key) && !escalatedKeys.has(parent) && parent in pendingLogical;
+      });
+      if (escalatable.length > 0 && attempt < 4) {
+        for (const r of escalatable) {
+          forceCompressKeys.add(r.key);
+          escalatedKeys.add(r.key);
+        }
+        // Keep only rejected keys + any remaining deletions for retry.
+        const retryLogical: Record<string, unknown> = {};
+        for (const r of escalatable) retryLogical[r.key] = pendingLogical[r.key];
+        pendingLogical = retryLogical;
+        logicalDeletions = [];
+        appliedToServer.push(...attemptApplied);
+        continue;
+      }
+
+      appliedToServer.push(...attemptApplied);
+      rejectedRaw.push(...attemptRejected);
       break;
     } catch (err) {
-      if (!(err instanceof CloudError) || err.status !== 409 || attempt === 3) throw err;
-      // Someone else pushed first — merge their document and retry.
+      // Request body itself exceeded gateway/proxy 413 limit → force compress all pending keys once.
+      if (err instanceof CloudError && err.code === 'payload_too_large' && attempt < 4) {
+        let addedAny = false;
+        for (const k of Object.keys(pendingLogical)) {
+          if (!escalatedKeys.has(k)) {
+            forceCompressKeys.add(k);
+            escalatedKeys.add(k);
+            addedAny = true;
+          }
+        }
+        if (addedAny) continue;
+      }
+
+      if (!(err instanceof CloudError) || err.status !== 409 || attempt === 4) throw err;
+
+      // Another device pushed first — merge against their decoded document and retry cleanly.
       const details = (err.details ?? {}) as Partial<RemoteDoc>;
-      const retryDoc: RemoteDoc = {
-        version: Number(details.version) || version + 1,
-        updatedAt: String(details.updatedAt ?? new Date().toISOString()),
-        sections: details.sections ?? {},
-        data: details.data ?? {},
-        changedKeys: Object.keys(details.data ?? {}),
-      };
-      const retryRemote = { ...(details.data ?? retryDoc.data) };
+      const retryRemote = toWireSections(details.data ?? {});
       const again = mergeSections({ base, local, remote: retryRemote, preferRemote, unreadable });
       merged = again.merged;
       for (const c of again.conflicts) newConflicts.push(...recordConflicts(c.key, c.conflicts));
-      deletions = Object.keys(retryRemote).filter(key => merged[key] === undefined && SYNC_SECTION_MAP[key]);
-      version = retryDoc.version;
-      for (const def of SYNC_SECTIONS) {
-        const value = merged[def.key];
-        if (value === undefined) continue;
-        const remoteValue = retryRemote[def.key];
-        if (remoteValue === undefined || fingerprint(value) !== fingerprint(remoteValue)) {
-          sections[def.key] = { value, updatedAt: now };
-        } else {
-          delete sections[def.key];
-        }
-      }
+      version = Number(details.version) || version + 1;
+      serverSections = details.sections ?? serverSections;
+      if (details.limits) serverLimits = normalizeServerLimits(details.limits);
+      if (details.bytes !== undefined) cloudBytes = details.bytes;
+      currentRemote = retryRemote;
+      finalCompressed = new Set<string>(details.compressedKeys ?? [...finalCompressed]);
+
+      const replanned = planPending(merged, retryRemote, false);
+      pendingLogical = replanned.pendingLogical;
+      logicalDeletions = replanned.deletions;
+      skippedBlocked = replanned.skippedBlocked;
     }
   }
 
-  if (firstContact && localCount > 0) {
-    // Every section that existed on the device must now exist in the cloud.
+  // Record permanent rejections + update circuit breaker so polls don't spam oversized uploads.
+  const rejectedRecords = formatRejections(rejectedRaw);
+  const rejectedLogicalKeys = new Set(rejectedRecords.map(r => r.key));
+  for (const r of rejectedRaw) {
+    const parent = parentKeyOfChunk(r.key) ?? r.key;
+    if (SIZE_REJECTION_REASONS.has(r.reason) && merged[parent] !== undefined) {
+      blockedFingerprints[parent] = fingerprint(merged[parent]);
+    }
+  }
+  for (const k of skippedBlocked) {
+    if (!rejectedLogicalKeys.has(k)) {
+      rejectedLogicalKeys.add(k);
+      rejectedRecords.push({
+        key: k,
+        label: SYNC_SECTION_MAP[k]?.label ?? k,
+        reason: 'section_too_large',
+        message: humanRejectionMessage(k, 'section_too_large', { limit: serverLimits.maxSectionBytes }),
+        limit: serverLimits.maxSectionBytes,
+      });
+    }
+  }
+
+  // If this was first contact with local data, verify accepted non-rejected sections reached the cloud.
+  if (firstContact && localCount > 0 && rejectedLogicalKeys.size === 0) {
     const missing = Object.keys(local).filter(k => !(k in serverSections) && merged[k] !== undefined);
-    if (missing.length) throw new CloudError(`Upload check failed for: ${missing.join(', ')}. Your device data was not changed.`, 'migration_unverified', 0);
+    if (missing.length) {
+      throw new CloudError(`Upload check failed for: ${missing.join(', ')}. Your device data was not changed.`, 'migration_unverified', 0);
+    }
     await markMigrationVerified(session.user.id);
   }
 
-  // The app (or the user) may have written to the device while we were talking to the server.
-  // Those values are NEWER than this merge: never overwrite or delete them — they are picked
-  // up by the follow-up sync below. (Without this, defaults created at start-up were deleted
-  // and the app reloaded in an endless loop.)
+  // Protect edits written during the network round-trip.
   const sig = (value: unknown): string => (value === undefined ? '\u2205' : fingerprint(value));
-  flushPendingWrites();   // …and again after the network round trip, so a late edit counts as "touched" and is never overwritten
-  const freshNow = readAllLocalSections();
+  flushPendingWrites();
+  const freshNowRaw = readAllLocalSections();
+  const freshNow = toWireSections(freshNowRaw);
   const touched = new Set<string>();
   for (const def of SYNC_SECTIONS) {
     if (sig(freshNow[def.key]) !== sig(local[def.key])) touched.add(def.key);
   }
 
-  // Never overwrite unsynced work without a way back: sections that are about to be rewritten AND hold edits that
-  // were never synced are copied to a safety copy first (Cloud sync → Safety copies).
+  // Never let a rejected section's local copy get overwritten by stale server data.
+  const skipOnApply = new Set<string>([...touched, ...rejectedLogicalKeys]);
+
+  // Safety copy for any unsynced work about to be rewritten.
   const atRisk = SYNC_SECTIONS.filter(def => {
-    if (touched.has(def.key) || local[def.key] === undefined) return false;
+    if (skipOnApply.has(def.key) || local[def.key] === undefined) return false;
     const next = merged[def.key];
     if (next !== undefined && fingerprint(next) === fingerprint(local[def.key])) return false;
     return base[def.key] === undefined || !deepEqual(base[def.key], local[def.key]);
   });
-  if (atRisk.length) await saveSafetyCopy(session.user.id, reason, Object.fromEntries(atRisk.map(def => [def.key, local[def.key]])));
+  if (atRisk.length) {
+    await saveSafetyCopy(
+      session.user.id,
+      reason,
+      Object.fromEntries(atRisk.map(def => [def.key, rawLocal[def.key]])),
+    );
+  }
 
-  // Swap the merged data into the running app right now (no reload). Edits made on screen in this very instant
-  // are merged back in and uploaded by the follow-up sync.
-  const swap = applyMergedToApp(merged, touched, local);
+  // Restore device-only attachment URLs before applying merged data back to this device.
+  const deviceMerged = withRestoredAttachments(merged, localAttachmentUrls);
+  const deviceStartedFrom = withRestoredAttachments(local, localAttachmentUrls);
+  const swap = applyMergedToApp(deviceMerged, skipOnApply, deviceStartedFrom);
   const appliedKeys = swap.applied;
   newConflicts.push(...swap.conflicts);
+
+  // Build updated `base` & `localFingerprints` cleanly (leaving rejected/touched keys pending!).
+  const baseToSave: Record<string, unknown> = { ...merged };
+  const localFingerprints: Record<string, string> = {};
+  for (const [key, val] of Object.entries(merged)) {
+    if (rejectedLogicalKeys.has(key)) {
+      if (currentRemote[key] !== undefined) baseToSave[key] = currentRemote[key];
+      else if (base[key] !== undefined) baseToSave[key] = base[key];
+      else delete baseToSave[key];
+      if (meta.localFingerprints[key] !== undefined) localFingerprints[key] = meta.localFingerprints[key];
+      continue;
+    }
+    if (touched.has(key)) {
+      localFingerprints[key] = sig(local[key]);
+      if (sig(val) !== sig(local[key])) {
+        if (base[key] === undefined) delete baseToSave[key];
+        else baseToSave[key] = base[key];
+      }
+      continue;
+    }
+    localFingerprints[key] = fingerprint(val);
+  }
+
+  const nextCompressed = [...finalCompressed].filter(k => k in serverSections && !rejectedLogicalKeys.has(k));
+  const hasRejections = rejectedRecords.length > 0;
+  const firstRejectionMsg = rejectedRecords[0]?.message ?? null;
 
   const nextMeta: SyncMeta = {
     ...meta,
@@ -686,60 +1109,60 @@ async function performSync(reason: string): Promise<SyncResult> {
     endpoint,
     version,
     serverHashes: Object.fromEntries(Object.entries(serverSections).map(([key, section]) => [key, section.hash])),
-    localFingerprints: Object.fromEntries(
-      Object.keys(merged).map(key => [key, touched.has(key) ? sig(local[key]) : fingerprint(merged[key])]),
-    ),
-    lastSyncAt: new Date().toISOString(),
-    lastError: null,
-    // The choice is consumed by this sync; later syncs always merge normally.
+    localFingerprints,
+    compressedKeys: nextCompressed,
+    blockedFingerprints,
+    lastSyncAt: hasRejections ? meta.lastSyncAt : new Date().toISOString(),
+    lastError: firstRejectionMsg,
     firstSyncDecision: null,
   };
-  // Keys touched mid-sync keep the OLD common ancestor so the next sync can still merge a
-  // concurrent remote change with the newer local edit instead of overwriting one of them.
-  const baseToSave: Record<string, unknown> = { ...merged };
-  for (const key of touched) {
-    if (merged[key] === undefined) continue;
-    if (sig(merged[key]) === sig(local[key])) continue;
-    if (base[key] === undefined) delete baseToSave[key]; else baseToSave[key] = base[key];
-  }
+
   await saveBase(baseToSave);
   saveMeta(nextMeta);
 
   const allConflicts = [...newConflicts, ...state.conflicts].slice(0, MAX_CONFLICTS);
   if (newConflicts.length) persistConflicts(allConflicts);
 
-  const pushed = appliedToServer.filter(key => !key.startsWith('-'));
+  const pushed = appliedToServer.filter(key => !key.startsWith('-') && !isChunkKey(key));
+  const stillPending = [...new Set([...touched, ...swap.recovered, ...rejectedLogicalKeys])];
+  const nextPhase: SyncPhase = hasRejections
+    ? 'error'
+    : (stillPending.length > 0 ? 'pending' : 'synced');
+
   setState({
-    phase: 'synced',
+    phase: nextPhase,
     lastSyncAt: nextMeta.lastSyncAt,
-    lastPushAt: pushed.length ? nextMeta.lastSyncAt : state.lastPushAt,
+    lastPushAt: pushed.length ? new Date().toISOString() : state.lastPushAt,
     version,
-    error: null,
+    error: firstRejectionMsg,
     needsChoice: null,
-    pendingKeys: [],
-    dataAppliedAt: appliedKeys.length ? nextMeta.lastSyncAt : state.dataAppliedAt,
+    pendingKeys: stillPending,
+    rejectedSections: rejectedRecords,
+    compressedKeys: nextCompressed,
+    serverLimits,
+    cloudBytes,
+    dataAppliedAt: appliedKeys.length ? new Date().toISOString() : state.dataAppliedAt,
     appliedKeys,
   });
 
   if (appliedKeys.length) {
-    // Purely informational now (a quiet "synced" toast): the data is already live in the app.
     window.dispatchEvent(new CustomEvent('rj:cloud-data-applied', { detail: { keys: appliedKeys, reason } }));
   }
   if (swap.recovered.length) {
-    // An on-screen edit was merged into the new data: let the normal pipeline upload it.
     notifyLocalChange();
   } else if (touched.size > 0) {
-    // Newer local values are waiting: upload them shortly (no reload needed).
     setTimeout(() => { void syncNow('settle'); }, 700);
   }
 
   return {
-    ok: true,
+    ok: !hasRejections,
     reason,
     version,
     pushed,
     pulled: appliedKeys,
     conflicts: newConflicts.length,
+    rejected: hasRejections ? rejectedRecords : undefined,
+    error: firstRejectionMsg ?? undefined,
   };
 }
 
@@ -754,15 +1177,12 @@ export async function resolveFirstSync(choice: 'merge' | 'cloud' | 'device'): Pr
   try {
     return await syncNow(`first-sync:${choice}`);
   } finally {
-    // The choice applies to exactly one sync — never let a destructive option
-    // linger and re-run on the next poll.
     saveMeta({ ...loadMeta(), firstSyncDecision: null });
   }
 }
 
 /* ── manual, explicit operations ────────────────────────────────────── */
 
-/** Replace everything on this device with the cloud copy. */
 export async function pullCloudOverDevice(): Promise<SyncResult> {
   const meta = loadMeta();
   saveMeta({ ...meta, firstSyncDecision: 'cloud' });
@@ -773,10 +1193,9 @@ export async function pullCloudOverDevice(): Promise<SyncResult> {
   }
 }
 
-/** Replace the cloud copy with this device's data. */
 export async function pushDeviceOverCloud(): Promise<SyncResult> {
   const meta = loadMeta();
-  saveMeta({ ...meta, firstSyncDecision: 'device' });
+  saveMeta({ ...meta, firstSyncDecision: 'device', blockedFingerprints: {} });
   try {
     return await syncNow('push-device');
   } finally {
@@ -784,11 +1203,10 @@ export async function pushDeviceOverCloud(): Promise<SyncResult> {
   }
 }
 
-/** Forget the last-synced base and re-download every section. */
 export async function requestFullPull(): Promise<SyncResult> {
   await clearBase();
   const meta = loadMeta();
-  saveMeta({ ...meta, serverHashes: {}, localFingerprints: {} });
+  saveMeta({ ...meta, serverHashes: {}, localFingerprints: {}, blockedFingerprints: {} });
   return syncNow('full-refresh');
 }
 
@@ -805,30 +1223,50 @@ export async function fetchRevisions(): Promise<Revision[]> {
 }
 
 export async function restoreRevision(version: number): Promise<SyncResult> {
+  // Serialize with any in-flight background sync so restore cannot race with merge/apply.
+  if (running) {
+    try { await running; } catch { /* proceed with explicit restore */ }
+  }
+  const rawLocal = readAllLocalSections();
+  const localAttachmentUrls = extractLocalAttachmentUrls(rawLocal[TRACKER_KEY]);
   const data = await restoreRevisionRemote(version);
-  // Explicit restore: this IS the data the student asked for, so it replaces what is on screen (in place, no reload).
-  const applied = applySectionsToDevice(data.data);
+  if (data.limits) serverLimits = normalizeServerLimits(data.limits);
+  const wireData = toWireSections(data.data);
+  const deviceData = withRestoredAttachments(wireData, localAttachmentUrls);
+  const applied = applySectionsToDevice(deviceData);
   rehydrateApp(applied);
-  await saveBase(data.data);
+  await saveBase(wireData);
   const meta = loadMeta();
+  const compressedKeys = (data.compressedKeys ?? []).filter(k => !isChunkKey(k));
   saveMeta({
     ...meta,
     version: data.version,
     serverHashes: Object.fromEntries(Object.entries(data.sections ?? {}).map(([key, section]) => [key, section.hash])),
-    localFingerprints: Object.fromEntries(Object.entries(data.data).map(([key, value]) => [key, fingerprint(value)])),
+    localFingerprints: Object.fromEntries(Object.entries(wireData).map(([key, value]) => [key, fingerprint(value)])),
+    compressedKeys,
+    blockedFingerprints: {},
     lastSyncAt: new Date().toISOString(),
     lastError: null,
     firstSyncDecision: null,
   });
-  setState({ phase: 'synced', version: data.version, lastSyncAt: new Date().toISOString(), appliedKeys: applied, dataAppliedAt: new Date().toISOString() });
+  const nowIso = new Date().toISOString();
+  setState({
+    phase: 'synced',
+    version: data.version,
+    lastSyncAt: nowIso,
+    appliedKeys: applied,
+    dataAppliedAt: nowIso,
+    pendingKeys: [],
+    rejectedSections: [],
+    compressedKeys,
+    serverLimits,
+    cloudBytes: data.bytes ?? state.cloudBytes,
+    error: null,
+  });
   if (applied.length) window.dispatchEvent(new CustomEvent('rj:cloud-data-applied', { detail: { keys: applied, reason: 'restore' } }));
   return { ok: true, reason: 'restore', version: data.version, pulled: applied };
 }
 
-/**
- * Bring back the unsynced work a merge was about to rewrite. The copy is MERGED into what the device holds now
- * (nothing present now is dropped; where both disagree the copy's value wins), then synced like any edit.
- */
 export async function restoreSafetyCopy(id: string): Promise<SyncResult> {
   const copy = (await listSafetyCopies()).find(c => c.id === id);
   if (!copy) return { ok: false, reason: 'restore-copy', error: 'That safety copy no longer exists.' };
@@ -847,13 +1285,25 @@ export { listSafetyCopies, deleteSafetyCopy };
 export type { SafetyCopy } from './migrate';
 
 export async function wipeCloudCopy(): Promise<void> {
+  if (running) {
+    try { await running; } catch { /* proceed */ }
+  }
   await wipeRemote();
   await clearBase();
   clearMeta();
-  setState({ phase: 'idle', version: 0, lastSyncAt: null, pendingKeys: [], needsChoice: null });
+  setState({
+    phase: 'idle',
+    version: 0,
+    lastSyncAt: null,
+    pendingKeys: [],
+    needsChoice: null,
+    rejectedSections: [],
+    compressedKeys: [],
+    cloudBytes: 0,
+    error: null,
+  });
 }
 
-/** Called when signing out: local data stays, cloud bookkeeping goes. */
 export async function detachCloudAccount(): Promise<void> {
   stopSyncEngine();
   await clearBase();
@@ -861,11 +1311,10 @@ export async function detachCloudAccount(): Promise<void> {
   persistConflicts([]);
   setState({
     phase: 'disabled', needsChoice: null, pendingKeys: [], lastSyncAt: null, version: 0,
-    error: null, appliedKeys: [], dataAppliedAt: null,
+    error: null, appliedKeys: [], dataAppliedAt: null, rejectedSections: [], compressedKeys: [], cloudBytes: 0,
   });
 }
 
-/** Keep the disabled state honest when the account changes without a reload. */
 export function refreshEngineForAccount(): void {
   const session = getSession();
   if (!session) {
@@ -877,5 +1326,4 @@ export function refreshEngineForAccount(): void {
   else if (phase !== 'signed-in' && started) stopSyncEngine();
 }
 
-// Exported for diagnostics.
 export const SYNC_INTERNALS = { POLL_MS, LOCAL_DEBOUNCE_MS };

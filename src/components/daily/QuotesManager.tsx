@@ -460,9 +460,11 @@ function QuoteEditorSheet({ open, onClose, quote, isBuiltIn, onSave }: {
   }, [open, quote]);
 
   const handleUpload = async (file: File, type: 'bg' | 'img') => {
+    if (!file.type.startsWith('image/')) { toast.error('Please select an image file'); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error('Image must be under 5 MB'); return; }
     try {
       setUploading(type);
-      const { url } = await uploadFn(file);
+      const { url } = await uploadFn(file, { purpose: 'media' });
       if (type === 'bg') setBgUrl(url);
       else setImgUrl(url);
       toast.success(type === 'bg' ? '🖼️ Background uploaded!' : '📷 Photo uploaded!');
