@@ -27,6 +27,7 @@ import { useSyncExternalStore } from 'react';
 import { CloudError } from './http';
 import {
   pullDoc, pushDoc, listRevisions, restoreRevisionRemote, wipeRemote,
+  getServerLimits, updateServerLimits, resetServerLimits,
   type RemoteDoc, type RemoteRejectedItem, type RemoteSectionMeta,
 } from './remote';
 import { createPreMigrationBackup, deleteSafetyCopy, listSafetyCopies, markMigrationVerified, saveSafetyCopy } from './migrate';
@@ -166,7 +167,23 @@ function readAutoSync(): boolean {
 const initialMeta = loadMeta();
 const initialConflicts = readConflicts();
 
-let serverLimits: ServerLimits = { ...DEFAULT_SERVER_LIMITS };
+let serverLimits: ServerLimits = initialMeta.serverLimits
+  ? updateServerLimits(initialMeta.serverLimits)
+  : { ...DEFAULT_SERVER_LIMITS };
+
+function mergeCompressedKeys(prevCompressed: string[] | undefined, doc: RemoteDoc): string[] {
+  const serverSections = doc.sections;
+  const returned = new Set(doc.returnedKeys ?? Object.keys(doc.data ?? {}));
+  const returnedCompressed = new Set(doc.compressedKeys ?? []);
+  const out = new Set<string>();
+  for (const k of prevCompressed ?? []) {
+    if ((!serverSections || k in serverSections) && !returned.has(k)) {
+      out.add(k);
+    }
+  }
+  for (const k of returnedCompressed) out.add(k);
+  return [...out];
+}
 
 let state: SyncState = {
   phase: !getSession() ? 'disabled' : readAutoSync() ? 'idle' : 'paused',
@@ -533,6 +550,7 @@ function buildUploadPlan(
   forceCompressKeys: ReadonlySet<string>,
   limits: ServerLimits,
   now: string,
+  chunkTargetBytes?: number,
 ): UploadPlan {
   const ownedChunks = mapOwnedChunks(serverSections);
   const chunkRows: Record<string, { value: unknown; updatedAt: string }> = {};
@@ -552,6 +570,7 @@ function buildUploadPlan(
       limits,
       forceCompress: forceCompressKeys.has(key),
       wasCompressed: wasCompressedSet.has(key),
+      chunkTargetBytes,
     });
     logicalWireBytes[key] = encoded.wireBytes;
     logicalRawBytes[key] = encoded.rawEstBytes;
@@ -751,9 +770,10 @@ export function syncNow(reason = 'manual', opts?: { forceCompress?: boolean }): 
     .catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);
       const phase: SyncPhase = err instanceof CloudError && err.code === 'offline' ? 'offline' : 'error';
-      setState({ phase, error: message, lastReason: reason });
+      serverLimits = getServerLimits();
+      setState({ phase, error: message, lastReason: reason, serverLimits });
       const meta = loadMeta();
-      saveMeta({ ...meta, lastError: message });
+      saveMeta({ ...meta, lastError: message, serverLimits });
       scheduleRetry(err);
       return { ok: false, reason, error: message };
     })
@@ -804,12 +824,16 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
   if (meta.userId && meta.userId !== session.user.id) {
     await clearBase();
     clearMeta();
+    resetServerLimits();
+    serverLimits = { ...DEFAULT_SERVER_LIMITS };
     meta = loadMeta();
   }
   const endpoint = session.endpoint || getCloudEndpoint();
   if (meta.endpoint && meta.endpoint !== endpoint) {
     await clearBase();
     clearMeta();
+    resetServerLimits();
+    serverLimits = { ...DEFAULT_SERVER_LIMITS };
     meta = loadMeta();
   }
 
@@ -828,15 +852,15 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
   }
   const blockedFingerprints: Record<string, string> =
     serverLimits.maxSectionBytes > prevLimitMax ? {} : { ...(meta.blockedFingerprints ?? {}) };
+  const serverCompressedKeys = mergeCompressedKeys(meta.compressedKeys, doc);
+  const healKeys = new Set<string>([...(doc.repairedKeys ?? []), ...(doc.corruptKeys ?? [])]);
 
   // QUIET FAST PATH — the common case by far: the cloud has nothing new, this device has no unsynced edit and no
-  // section is waiting on a size rejection. Nothing to merge, upload or apply, so do none of it (the full path
-  // parses, compares and hashes ~3 MB several times over, which froze the screen on phones every 45 s and on every
-  // return to the app).
+  // section is waiting on a size rejection or checksum repair. Nothing to merge, upload or apply.
   if (
     meta.userId === session.user.id && meta.lastSyncAt && !meta.lastError && !meta.firstSyncDecision &&
     state.rejectedSections.length === 0 && Object.keys(meta.blockedFingerprints ?? {}).length === 0 &&
-    !opts.forceCompress && !BYPASS_BLOCK_REASONS.has(reason) && !reason.startsWith('first-sync:') &&
+    healKeys.size === 0 && !opts.forceCompress && !BYPASS_BLOCK_REASONS.has(reason) && !reason.startsWith('first-sync:') &&
     (doc.changedKeys ?? []).length === 0 && Object.keys(doc.data ?? {}).length === 0 &&
     getLocalPendingKeys().length === 0
   ) {
@@ -845,12 +869,26 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
       : meta.serverHashes;
     const stamp = new Date().toISOString();
     saveMeta({
-      ...meta, endpoint, version: doc.version, serverHashes, lastSyncAt: stamp, lastError: null,
-      compressedKeys: doc.compressedKeys ?? meta.compressedKeys,
+      ...meta,
+      endpoint,
+      version: doc.version,
+      serverHashes,
+      lastSyncAt: stamp,
+      lastError: null,
+      compressedKeys: serverCompressedKeys,
+      serverLimits,
     });
     setState({
-      phase: 'synced', lastSyncAt: stamp, version: doc.version, error: null, needsChoice: null, pendingKeys: [],
-      lastReason: reason, serverLimits, cloudBytes: doc.bytes ?? state.cloudBytes,
+      phase: 'synced',
+      lastSyncAt: stamp,
+      version: doc.version,
+      error: null,
+      needsChoice: null,
+      pendingKeys: [],
+      lastReason: reason,
+      compressedKeys: serverCompressedKeys,
+      serverLimits,
+      cloudBytes: doc.bytes ?? state.cloudBytes,
     });
     return { ok: true, reason, version: doc.version, pushed: [], pulled: [], conflicts: 0 };
   }
@@ -922,6 +960,13 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
       400,
     );
   }
+  if (decision === 'cloud' && (doc.corruptKeys ?? []).length > 0) {
+    throw new CloudError(
+      `Could not decode corrupted cloud data for ${(doc.corruptKeys ?? []).join(', ')}. Tap "Upload this device" to repair the cloud copy.`,
+      'corrupt_compressed_section',
+      422,
+    );
+  }
 
   let merged: Record<string, unknown> = {};
   const newConflicts: SyncConflictRecord[] = [];
@@ -936,11 +981,8 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
     for (const c of result.conflicts) newConflicts.push(...recordConflicts(c.key, c.conflicts));
   }
 
-  const bypassBlock = BYPASS_BLOCK_REASONS.has(reason) || reason.startsWith('first-sync:') || Boolean(opts.forceCompress);
-  const wasCompressedSet = new Set<string>([
-    ...(meta.compressedKeys ?? []),
-    ...(doc.compressedKeys ?? []),
-  ]);
+  const bypassBlock = BYPASS_BLOCK_REASONS.has(reason) || reason.startsWith('first-sync:') || Boolean(opts.forceCompress) || healKeys.size > 0;
+  const wasCompressedSet = new Set<string>(serverCompressedKeys);
 
   const planPending = (
     targetMerged: Record<string, unknown>,
@@ -953,7 +995,7 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
       const value = targetMerged[def.key];
       if (value === undefined) continue;
       const remoteValue = targetRemote[def.key];
-      const differs = isForceDevice || remoteValue === undefined || !(value === remoteValue || fpm(value) === fpm(remoteValue));
+      const differs = isForceDevice || healKeys.has(def.key) || remoteValue === undefined || !(value === remoteValue || fpm(value) === fpm(remoteValue));
       if (!differs) {
         delete blockedFingerprints[def.key];
         continue;
@@ -983,6 +1025,7 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
     for (const k of Object.keys(pendingLogical)) forceCompressKeys.add(k);
   }
   const escalatedKeys = new Set<string>();
+  let chunkTargetBytes: number | undefined;
 
   let version = doc.version;
   const appliedToServer: string[] = [];
@@ -1003,6 +1046,7 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
       forceCompressKeys,
       serverLimits,
       now,
+      chunkTargetBytes,
     );
 
     // Update compressed membership for keys we actually queued.
@@ -1085,7 +1129,7 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
       rejectedRaw.push(...attemptRejected);
       break;
     } catch (err) {
-      // Request body itself exceeded gateway/proxy 413 limit → force compress all pending keys once.
+      // Request body itself exceeded gateway/proxy 413 limit → force compress or halve chunk target size.
       if (err instanceof CloudError && err.code === 'payload_too_large' && attempt < 4) {
         let addedAny = false;
         for (const k of Object.keys(pendingLogical)) {
@@ -1095,7 +1139,10 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
             addedAny = true;
           }
         }
-        if (addedAny) continue;
+        if (!addedAny) {
+          chunkTargetBytes = Math.max(200_000, Math.floor((chunkTargetBytes ?? 900_000) / 2));
+        }
+        continue;
       }
 
       if (!(err instanceof CloudError) || err.status !== 409 || attempt === 4) throw err;
@@ -1219,6 +1266,7 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
     localFingerprints,
     compressedKeys: nextCompressed,
     blockedFingerprints,
+    serverLimits,
     lastSyncAt: hasRejections ? meta.lastSyncAt : new Date().toISOString(),
     lastError: firstRejectionMsg,
     firstSyncDecision: null,
@@ -1352,6 +1400,7 @@ export async function restoreRevision(version: number): Promise<SyncResult> {
     localFingerprints: Object.fromEntries(Object.entries(wireData).map(([key, value]) => [key, fingerprint(value)])),
     compressedKeys,
     blockedFingerprints: {},
+    serverLimits,
     lastSyncAt: new Date().toISOString(),
     lastError: null,
     firstSyncDecision: null,
@@ -1415,10 +1464,12 @@ export async function detachCloudAccount(): Promise<void> {
   stopSyncEngine();
   await clearBase();
   clearMeta();
+  resetServerLimits();
+  serverLimits = { ...DEFAULT_SERVER_LIMITS };
   persistConflicts([]);
   setState({
     phase: 'disabled', needsChoice: null, pendingKeys: [], lastSyncAt: null, version: 0,
-    error: null, appliedKeys: [], dataAppliedAt: null, rejectedSections: [], compressedKeys: [], cloudBytes: 0,
+    serverLimits, error: null, appliedKeys: [], dataAppliedAt: null, rejectedSections: [], compressedKeys: [], cloudBytes: 0,
   });
 }
 

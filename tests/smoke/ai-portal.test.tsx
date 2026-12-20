@@ -1,13 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AIChat from '@/components/AIChat';
-import {
-  PORTAL_CONSENT_KEY,
-  PORTAL_SETTINGS_KEY,
-  createAttachController,
-  resetPortalConsent,
-  setPortalProvider,
-} from '@/platform/aiPortal';
+import { PORTAL_SETTINGS_KEY, setPortalContextTier } from '@/platform/aiPortal';
 
 const sampleSubjects: any[] = [
   {
@@ -29,7 +23,7 @@ const sampleSubjects: any[] = [
             important: true,
             norcetRelevance: 'High',
             timeSpent: 45,
-            notes: 'Secret leak check AIzaSySHOULDNOTAPPEAR1234567890 email@hospital.org',
+            notes: 'High yield magnesium sulfate monitoring AIzaSySHOULDNOTAPPEAR1234567890 email@hospital.org',
           },
           {
             id: 't2',
@@ -39,7 +33,7 @@ const sampleSubjects: any[] = [
             difficulty: 'Medium',
             important: false,
             timeSpent: 30,
-            notes: '',
+            notes: 'Partograph active phase alert line',
             revisions: { R1: { status: 'complete', timeSpent: 10, timeEntries: [] } },
           },
         ],
@@ -48,11 +42,10 @@ const sampleSubjects: any[] = [
   },
 ];
 
-describe('AI Portal integration', () => {
+describe('In-App Personalized AI Tutor & Share to Claude/Gemini', () => {
   beforeEach(() => {
     localStorage.clear();
-    resetPortalConsent();
-    setPortalProvider('ai-in-app');
+    setPortalContextTier('smart');
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: vi.fn().mockResolvedValue(undefined) },
@@ -64,7 +57,7 @@ describe('AI Portal integration', () => {
     delete (window as any).RJNative;
   });
 
-  it('auto-attaches redacted digest on AI in App, supports preview toggle off, and keeps chat alive across switches', async () => {
+  it('auto-attaches full redacted study context (including notes) for personalized tutor responses and supports toggle off', async () => {
     localStorage.setItem('rj-ai-settings-v1', JSON.stringify({
       provider: 'groq',
       keys: { groq: 'gsk_testkey1234567890' },
@@ -92,10 +85,12 @@ describe('AI Portal integration', () => {
 
     render(<AIChat subjects={sampleSubjects} dailyLogs={[]} userName="Ananya" onClose={() => {}} />);
 
-    // Chip is visible above composer
+    // Live data chip & Share to AI button are present; WebView dropdown switcher is gone
     expect(screen.getByRole('button', { name: /Preview and configure attached study data/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Share study data to Claude or Gemini/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /AI engine:/i })).toBeNull();
 
-    // Send first message — digest should be auto-attached and secret scrubbed
+    // Send first message — full study digest + notes (redacted) + personalization rules sent to model
     const box = screen.getByPlaceholderText(/Ask a nursing question/i);
     fireEvent.change(box, { target: { value: 'Plan today' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -103,13 +98,19 @@ describe('AI Portal integration', () => {
 
     const sys1 = JSON.stringify(requests[0].messages[0]);
     expect(sys1).toContain('ATTACHED STUDY DATA');
+    expect(sys1).toContain('PERSONALIZATION RULES');
     expect(sys1).toContain('OBG');
+    expect(sys1).toContain('magnesium sulfate monitoring');
     expect(sys1).not.toContain('AIzaSySHOULDNOTAPPEAR1234567890');
     expect(sys1).not.toContain('email@hospital.org');
 
-    // Open preview sheet and toggle off for this chat
+    // Open preview sheet and switch tier immediately + toggle off for this chat
     fireEvent.click(screen.getByRole('button', { name: /Preview and configure attached study data/i }));
-    const toggle = await screen.findByRole('switch', { name: /Attach to this chat/i });
+    fireEvent.click(await screen.findByRole('radio', { name: /Full data/i }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem(PORTAL_SETTINGS_KEY) || '{}').contextTier).toBe('full'));
+    expect(screen.getByText(/RJ-Tracker-Context-\d{4}-\d{2}-\d{2}\.json/)).toBeTruthy();
+
+    const toggle = screen.getByRole('switch', { name: /Attach to this chat/i });
     fireEvent.click(toggle);
     fireEvent.click(screen.getByRole('button', { name: /Close/i }));
 
@@ -118,89 +119,57 @@ describe('AI Portal integration', () => {
     await waitFor(() => expect(screen.getByText(/Personalized answer #2\./)).toBeTruthy());
     expect(requests.length).toBe(2);
     expect(JSON.stringify(requests[1].messages[0])).not.toContain('ATTACHED STUDY DATA');
-
-    // Switch to Claude → Consent sheet opens → Agree → Quick prompt copies → Switch back keeps AI chat messages!
-    fireEvent.click(screen.getByRole('button', { name: /AI engine: AI in App/i }));
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Claude/i }));
-    expect(await screen.findByText(/Connect to Claude\?/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Agree & continue/i }));
-    await waitFor(() => expect(JSON.parse(localStorage.getItem(PORTAL_CONSENT_KEY) || '{}').claude).toBeTruthy());
-    expect(JSON.parse(localStorage.getItem(PORTAL_SETTINGS_KEY) || '{}').provider).toBe('claude');
-
-    // Quick prompt copies on Claude
-    fireEvent.click(screen.getByRole('button', { name: 'Plan my week' }));
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled());
-
-    // Switch back to AI in App — previous answers are still alive!
-    fireEvent.click(screen.getByRole('button', { name: /AI engine: Claude/i }));
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: /AI in App/i }));
-    expect(screen.getByText(/Personalized answer #1\./)).toBeTruthy();
-    expect(screen.getByText(/Personalized answer #2\./)).toBeTruthy();
   });
 
-  it('integration: mocked native bridge runs consent -> build -> arm attach -> consumed flow', async () => {
-    const armSpy = vi.fn(() => JSON.stringify({ ok: true, expiresAt: Date.now() + 60_000 }));
-    const showSpy = vi.fn(() => true);
-    const hideSpy = vi.fn();
+  it('opens Share to AI sheet and shares directly to Claude or Gemini apps via native FileProvider bridge', async () => {
+    const shareSpy = vi.fn(() => JSON.stringify({ ok: true, target: 'app' }));
     (window as any).RJNative = {
-      aiPortalShow: showSpy,
-      aiPortalHide: hideSpy,
-      aiPortalReload: vi.fn(),
-      aiPortalGoBack: vi.fn(() => false),
-      aiPortalOpenExternal: vi.fn(() => true),
+      aiPortalIsAppInstalled: vi.fn((p: string) => p === 'claude' || p === 'gemini'),
       aiPortalOpenOfficialApp: vi.fn(() => true),
-      aiPortalIsAppInstalled: vi.fn(() => true),
-      aiPortalGetAuthStatus: vi.fn(() => 'signed-in'),
-      aiPortalSignOut: vi.fn(() => true),
-      aiPortalArmAttach: armSpy,
-      aiPortalCancelAttach: vi.fn(),
-      aiPortalShareToApp: vi.fn(() => JSON.stringify({ ok: true, target: 'app' })),
+      aiPortalShareToApp: shareSpy,
       aiPortalCleanupCache: vi.fn(),
     };
 
     render(<AIChat subjects={sampleSubjects} dailyLogs={[]} userName="Ananya" onClose={() => {}} />);
 
-    // Switch to Gemini → consent sheet → agree
-    fireEvent.click(screen.getByRole('button', { name: /AI engine: AI in App/i }));
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Gemini/i }));
-    expect(await screen.findByText(/Connect to Gemini\?/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Agree & continue/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Share study data to Claude or Gemini/i }));
+    expect(await screen.findByText(/Share study data to Claude or Gemini/i)).toBeTruthy();
 
-    // Trigger Attach my data → calls native aiPortalArmAttach and shows one-shot banner
-    const attachBtn = await screen.findByRole('button', { name: /Attach my study data to Gemini/i });
-    fireEvent.click(attachBtn);
-    await waitFor(() => expect(armSpy).toHaveBeenCalledTimes(1));
-    const [providerArg, fileArg, , contentArg] = armSpy.mock.calls[0] as unknown as [string, string, string, string];
-    expect(providerArg).toBe('gemini');
-    expect(fileArg).toMatch(/^RJ-Tracker-Context-\d{4}-\d{2}-\d{2}\.md$/);
-    expect(contentArg).toContain('OBG');
-    expect(contentArg).not.toContain('AIzaSySHOULDNOTAPPEAR1234567890');
-    expect(screen.getByText(/Tap the site's attach button/i)).toBeTruthy();
+    // Select a quick starter instruction and share to Claude
+    fireEvent.click(screen.getByRole('button', { name: 'Plan my week' }));
+    fireEvent.click(screen.getByRole('button', { name: /Share to Claude/i }));
 
-    // Native reports file chooser consumed → banner clears
-    window.dispatchEvent(new CustomEvent('rj:portal-event', { detail: { provider: 'gemini', type: 'attach-consumed' } }));
-    await waitFor(() => expect(screen.queryByText(/Tap the site's attach button/i)).toBeNull());
+    await waitFor(() => expect(shareSpy).toHaveBeenCalledTimes(1));
+    const [target, fileName, mime, content, starter] = shareSpy.mock.calls[0] as unknown as [string, string, string, string, string];
+    expect(target).toBe('claude');
+    expect(fileName).toMatch(/^RJ-Tracker-Context-\d{4}-\d{2}-\d{2}\.md$/);
+    expect(mime).toBe('text/markdown');
+    expect(content).toContain('OBG');
+    expect(content).not.toContain('AIzaSySHOULDNOTAPPEAR1234567890');
+    expect(starter).toContain('7-day study plan');
+
+    // Open again and share Full JSON to Gemini
+    fireEvent.click(screen.getByRole('button', { name: /Share study data to Claude or Gemini/i }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Full JSON/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Share to Gemini/i }));
+
+    await waitFor(() => expect(shareSpy).toHaveBeenCalledTimes(2));
+    const [target2, fileName2, mime2] = shareSpy.mock.calls[1] as unknown as [string, string, string];
+    expect(target2).toBe('gemini');
+    expect(fileName2).toMatch(/\.json$/);
+    expect(mime2).toBe('application/json');
   });
 
-  it('one-shot attach controller arms, consumes strictly once, cancels, and expires after 60s', () => {
-    let now = 1000;
-    const ctl = createAttachController(60_000, () => now);
-    expect(ctl.consume('claude')).toBeNull();
+  it('supports copying starter prompt + study data on web when native share is unavailable', async () => {
+    render(<AIChat subjects={sampleSubjects} dailyLogs={[]} userName="Ananya" onClose={() => {}} />);
 
-    ctl.arm('claude', 'RJ-Tracker-Context-2026-12-20.md');
-    expect(ctl.isArmed('claude')).toBe(true);
-    expect(ctl.isArmed('gemini')).toBe(false);
-    expect(ctl.consume('gemini')).toBeNull();
-    expect(ctl.consume('claude')).toBe('RJ-Tracker-Context-2026-12-20.md');
-    expect(ctl.consume('claude')).toBeNull(); // one-shot only
+    fireEvent.click(screen.getByRole('button', { name: /Share study data to Claude or Gemini/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Copy prompt \+ data/i }));
 
-    ctl.arm('gemini', 'RJ-Tracker-Context-2026-12-20.md');
-    now += 61_000;
-    expect(ctl.isArmed('gemini')).toBe(false);
-    expect(ctl.consume('gemini')).toBeNull(); // expired
-
-    ctl.arm('claude', 'RJ-Tracker-Context-2026-12-20.md');
-    ctl.cancel();
-    expect(ctl.consume('claude')).toBeNull();
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1));
+    const copied = (navigator.clipboard.writeText as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    expect(copied).toContain('RJ Tracker Pro study data');
+    expect(copied).toContain('OBG');
+    expect(copied).not.toContain('AIzaSySHOULDNOTAPPEAR1234567890');
   });
 });

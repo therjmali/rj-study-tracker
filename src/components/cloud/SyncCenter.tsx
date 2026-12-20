@@ -139,6 +139,11 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
     return analyzeCloudPayload();
   }, [sync.lastSyncAt, sync.version, sync.pendingKeys.length, sync.serverLimits]);
 
+  const cloudUsedBytes = sync.cloudBytes > 0 ? sync.cloudBytes : sizeReport.totalEstimatedCloudBytes;
+  const accountUsagePct = sizeReport.accountLimitBytes > 0
+    ? Math.round((cloudUsedBytes / sizeReport.accountLimitBytes) * 1000) / 10
+    : sizeReport.accountPct;
+
   const handleOptimizeImages = async () => {
     setOptimizing(true);
     try {
@@ -457,9 +462,23 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                     <div className="flex-1 min-w-0">
                       <p className="text-[13px] font-bold text-foreground">{statusCopy.label}</p>
                       <p className="text-[10.5px] text-muted-foreground mt-0.5">
-                        Last sync {relativeTime(sync.lastSyncAt)} · cloud version {sync.version} · {bytesLabel(sizeReport.totalRawBytes)} / {bytesLabel(sizeReport.accountLimitBytes)} quota
+                        Last sync {relativeTime(sync.lastSyncAt)} · cloud version {sync.version} · {bytesLabel(cloudUsedBytes)} / {bytesLabel(sizeReport.accountLimitBytes)} cloud
                       </p>
-                      {sync.error && sync.rejectedSections.length === 0 && <p className="text-[10.5px] text-destructive font-semibold mt-1">{sync.error}</p>}
+                      {sync.error && sync.rejectedSections.length === 0 && (
+                        <div className="mt-1.5 space-y-1.5">
+                          <p className="text-[10.5px] text-destructive font-semibold">{sync.error}</p>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={handleForceCompressSync}
+                            disabled={optimizing || busy !== null || sync.phase === 'syncing'}
+                            className="h-7 rounded-lg text-[10px] font-bold gap-1.5"
+                          >
+                            {busy === 'compress-sync' ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                            Repair &amp; sync now
+                          </Button>
+                        </div>
+                      )}
                       {cloud.offlineNotice && !sync.error && <p className="text-[10.5px] text-chart-4 font-semibold mt-1">{cloud.offlineNotice}</p>}
                     </div>
                     <Button
@@ -626,19 +645,21 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[12px] font-bold text-foreground">Cloud storage health</p>
                       <span className="text-[10px] font-mono font-semibold text-muted-foreground">
-                        {formatSyncBytes(sizeReport.totalWireCandidateBytes)} / {formatSyncBytes(sizeReport.accountLimitBytes)}
+                        {formatSyncBytes(cloudUsedBytes)} / {formatSyncBytes(sizeReport.accountLimitBytes)}
                       </span>
                     </div>
                     <div className="mt-1.5 h-1.5 w-full rounded-full bg-muted/40 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${
-                          sizeReport.accountPct >= 85 ? 'bg-destructive' : sizeReport.accountPct >= 60 ? 'bg-chart-4' : 'bg-secondary'
+                          accountUsagePct >= 85 ? 'bg-destructive' : accountUsagePct >= 60 ? 'bg-chart-4' : 'bg-secondary'
                         }`}
-                        style={{ width: `${Math.min(100, Math.max(2, (sizeReport.totalWireCandidateBytes / Math.max(1, sizeReport.accountLimitBytes)) * 100))}%` }}
+                        style={{ width: `${Math.min(100, Math.max(2, (cloudUsedBytes / Math.max(1, sizeReport.accountLimitBytes)) * 100))}%` }}
                       />
                     </div>
                     <p className="text-[10px] text-muted-foreground mt-1">
-                      Per-section limit: {formatSyncBytes(sizeReport.sectionLimitBytes)} · tap to inspect breakdown
+                      Per-section limit: {formatSyncBytes(sizeReport.sectionLimitBytes)}
+                      {sizeReport.totalRawBytes > cloudUsedBytes * 1.15 ? ` · ${formatSyncBytes(sizeReport.totalRawBytes)} on device (gzip compressed)` : ''}
+                      {' · tap to inspect breakdown'}
                     </p>
                   </div>
                   <ChevronDown className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform ${storageOpen ? 'rotate-180' : ''}`} />
@@ -647,8 +668,9 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                   <div className="border-t border-border/10 px-4 py-3 space-y-3">
                     <div className="space-y-2">
                       {sizeReport.items.slice(0, 8).map(item => {
-                        const isCompressed = sync.compressedKeys.includes(item.key);
-                        const barPct = Math.min(100, Math.max(1, (item.wireCandidateBytes / Math.max(1, item.limitBytes)) * 100));
+                        const isCompressed = sync.compressedKeys.includes(item.key) || item.willCompress;
+                        const displayBytes = item.estimatedCloudBytes;
+                        const barPct = Math.min(100, Math.max(1, (displayBytes / Math.max(1, item.limitBytes)) * 100));
                         const barTone = item.pctOfLimit >= 85 ? 'bg-destructive' : item.pctOfLimit >= 60 ? 'bg-chart-4' : 'bg-primary';
                         return (
                           <div key={item.key} className="space-y-1">
@@ -660,8 +682,8 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                                 )}
                               </span>
                               <span className="font-mono text-muted-foreground shrink-0">
-                                {formatSyncBytes(item.wireCandidateBytes)}
-                                {item.wireCandidateBytes !== item.rawBytes && (
+                                {formatSyncBytes(displayBytes)}
+                                {displayBytes < item.rawBytes && (
                                   <span className="text-[10px] opacity-70"> (from {formatSyncBytes(item.rawBytes)})</span>
                                 )}
                               </span>
@@ -678,6 +700,11 @@ export default function SyncCenter({ appState, settings, history, trash, reminde
                         );
                       })}
                     </div>
+                    {sizeReport.accountLimitBytes <= 12 * 1024 * 1024 && (
+                      <p className="text-[10px] text-muted-foreground leading-relaxed bg-muted/20 rounded-lg px-2.5 py-2">
+                        This server is currently reporting the base <strong className="text-foreground">12 MB / 4 MB</strong> SQL quota. Applying the Supabase scale migration raises limits to <strong className="text-foreground">64 MB / 16 MB</strong> automatically across all devices.
+                      </p>
+                    )}
                     <div className="flex flex-wrap gap-2 pt-1 border-t border-border/10">
                       {sizeReport.totalInlineImageBytes > 120_000 && (
                         <Button

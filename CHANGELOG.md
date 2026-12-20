@@ -1,5 +1,23 @@
 # Changelog
 
+## 23.6.0 — Bulletproof Cloud Sync, Consistent Quotas & Direct Share to Claude / Gemini
+
+**☁️ Bulletproof self-healing cloud sync & accurate quota display (`payloadCodec.mjs`, `remote.ts`, `syncEngine.ts`, `SyncCenter.tsx`)**
+- **Root-cause fix for `corrupt_compressed_section: checksum mismatch`:** compressed section uploads now compute their `cyrb53` hash on the exact UTF-8 round-tripped JSON string so unpaired UTF-16 surrogates from sliced text or emojis never cause checksum drift between upload and decode.
+- **Automatic self-healing for existing broken cloud rows:** when `decodeSectionEnvelope` sees a valid gzip + CRC32 + byte-length JSON section whose legacy hash drifted, it repairs the decode in memory instead of bricking sync and immediately queues that section for canonical re-upload. Genuinely corrupt/truncated remote rows are isolated into `corruptKeys` so normal sync and **Upload this device** never fail.
+- **No more 12 MB vs 64 MB quota inconsistency:** server quotas (`maxSectionBytes`, `maxAccountBytes`, `maxSections`, `supportsChunks`) are now persisted in `SyncMeta`, updated in state even if a sync error occurs, and accurately reflect Supabase's configured limit (plus a clear banner if the older `12 MB / 4 MB` base schema is active).
+- **Accurate compressed storage bars & persistent gzip badges:** **Cloud storage health** and per-section meters now measure actual compressed cloud bytes (`estimatedCloudBytes` / live `cloudBytes`) alongside raw device size instead of showing false red >100% bars on gzipped sections, and `compressedKeys` stays preserved across quiet fast-path polls.
+- **Large-section reliability:** `.in()` chunk queries now batch cleanly in groups of 40, and gateway HTTP `413` responses shrink chunk targets automatically instead of failing.
+
+**🤖 Personalized Full-Context AI Tutor + Direct Share to Claude & Gemini Apps (`AIChat.tsx`, `ShareToAiSheet.tsx`, `MainActivity.java`)**
+- **Streamlined header & direct AI file share:** removed the embedded WebView switcher/browser sessions for Claude & Gemini and replaced it with a 1-tap **Share to AI** sheet that shares your redacted study digest (`.md` or `.json`) + starter prompt straight into the official **Claude** or **Gemini** app via Android `FileProvider` `ACTION_SEND` (with installed badges, system share sheet, quick-prompt selector, and one-tap **Copy prompt + data** / **Save file**).
+- **Richer full-context In-App AI Tutor:** Smart Digest now includes topic & study-log notes by default (always redacted cleanly), 14-day pace/velocity, SRS due topic queue, recently completed topics, and best recent study day; the analytical tutor system prompt actively tailors recommendations using all attached context while enforcing strict zero-hallucination rules.
+
+**📱 Full-screen distraction-free Android experience (`MainActivity.java`)**
+- Continues hiding the system status bar (time, network, battery) with transient swipe-to-peek and cutout-safe layout so only RJ Tracker Pro fills the screen.
+
+**🧪 Tests:** expanded `cloud-codec.test.mjs`, `sync-scale.test.tsx`, `aiPortal.test.mjs`, and `ai-portal.test.tsx` to cover surrogate compression round-trips, legacy mismatch auto-repair, corrupt remote recovery, persistent 64 MB quotas across quiet polls, full-context AI Tutor prompt grounding, and native FileProvider sharing to Claude & Gemini.
+
 ## 23.5.0 — AI Portal: Claude · Gemini · AI in App
 
 **✨ One switcher for three AI engines (`src/components/AIChat.tsx`, `src/platform/aiPortal/`)**

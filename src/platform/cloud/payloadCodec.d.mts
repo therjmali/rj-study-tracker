@@ -33,6 +33,8 @@ export interface SectionSizeReport {
   key: string;
   rawBytes: number;
   wireCandidateBytes: number;
+  estimatedCloudBytes: number;
+  willCompress: boolean;
   limitBytes: number;
   pctOfLimit: number;
   inlineAttachmentBytes: number;
@@ -48,6 +50,7 @@ export interface CloudSizeReport {
   items: SectionSizeReport[];
   totalRawBytes: number;
   totalWireCandidateBytes: number;
+  totalEstimatedCloudBytes: number;
   totalInlineAttachmentBytes: number;
   totalInlineImageBytes: number;
   accountLimitBytes: number;
@@ -102,6 +105,10 @@ export function decodeSectionEnvelope(
   key: string,
   value: unknown,
   fetchChunks?: (keys: string[]) => Promise<Record<string, unknown>>,
+  opts?: {
+    repairLegacyChecksum?: boolean;
+    onChecksumMismatch?: (key: string) => void;
+  },
 ): Promise<unknown>;
 export function extractLocalAttachmentUrls(tracker: unknown): Map<string, string>;
 export function toWireSection<T>(key: string, value: T): T;

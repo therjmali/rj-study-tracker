@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, Download, Paperclip, ShieldCheck, ChevronDown, ChevronUp } from 'lucide-react';
+import { Copy, Download, Paperclip, Share2, ShieldCheck, ChevronDown, ChevronUp } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@project/components/ui/dialog';
 import { Button } from '@project/components/ui/button';
 import { toast } from 'sonner';
@@ -22,9 +22,9 @@ interface Props {
   /** Shown only for AI in App: allows pausing data attachment for this chat. */
   attachEnabled?: boolean;
   onToggleAttach?: (enabled: boolean) => void;
-  /** Optional primary action (e.g., Attach / Share inside Claude or Gemini). */
-  onAttachAction?: () => void;
-  attachActionLabel?: string;
+  /** Optional primary action (e.g., Share directly to Claude / Gemini apps). */
+  onShareAction?: () => void;
+  shareActionLabel?: string;
 }
 
 const TIERS: { id: ContextTier; label: string; hint: string }[] = [
@@ -41,8 +41,8 @@ export default function ContextPreviewSheet({
   tier,
   attachEnabled,
   onToggleAttach,
-  onAttachAction,
-  attachActionLabel = 'Attach my data',
+  onShareAction,
+  shareActionLabel = 'Share to AI',
 }: Props) {
   const [showFull, setShowFull] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -185,10 +185,10 @@ export default function ContextPreviewSheet({
 
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {onAttachAction && (
-              <Button onClick={() => { onClose(); onAttachAction(); }} className="min-h-[44px] flex-1 gap-1.5 rounded-2xl font-bold">
-                <Paperclip className="h-4 w-4" />
-                {attachActionLabel}
+            {onShareAction && (
+              <Button onClick={() => { onClose(); onShareAction(); }} className="min-h-[44px] flex-1 gap-1.5 rounded-2xl font-bold">
+                <Share2 className="h-4 w-4" />
+                {shareActionLabel}
               </Button>
             )}
             <Button variant="outline" onClick={handleCopy} className="min-h-[44px] gap-1.5 rounded-2xl font-bold">

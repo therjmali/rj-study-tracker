@@ -266,16 +266,25 @@ export function buildPortalContext(input) {
   let importantTotal = 0, importantDone = 0;
   let norcetHigh = 0, norcetHighDone = 0;
   let srsDue = 0;
+  const srsDueTopics = [];
+  const recentCompleted = [];
 
   const subjectSummaries = subjects.map((s, si) => {
     let sTotal = 0, sDone = 0, sMins = 0;
+    const sLabel = s.shortName || s.name || `Subject ${si + 1}`;
     const units = (s.units || []).map((u, ui) => {
       let uTotal = 0, uDone = 0;
       for (const t of (u.subTopics || [])) {
         uTotal++; sTotal++; totalTopics++;
         if (t.completed) {
           uDone++; sDone++; doneTopics++;
-          if (t.srsDueDate && t.srsDueDate <= todayStr) srsDue++;
+          if (t.srsDueDate && t.srsDueDate <= todayStr) {
+            srsDue++;
+            srsDueTopics.push({ subject: sLabel, name: t.name || 'Topic', dueDate: t.srsDueDate });
+          }
+          if (t.completedDate) {
+            recentCompleted.push({ subject: sLabel, name: t.name || 'Topic', date: t.completedDate });
+          }
         }
         if (t.difficulty === 'Easy') { easyTotal++; if (t.completed) easyDone++; }
         else if (t.difficulty === 'Medium') { medTotal++; if (t.completed) medDone++; }
@@ -319,14 +328,29 @@ export function buildPortalContext(input) {
       .sort((a, b) => a.daysLeft - b.daysLeft || a.date.localeCompare(b.date) || a.label.localeCompare(b.label))
     : [];
 
+  srsDueTopics.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
+  recentCompleted.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+
   const day30 = Array.isArray(metrics.dayMinutes30) ? metrics.dayMinutes30 : [];
   const last7 = day30.slice(-7);
   const last7Mins = last7.reduce((a, d) => a + (Number(d.minutes) || 0), 0);
   const last7Topics = last7.reduce((a, d) => a + (Number(d.topicsCompleted) || 0), 0);
   const last7ActiveDays = last7.filter(d => (d.minutes || 0) > 0 || (d.topicsCompleted || 0) > 0).length;
+  const last14 = day30.slice(-14);
+  const last14Mins = last14.reduce((a, d) => a + (Number(d.minutes) || 0), 0);
+  const last14Topics = last14.reduce((a, d) => a + (Number(d.topicsCompleted) || 0), 0);
+  const last14ActiveDays = last14.filter(d => (d.minutes || 0) > 0 || (d.topicsCompleted || 0) > 0).length;
   const last30Mins = day30.reduce((a, d) => a + (Number(d.minutes) || 0), 0);
   const last30Topics = day30.reduce((a, d) => a + (Number(d.topicsCompleted) || 0), 0);
   const last30ActiveDays = day30.filter(d => (d.minutes || 0) > 0 || (d.topicsCompleted || 0) > 0).length;
+  let bestDay = null;
+  for (const d of day30) {
+    const m = Number(d?.minutes) || 0;
+    const tc = Number(d?.topicsCompleted) || 0;
+    if ((m > 0 || tc > 0) && (!bestDay || m > bestDay.minutes || (m === bestDay.minutes && tc > bestDay.topicsCompleted))) {
+      bestDay = { date: d.date, minutes: m, topicsCompleted: tc };
+    }
+  }
 
   const todayMood = opts.includeMood
     ? (dailyLogs.find(l => l?.date === todayStr)?.mood || day30.find(d => d?.date === todayStr)?.mood || null)
@@ -495,7 +519,11 @@ export function buildPortalContext(input) {
       out.push(tier === 'compact' ? '## Study Time (Last 7 Days)' : '## Study Time (Last 7 & 30 Days)');
       out.push(`- Last 7d: ${fmtMins(last7Mins)} (${Math.round(last7Mins / 7)}m/day avg) · ${last7Topics} topics · ${last7ActiveDays}/7 active days`);
       if (tier !== 'compact' && day30.length > 0) {
+        out.push(`- Last 14d pace: ${fmtMins(last14Mins)} (${Math.round(last14Mins / Math.min(14, day30.length))}m/day) · ${(last14Topics / Math.min(14, day30.length)).toFixed(1)} topics/day · ${last14ActiveDays}/14 active days`);
         out.push(`- Last 30d: ${fmtMins(last30Mins)} (${Math.round(last30Mins / Math.max(1, day30.length))}m/day avg) · ${last30Topics} topics · ${last30ActiveDays}/${day30.length} active days`);
+      }
+      if (tier !== 'compact' && bestDay) {
+        out.push(`- Best recent day: ${bestDay.date} (${fmtMins(bestDay.minutes)}, ${bestDay.topicsCompleted} topics)`);
       }
       if (showAllDays && last7.length > 0) {
         out.push('');
@@ -533,6 +561,12 @@ export function buildPortalContext(input) {
           out.push(`- ${s.name}: R1 ${s.R1}/${s.completed}, R2 ${s.R2}/${s.completed}, R3 ${s.R3}/${s.completed}, R4 ${s.R4}/${s.completed}`);
         });
         if (activeSubs.length > revCap) out.push(`…+${activeSubs.length - revCap} more subjects`);
+      }
+      if (tier !== 'compact' && srsDueTopics.length > 0) {
+        out.push(`- SRS review queue (due/overdue): ${srsDueTopics.slice(0, 8).map(t => `[${t.subject}] ${t.name} (${t.dueDate})`).join('; ')}${srsDueTopics.length > 8 ? ` …+${srsDueTopics.length - 8} more` : ''}`);
+      }
+      if (tier !== 'compact' && recentCompleted.length > 0) {
+        out.push(`- Recently completed: ${recentCompleted.slice(0, 5).map(t => `[${t.subject}] ${t.name} (${t.date})`).join('; ')}`);
       }
     }
 

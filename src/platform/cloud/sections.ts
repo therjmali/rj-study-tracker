@@ -7,6 +7,7 @@
  */
 import { STORE, idbGet, idbPut, idbDelete } from '../idb';
 import { stableStringify } from './merge3';
+import type { ServerLimits } from './payloadCodec.mjs';
 
 export type SectionGroup = 'study' | 'progress' | 'content' | 'preferences';
 
@@ -44,7 +45,7 @@ export const SYNC_SECTIONS: SyncSectionDef[] = [
   { key: 'rj_app_skin_v1', label: 'App skin', group: 'preferences', type: 'string' },
   { key: 'rj_skin_auto_rotate_v1', label: 'Auto-change skin on open', group: 'preferences', type: 'string' },
   { key: 'nursetrack-widget-config-v1', label: 'Home widget customization', group: 'preferences', type: 'json' },
-  { key: 'rj-ai-portal-settings-v1', label: 'AI Portal engine & context preferences', group: 'preferences', type: 'json' },
+  { key: 'rj-ai-portal-settings-v1', label: 'AI Tutor context & privacy preferences', group: 'preferences', type: 'json' },
   { key: 'nursetrack-onboarded-v7', label: 'Onboarding completed', group: 'preferences', type: 'string' },
 ];
 
@@ -56,7 +57,6 @@ export const SYNC_SECTION_MAP: Record<string, SyncSectionDef> = Object.fromEntri
 export const DEVICE_ONLY_KEYS = [
   'AI provider keys',
   'AI chat history',
-  'AI Portal browser sessions & third-party data consent',
   'Your display profile on this device',
   'Uploaded attachments & generated files',
   'Custom wallpaper picture',
@@ -79,6 +79,8 @@ export interface SyncMeta {
   compressedKeys?: string[];
   /** Logical keys whose exact fingerprint was permanently rejected for size/quota limits (prevents poll spam). */
   blockedFingerprints?: Record<string, string>;
+  /** Last confirmed limits reported by the server, persisted so UI never flickers between 12 MB and 64 MB. */
+  serverLimits?: ServerLimits;
   lastSyncAt: string | null;
   lastError: string | null;
   firstSyncDecision: 'merge' | 'cloud' | 'device' | null;

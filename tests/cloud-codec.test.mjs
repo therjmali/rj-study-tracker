@@ -239,3 +239,55 @@ test('humanRejectionMessage and toCloudError produce accurate, actionable errors
   assert.equal(tooBig.code, 'payload_too_large');
   assert.equal(tooBig.status, 413);
 });
+
+test('lone UTF-16 surrogates compress/decode cleanly and legacy mismatch self-heals on repairLegacyChecksum', async () => {
+  const { gzipSync, strToU8 } = await import('fflate');
+  // Truncated surrogate pair (half of 🎉 '\uD83C\uDF89') simulating string slicing in notes.
+  const lonePayload = {
+    subjects: [{
+      id: 's-surr',
+      name: 'Surgery \uD83C',
+      units: [],
+    }],
+    dailyLogs: [],
+  };
+
+  // Fresh upload with forceCompress produces canonical UTF-8 hash that round-trips cleanly.
+  // JSON.stringify escapes lone surrogates (`\ud83c`), and raw non-escaped surrogate strings decode cleanly too.
+  const enc = C.encodeSectionForUpload('nursing-tracker-v6', lonePayload, { forceCompress: true });
+  const dec = await C.decodeSectionEnvelope('nursing-tracker-v6', enc.manifest);
+  assert.equal(dec.subjects[0].name, 'Surgery \uD83C');
+
+  // Legacy manifest bug simulation: old client hashed raw JSON (containing unescaped surrogate)
+  // BEFORE strToU8 replaced lone surrogates with U+FFFD, leaving crc valid and sha mismatched.
+  const rawOldJson = '{"subjects":[{"id":"s-surr","name":"Surgery \uD83C","units":[]}],"dailyLogs":[]}';
+  const gz = gzipSync(strToU8(rawOldJson), { level: 6 });
+  const legacyManifest = {
+    __rjCodec: 'gzip-b64-v1',
+    rawBytes: strToU8(rawOldJson).length,
+    gzBytes: gz.length,
+    sha: 'legacy00deadbeef',
+    data: Buffer.from(gz).toString('base64'),
+  };
+  let repairedKey = null;
+  const repaired = await C.decodeSectionEnvelope('nursing-tracker-v6', legacyManifest, undefined, {
+    repairLegacyChecksum: true,
+    onChecksumMismatch: k => { repairedKey = k; },
+  });
+  assert.equal(repairedKey, 'nursing-tracker-v6');
+  assert.equal(repaired.subjects[0].name, 'Surgery \uFFFD');
+
+  // analyzeAllSections reflects compressed wire estimate cleanly.
+  const rep = C.analyzeAllSections(
+    {
+      'nursing-tracker-v6': {
+        subjects: [{ id: 's1', name: 'MSN', units: [{ id: 'u1', name: 'U1', subTopics: Array.from({ length: 700 }, (_, i) => ({ id: `t${i}`, name: `T${i}`, notes: 'High yield pharmacology note '.repeat(45) })) }] }],
+        dailyLogs: [],
+      },
+    },
+    { maxSectionBytes: 4 * 1024 * 1024, maxAccountBytes: 12 * 1024 * 1024, maxSections: 40, supportsChunks: false },
+  );
+  assert.equal(rep.items[0].willCompress, true);
+  assert.ok(rep.items[0].estimatedCloudBytes < rep.items[0].wireCandidateBytes / 4);
+  assert.ok(rep.accountPct < 20);
+});

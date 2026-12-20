@@ -5,7 +5,7 @@ export type ItemId =
   | 'pomodoroTool' | 'pomodoroPrefs'
   | 'reminders'
   | 'aiDevice'
-  | 'aiPortalEngine' | 'aiPortalContext' | 'aiPortalSessions'
+  | 'aiPortalContext'
   | 'appIcon'
   | 'notifications'
   | 'autoBackup'
@@ -91,11 +91,9 @@ export const SETTINGS_CATEGORIES: CategoryMeta[] = [
     ],
   },
   {
-    id: 'aiPortal', group: 'app', icon: '🤖', title: 'AI Tutor', subtitle: 'Default engine, study data privacy, redaction, consent & sessions',
+    id: 'aiPortal', group: 'app', icon: '🤖', title: 'AI Tutor Context & Sharing', subtitle: 'Study data detail level, privacy redaction & sharing to Claude / Gemini apps',
     items: [
-      { id: 'aiPortalEngine', icon: '✨', title: 'Default AI Engine', description: 'Choose AI in App, Claude, or Gemini as your default AI Tutor engine', keywords: ['ai', 'tutor', 'portal', 'engine', 'default', 'claude', 'gemini', 'in app', 'switch', 'provider'] },
-      { id: 'aiPortalContext', icon: '📎', title: 'Study Data Context & Privacy', description: 'Digest tier (Smart, Compact, Full JSON) and optional redaction toggles', keywords: ['ai', 'tutor', 'context', 'digest', 'smart', 'compact', 'full', 'json', 'privacy', 'redaction', 'name', 'notes', 'mood', 'time logs', 'deadlines', 'attach', 'secrets'] },
-      { id: 'aiPortalSessions', icon: '🛡️', title: 'AI Consent & Sessions', description: 'Reset third-party consent or sign out of Claude / Gemini individually', keywords: ['ai', 'tutor', 'consent', 'reset', 'sign out', 'logout', 'claude', 'gemini', 'session', 'cookies', 'clear'] },
+      { id: 'aiPortalContext', icon: '📎', title: 'Study Data Context & Sharing', description: 'Digest detail (Smart, Compact, Full JSON), redaction toggles & direct file sharing', keywords: ['ai', 'tutor', 'context', 'digest', 'smart', 'compact', 'full', 'json', 'privacy', 'redaction', 'name', 'notes', 'mood', 'time logs', 'deadlines', 'attach', 'secrets', 'share', 'claude', 'gemini'] },
     ],
   },
   {

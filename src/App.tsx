@@ -2356,8 +2356,6 @@ function AppInner() {
                     userName={user.name}
                     dbSessions={dbSessions}
                     onClose={closeAiTutor}
-                    isActive={activeTab === 'gamification'}
-                    occluded={profileOpen || pomodoroOpen || widgetModalOpen || mcqOpen || flashcardOpen || notifCenterOpen || cloudDataOpen || searchOpen || quickCompleteOpen || helpOpen || themeQuickOpen || !!globalTopicDetail || !!unitTimeTarget || reminderPopupOpen}
                   />
                 </Suspense>
               </ErrorBoundary>

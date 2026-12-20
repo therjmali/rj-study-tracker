@@ -187,7 +187,9 @@ export function encodeSectionForUpload(key, value, opts = {}) {
 
   const rawJson = JSON.stringify(value);
   const rawUtf8 = strToU8(rawJson);
-  const sha = cyrb53(rawJson);
+  // Hash the exact UTF-8 round-tripped string so lone UTF-16 surrogates never break decode checksums.
+  const canonicalJson = strFromU8(rawUtf8);
+  const sha = cyrb53(canonicalJson);
   const gz = gzipSync(rawUtf8, { level: 6 });
   const b64 = bytesToBase64(gz);
 
@@ -266,7 +268,7 @@ export function encodeSectionForUpload(key, value, opts = {}) {
  * Decodes a single section value. Plain values pass straight through.
  * Compressed/chunked envelopes are gunzipped, checksum-verified, and JSON-parsed.
  */
-export async function decodeSectionEnvelope(key, value, fetchChunks) {
+export async function decodeSectionEnvelope(key, value, fetchChunks, opts = {}) {
   if (!isCodecEnvelope(value)) return value;
 
   let b64 = '';
@@ -289,21 +291,37 @@ export async function decodeSectionEnvelope(key, value, fetchChunks) {
     throw new Error(`corrupt_compressed_section: "${key}" has neither inline data nor chunks`);
   }
 
+  let gz;
+  let rawUtf8;
   let rawJson;
   try {
-    const gz = base64ToBytes(b64);
-    const rawUtf8 = gunzipSync(gz);
+    gz = base64ToBytes(b64);
+    rawUtf8 = gunzipSync(gz);
     rawJson = strFromU8(rawUtf8);
   } catch (err) {
     throw new Error(`corrupt_compressed_section: failed to decompress "${key}" (${err?.message || err})`);
   }
 
+  let checksumRepaired = false;
   if (value.sha && cyrb53(rawJson) !== value.sha) {
-    throw new Error(`corrupt_compressed_section: checksum mismatch for "${key}"`);
+    // Legacy builds (<= v23.5.0) hashed UTF-16 BEFORE strToU8 normalized lone surrogates into U+FFFD.
+    // Because gzip validates CRC32 + ISIZE and the manifest records gzBytes/rawBytes, exact-length
+    // CRC-valid payloads with U+FFFD or caller-requested repair can be safely healed instead of bricking sync.
+    const sizesMatch =
+      (typeof value.gzBytes !== 'number' || gz.length === value.gzBytes) &&
+      (typeof value.rawBytes !== 'number' || rawUtf8.length === value.rawBytes);
+    const hasReplacement = rawJson.includes('\uFFFD');
+    if (sizesMatch && (hasReplacement || opts?.repairLegacyChecksum)) {
+      checksumRepaired = true;
+    } else {
+      throw new Error(`corrupt_compressed_section: checksum mismatch for "${key}"`);
+    }
   }
 
   try {
-    return JSON.parse(rawJson);
+    const parsed = JSON.parse(rawJson);
+    if (checksumRepaired) opts?.onChecksumMismatch?.(key);
+    return parsed;
   } catch (err) {
     throw new Error(`corrupt_compressed_section: invalid JSON inside "${key}" (${err?.message || err})`);
   }
@@ -541,12 +559,27 @@ export function analyzeSectionSize(key, value, limits = DEFAULT_SERVER_LIMITS) {
     }
   }
 
+  const wireCandidateValue = key === TRACKER_KEY ? toWireSection(key, value) : value;
+  const wireCandidateBytes = key === TRACKER_KEY ? estimateJsonbBytes(wireCandidateValue) : rawBytes;
+  const plainThreshold = Math.min(Math.floor(lim.maxSectionBytes * PLAIN_SAFE_RATIO), MAX_PLAIN_JSON_BYTES);
+  let estimatedCloudBytes = wireCandidateBytes;
+  let willCompress = false;
+  if (wireCandidateBytes > plainThreshold) {
+    try {
+      const enc = encodeSectionForUpload(key, wireCandidateValue, { limits: lim });
+      estimatedCloudBytes = enc.wireBytes;
+      willCompress = enc.mode !== 'plain';
+    } catch { /* fallback to wireCandidateBytes */ }
+  }
+
   return {
     key,
     rawBytes,
-    wireCandidateBytes: key === TRACKER_KEY ? estimateJsonbBytes(toWireSection(key, value)) : rawBytes,
+    wireCandidateBytes,
+    estimatedCloudBytes,
+    willCompress,
     limitBytes: lim.maxSectionBytes,
-    pctOfLimit: lim.maxSectionBytes > 0 ? Math.round((rawBytes / lim.maxSectionBytes) * 1000) / 10 : 0,
+    pctOfLimit: lim.maxSectionBytes > 0 ? Math.round((estimatedCloudBytes / lim.maxSectionBytes) * 1000) / 10 : 0,
     inlineAttachmentBytes,
     inlineAttachmentCount,
     inlineImageBytes,
@@ -562,6 +595,7 @@ export function analyzeAllSections(sections, limits = DEFAULT_SERVER_LIMITS) {
   const items = [];
   let totalRawBytes = 0;
   let totalWireCandidateBytes = 0;
+  let totalEstimatedCloudBytes = 0;
   let totalInlineAttachmentBytes = 0;
   let totalInlineImageBytes = 0;
 
@@ -571,6 +605,7 @@ export function analyzeAllSections(sections, limits = DEFAULT_SERVER_LIMITS) {
     items.push(info);
     totalRawBytes += info.rawBytes;
     totalWireCandidateBytes += info.wireCandidateBytes;
+    totalEstimatedCloudBytes += info.estimatedCloudBytes;
     totalInlineAttachmentBytes += info.inlineAttachmentBytes;
     totalInlineImageBytes += info.inlineImageBytes;
   }
@@ -579,12 +614,13 @@ export function analyzeAllSections(sections, limits = DEFAULT_SERVER_LIMITS) {
     items,
     totalRawBytes,
     totalWireCandidateBytes,
+    totalEstimatedCloudBytes,
     totalInlineAttachmentBytes,
     totalInlineImageBytes,
     accountLimitBytes: lim.maxAccountBytes,
     sectionLimitBytes: lim.maxSectionBytes,
     maxSections: lim.maxSections,
-    accountPct: lim.maxAccountBytes > 0 ? Math.round((totalRawBytes / lim.maxAccountBytes) * 1000) / 10 : 0,
+    accountPct: lim.maxAccountBytes > 0 ? Math.round((totalEstimatedCloudBytes / lim.maxAccountBytes) * 1000) / 10 : 0,
   };
 }
 

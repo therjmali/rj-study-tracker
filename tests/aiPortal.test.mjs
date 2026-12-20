@@ -3,17 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  ALLOWLIST_HOSTS,
   DEFAULT_PORTAL_SETTINGS,
-  PORTAL_CONSENT_KEY,
-  PORTAL_PROVIDERS,
+  OFFICIAL_PACKAGES,
   PORTAL_SETTINGS_KEY,
   QUICK_PROMPTS,
+  SHARE_TARGETS,
   buildContextFileName,
   formatLocalDate,
-  getPortalProvider,
   getStarterPrompt,
-  isUrlAllowed,
   normalizePortalSettings,
 } from '../src/platform/aiPortal/portalLogic.mjs';
 import { containsSecretPattern, redactValue, scrubText } from '../src/platform/aiPortal/redactionLogic.mjs';
@@ -50,63 +47,33 @@ function makeHugeSubjects(subjectCount = 8, unitsPerSubject = 6, topicsPerUnit =
   return subjects;
 }
 
-test('provider registry & quick prompts match spec', () => {
-  assert.deepEqual(PORTAL_PROVIDERS.map(p => p.id), ['ai-in-app', 'claude', 'gemini']);
-  assert.equal(getPortalProvider('claude').url, 'https://claude.ai/new');
-  assert.equal(getPortalProvider('gemini').url, 'https://gemini.google.com/app');
-  assert.equal(getPortalProvider('unknown-id').id, 'ai-in-app');
+test('share target registry, defaults, & quick prompts match spec', () => {
+  assert.deepEqual(SHARE_TARGETS.map(p => p.id), ['claude', 'gemini', 'system']);
+  assert.equal(OFFICIAL_PACKAGES.claude, 'com.anthropic.claude');
+  assert.equal(OFFICIAL_PACKAGES.gemini, 'com.google.android.apps.bard');
+  assert.equal(DEFAULT_PORTAL_SETTINGS.includeNotes, true);
   assert.equal(QUICK_PROMPTS.length, 6);
   assert.deepEqual(
     QUICK_PROMPTS.map(q => q.label),
     ['Plan my week', 'Weak topics', 'Revision schedule', 'NORCET readiness', "Explain today's topics", 'Motivate me with my streak'],
   );
-  assert.ok(ALLOWLIST_HOSTS.includes('claude.ai'));
-  assert.ok(ALLOWLIST_HOSTS.includes('gemini.google.com'));
   assert.match(getStarterPrompt('smart', 'RJ-Tracker-Context-2026-12-20.md', ['Streak']), /Smart Digest/);
-});
-
-test('URL allowlist strictly permits only HTTPS allowlisted hosts', () => {
-  for (const ok of [
-    'https://claude.ai/new',
-    'https://api.anthropic.com/v1/messages',
-    'https://console.anthropic.com/login',
-    'https://gemini.google.com/app',
-    'https://accounts.google.com/o/oauth2/v2/auth',
-    'https://myaccount.google.com/',
-    'https://ssl.gstatic.com/foo.js',
-    'https://lh3.googleusercontent.com/avatar',
-  ]) {
-    assert.equal(isUrlAllowed(ok), true, `expected allowed: ${ok}`);
-  }
-  for (const bad of [
-    'http://claude.ai/new',
-    'javascript:alert(1)',
-    'data:text/html,<h1>hi</h1>',
-    'https://evil-claude.ai/phish',
-    'https://claude.ai.evil.com/phish',
-    'https://google.com.attacker.org/',
-    'https://example.com/',
-    '',
-  ]) {
-    assert.equal(isUrlAllowed(bad), false, `expected blocked: ${bad}`);
-  }
 });
 
 test('settings migration handles empty, legacy, and malformed inputs', () => {
   assert.deepEqual(normalizePortalSettings(null), DEFAULT_PORTAL_SETTINGS);
-  assert.deepEqual(normalizePortalSettings({ defaultEngine: 'claude', tier: 'compact', includeNotes: true, includeName: false }), {
+  assert.deepEqual(normalizePortalSettings({ defaultEngine: 'claude', tier: 'compact', includeNotes: false, includeName: false }), {
     version: 1,
-    provider: 'claude',
     contextTier: 'compact',
     includeName: false,
-    includeNotes: true,
+    includeNotes: false,
     includeMood: true,
     includeTimeLogs: true,
     includeDeadlines: true,
   });
   const bad = normalizePortalSettings({ provider: 'myspace', contextTier: 'huge', includeMood: 'yes' });
-  assert.equal(bad.provider, 'ai-in-app');
   assert.equal(bad.contextTier, 'smart');
+  assert.equal(bad.includeNotes, true);
   assert.equal(bad.includeMood, true);
 });
 
@@ -203,6 +170,8 @@ test('context builder enforces size caps, deterministic ordering, R1–R4, priva
   assert.ok(smart1.content.includes('Priya'));
   assert.ok(smart1.content.includes('Streak: **12 days**'));
   assert.ok(smart1.content.includes('Revision Status (R1–R4)'));
+  assert.ok(smart1.content.includes('Last 14d pace:'));
+  assert.ok(smart1.content.includes('Best recent day:'));
   assert.ok(smart1.content.includes('NORCET 10'));
   assert.ok(smart1.content.includes('…+'), 'Huge syllabus should include truncation marker');
   assert.ok(!smart1.content.includes('AIzaSyLEAKTEST1234567890abcdefg'));
@@ -251,36 +220,33 @@ test('Anthropic request uses ephemeral prompt caching when contextBlock is passe
   assert.equal(JSON.parse(plain.init.body).system, 'BASE');
 });
 
-test('sync, backup, crash recovery, and settings search index honor AI Portal contracts', async () => {
+test('sync, backup, crash recovery, settings search index, and Android native contracts match spec', async () => {
   try {
     const { SYNC_SECTIONS } = await loadTs('src/platform/cloud/sections.ts');
     const syncKeys = SYNC_SECTIONS.map(s => s.key);
-    assert.ok(syncKeys.includes(PORTAL_SETTINGS_KEY), 'portal settings must sync');
-    assert.ok(!syncKeys.includes(PORTAL_CONSENT_KEY), 'consent flags must NEVER sync');
+    assert.ok(syncKeys.includes(PORTAL_SETTINGS_KEY), 'AI Tutor context settings must sync');
 
     const { DATA_CATALOG } = await loadTs('src/platform/dataCatalog.ts');
     const catalogKeys = DATA_CATALOG.map(e => e.key);
-    assert.ok(catalogKeys.includes(PORTAL_SETTINGS_KEY), 'portal settings included in backups');
-    assert.ok(!catalogKeys.includes(PORTAL_CONSENT_KEY), 'consent flags must NEVER be backed up');
+    assert.ok(catalogKeys.includes(PORTAL_SETTINGS_KEY), 'AI Tutor context settings included in backups');
 
     const { SETTINGS_CATEGORIES } = await loadTs('src/lib/settingsSearchCatalog.ts');
     const ids = SETTINGS_CATEGORIES.flatMap(c => c.items.map(i => i.id));
-    for (const req of ['aiPortalEngine', 'aiPortalContext', 'aiPortalSessions']) {
-      assert.ok(ids.includes(req), `missing settings search item: ${req}`);
-    }
+    assert.ok(ids.includes('aiPortalContext'), 'missing settings search item: aiPortalContext');
+    assert.ok(!ids.includes('aiPortalEngine'), 'obsolete WebView engine setting must be removed');
+    assert.ok(!ids.includes('aiPortalSessions'), 'obsolete WebView sessions setting must be removed');
 
     const crash = fs.readFileSync(path.join(root, 'src/lib/crashRecovery.ts'), 'utf8');
-    assert.ok(crash.includes(PORTAL_CONSENT_KEY), 'consent key excluded from crash dumps');
+    assert.ok(crash.includes('rj-ai-portal-consent-v1'), 'legacy consent key excluded from crash dumps');
 
-    const javaRaw = fs.readFileSync(path.join(root, 'android-res/java/AiPortalManager.java'), 'utf8');
-    const java = javaRaw.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    assert.ok(!java.includes('addJavascriptInterface('), 'provider WebView must never expose JS interface');
-    assert.ok(!java.includes('removeAllCookies('), 'per-provider sign-out must never wipe global cookies');
-    assert.ok(java.includes('handler.cancel()'), 'SSL errors must be cancelled');
+    assert.equal(fs.existsSync(path.join(root, 'android-res/java/AiPortalManager.java')), false, 'embedded WebView AiPortalManager must be deleted');
 
     const mainJava = fs.readFileSync(path.join(root, 'android-res/MainActivity.java'), 'utf8');
     assert.ok(mainJava.includes('controller.hide(WindowInsetsCompat.Type.statusBars())'), 'Android status bar (clock/network/battery) must be hidden');
     assert.ok(mainJava.includes('BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE'), 'transient status bar swipe behavior must be enabled');
+    assert.ok(mainJava.includes('aiPortalShareToApp('), 'native file share to Claude/Gemini must exist');
+    assert.ok(mainJava.includes('com.anthropic.claude') && mainJava.includes('com.google.android.apps.bard'), 'Claude & Gemini share packages must be configured');
+    assert.ok(!mainJava.includes('aiPortalShow('), 'embedded WebView aiPortalShow must be removed');
   } finally {
     await closeLoader();
   }

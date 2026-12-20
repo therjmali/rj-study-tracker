@@ -31,6 +31,12 @@ export interface RemoteDoc {
   limits?: ServerLimits;
   /** Logical keys currently stored on the server in a compressed/chunked envelope. */
   compressedKeys?: string[];
+  /** Logical keys whose row was actually included in `data` (as opposed to cached via `p_have`). */
+  returnedKeys?: string[];
+  /** Logical keys decoded cleanly via CRC32+size check whose server checksum needs canonical repair. */
+  repairedKeys?: string[];
+  /** Logical keys whose remote compressed payload was genuinely truncated/unreadable (never crash sync). */
+  corruptKeys?: string[];
   /** Logical key → chunk keys currently present in `sections`. */
   ownedChunks?: Record<string, string[]>;
 }
@@ -87,15 +93,19 @@ export async function fetchChunkRows(keys: string[]): Promise<Record<string, unk
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const sb = await getSupabase();
-    const { data, error } = await sb
-      .from('sync_sections')
-      .select('key, value')
-      .in('key', keys)
-      .abortSignal(controller.signal);
-    if (error) throw toCloudError(error);
     const out: Record<string, unknown> = {};
-    for (const row of data ?? []) {
-      if (row && typeof row.key === 'string') out[row.key] = row.value;
+    // Batch `.in()` queries to avoid oversized PostgREST query URLs when sections split into many chunks.
+    for (let i = 0; i < keys.length; i += 40) {
+      const slice = keys.slice(i, i + 40);
+      const { data, error } = await sb
+        .from('sync_sections')
+        .select('key, value')
+        .in('key', slice)
+        .abortSignal(controller.signal);
+      if (error) throw toCloudError(error);
+      for (const row of data ?? []) {
+        if (row && typeof row.key === 'string') out[row.key] = row.value;
+      }
     }
     return out;
   } catch (err) {
@@ -128,37 +138,57 @@ async function hydrateRemoteDoc(raw: RemoteDoc): Promise<RemoteDoc> {
   const ownedChunks = mapOwnedChunks(raw.sections);
   const decodedData: Record<string, unknown> = {};
   const compressedKeys: string[] = [];
+  const returnedKeys: string[] = [];
+  const repairedKeys: string[] = [];
+  const corruptKeys: string[] = [];
 
   for (const [key, value] of Object.entries(rawData)) {
     if (isChunkKey(key)) continue;
+    returnedKeys.push(key);
     if (isCodecEnvelope(value)) {
       compressedKeys.push(key);
-      const decoded = await decodeSectionEnvelope(key, value, async neededKeys => {
-        const rows: Record<string, unknown> = {};
-        const missing: string[] = [];
-        for (const ck of neededKeys) {
-          if (ck in rawData) rows[ck] = rawData[ck];
-          else missing.push(ck);
-        }
-        if (missing.length > 0) {
-          const fetched = await fetchChunkRows(missing);
-          Object.assign(rows, fetched);
-        }
-        return rows;
-      });
-      decodedData[key] = decoded;
+      try {
+        const decoded = await decodeSectionEnvelope(
+          key,
+          value,
+          async neededKeys => {
+            const rows: Record<string, unknown> = {};
+            const missing: string[] = [];
+            for (const ck of neededKeys) {
+              if (ck in rawData) rows[ck] = rawData[ck];
+              else missing.push(ck);
+            }
+            if (missing.length > 0) {
+              const fetched = await fetchChunkRows(missing);
+              Object.assign(rows, fetched);
+            }
+            return rows;
+          },
+          {
+            repairLegacyChecksum: true,
+            onChecksumMismatch: repairedKey => repairedKeys.push(repairedKey),
+          },
+        );
+        decodedData[key] = decoded;
+      } catch {
+        // Isolate genuinely unreadable remote sections instead of bricking sync or blocking "Upload this device".
+        corruptKeys.push(key);
+      }
     } else {
       decodedData[key] = value;
     }
   }
 
-  const changedKeys = (raw.changedKeys ?? []).filter(k => !isChunkKey(k));
+  const changedKeys = (raw.changedKeys ?? []).filter(k => !isChunkKey(k) && !corruptKeys.includes(k));
   return {
     ...raw,
     data: decodedData,
     changedKeys,
     limits: raw.limits ? normalizeServerLimits(raw.limits) : cachedLimits,
     compressedKeys,
+    returnedKeys,
+    repairedKeys,
+    corruptKeys,
     ownedChunks,
   };
 }

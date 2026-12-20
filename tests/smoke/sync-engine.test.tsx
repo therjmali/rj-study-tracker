@@ -40,6 +40,9 @@ vi.mock('../../src/platform/cloud/remote', async () => {
       return { version: cloud.version, updatedAt: new Date().toISOString(), sections: metas(), applied };
     },
     listRevisions: async () => [], restoreRevisionRemote: async () => doc(null), wipeRemote: async () => {},
+    getServerLimits: () => ({ maxSectionBytes: 4 * 1024 * 1024, maxAccountBytes: 12 * 1024 * 1024, maxSections: 40, supportsChunks: false }),
+    updateServerLimits: (raw: any) => raw,
+    resetServerLimits: () => {},
     __h: h,
   };
 });

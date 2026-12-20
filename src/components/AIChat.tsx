@@ -14,6 +14,7 @@ import {
   Square,
   Search,
   Paperclip,
+  Share2,
 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Markdown } from '@project/components/markdown';
@@ -36,25 +37,13 @@ import {
   buildDigestFromAppState,
   formatDigestAge,
   formatDigestSize,
-  getPortalAuthStatus,
-  getPortalProvider,
-  grantPortalConsent,
-  isExternalProviderId,
-  isNativePortalAvailable,
-  setPortalProvider,
-  usePortalConsent,
   usePortalSettings,
-  type ExternalPortalId,
-  type PortalAuthStatus,
-  type PortalProviderId,
 } from '@/platform/aiPortal';
 import { useConnectivity } from '@/platform/connectivity';
 import BottomSheet from './shared/BottomSheet';
 import AiKeyManager from './platform/AiKeyManager';
-import ProviderSwitcher from './aiPortal/ProviderSwitcher';
-import ExternalProviderPanel from './aiPortal/ExternalProviderPanel';
 import ContextPreviewSheet from './aiPortal/ContextPreviewSheet';
-import ConsentSheet from './aiPortal/ConsentSheet';
+import ShareToAiSheet from './aiPortal/ShareToAiSheet';
 import { collectTutorTelemetry } from '../lib/tutorTelemetry';
 import { NA } from '../lib/tutorTelemetryLogic.mjs';
 import type { Subject, DailyLog, UserSettings, ExamConfig, DbStudySession } from '../types';
@@ -76,10 +65,6 @@ interface Props {
   dbSessions?: DbStudySession[];
   /** Minimise: close the tutor and go back (shown as ❌ beside the key button). */
   onClose?: () => void;
-  /** False while another app tab is visible so native WebViews hide without being destroyed. */
-  isActive?: boolean;
-  /** True when any global sheet/dialog sits above the AI Tutor so native WebViews yield cleanly. */
-  occluded?: boolean;
 }
 
 const SUGGESTED_QUESTIONS = [
@@ -105,35 +90,18 @@ export default function AIChat({
   userName,
   dbSessions,
   onClose,
-  isActive = true,
-  occluded = false,
 }: Props) {
   const portalSettings = usePortalSettings();
-  const consentMap = usePortalConsent();
-  const activeProvider = portalSettings.provider;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [keysOpen, setKeysOpen] = useState(false);
-  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [externalMenuOpen, setExternalMenuOpen] = useState(false);
-  const [consentTarget, setConsentTarget] = useState<ExternalPortalId | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [attachForChat, setAttachForChat] = useState(true);
   const [stage, setStage] = useState<ChatStage | null>(null);
-  const [visited, setVisited] = useState<Record<string, boolean>>(() => ({
-    'ai-in-app': true,
-    [portalSettings.provider]: true,
-  }));
-  const [authStatuses, setAuthStatuses] = useState<Record<string, PortalAuthStatus>>(() => {
-    if (!isNativePortalAvailable()) return {} as Record<string, PortalAuthStatus>;
-    return {
-      claude: getPortalAuthStatus('claude'),
-      gemini: getPortalAuthStatus('gemini'),
-    };
-  });
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const abortRef = useRef<AbortController | null>(null);
@@ -145,23 +113,15 @@ export default function AIChat({
   const activeMeta = PROVIDERS[ai.provider];
   const shownProvider = run && configured ? PROVIDERS[run.provider] : activeMeta;
 
-  // Ensure whichever engine is selected stays mounted once visited.
+  // Update the "updated X ago" indicator calmly every 30 s.
   useEffect(() => {
-    setVisited(prev => (prev[activeProvider] ? prev : { ...prev, [activeProvider]: true }));
-  }, [activeProvider]);
-
-  // Update the "updated X ago" indicator calmly every 30 s while visible.
-  useEffect(() => {
-    if (!isActive) return;
     const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
     return () => window.clearInterval(id);
-  }, [isActive]);
+  }, []);
 
   useEffect(() => {
-    if (activeProvider === 'ai-in-app') {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages, streamingText, activeProvider]);
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, streamingText]);
 
   // Build initial digest synchronously so the first request & chip always have accurate redacted data;
   // subsequent store changes rebuild debounced (350 ms) and NEVER depend on `input` typing!
@@ -192,6 +152,14 @@ export default function AIChat({
     }, 350);
     return () => window.clearTimeout(timer);
   }, [buildCurrentDigest]);
+
+  // Immediate refresh when portal context tier / section privacy settings change.
+  const prevPortalSettingsRef = useRef(portalSettings);
+  useEffect(() => {
+    if (prevPortalSettingsRef.current === portalSettings) return;
+    prevPortalSettingsRef.current = portalSettings;
+    setDigestState({ digest: buildCurrentDigest(), updatedAt: Date.now() });
+  }, [portalSettings, buildCurrentDigest]);
 
   const digest = digestState.digest;
 
@@ -226,18 +194,6 @@ export default function AIChat({
     }
     return [...personalized.slice(0, 3), ...SUGGESTED_QUESTIONS].slice(0, 4);
   }, [subjects]);
-
-  const handleAuthStatusChange = useCallback((provider: ExternalPortalId, status: PortalAuthStatus) => {
-    setAuthStatuses(prev => (prev[provider] === status ? prev : { ...prev, [provider]: status }));
-  }, []);
-
-  const handleSwitchProvider = useCallback((next: PortalProviderId) => {
-    setPortalProvider(next);
-    setVisited(prev => (prev[next] ? prev : { ...prev, [next]: true }));
-    if (isExternalProviderId(next) && !consentMap[next]) {
-      setConsentTarget(next);
-    }
-  }, [consentMap]);
 
   const handleSend = useCallback(async (text?: string) => {
     const msg = text || input.trim();
@@ -315,13 +271,9 @@ export default function AIChat({
     setStreamingText('');
   };
 
-  // Any open sheet, popover, or global dialog hides native WebViews temporarily so overlays are never occluded.
-  const portalOccluded = occluded || switcherOpen || keysOpen || previewOpen || !!consentTarget || externalMenuOpen;
-  const activeExternalMeta = consentTarget ? getPortalProvider(consentTarget) : null;
-
   return (
     <div className={`flex flex-col ${onClose ? 'h-[calc(100dvh-6.5rem)] lg:h-[calc(100dvh-6rem)]' : 'h-[calc(100vh-10rem)] lg:h-[calc(100vh-6rem)]'}`}>
-      {/* Header order: title (left) · dropdown · API-key button · ❌ minimise (right) */}
+      {/* Header order: title (left) · Share to AI · API-key button · ❌ minimise (right) */}
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/12">
@@ -329,39 +281,37 @@ export default function AIChat({
           </div>
           <div className="min-w-0">
             <h2 className="truncate text-base font-black leading-tight">AI Tutor</h2>
-            {activeProvider === 'ai-in-app' ? (
-              <button
-                type="button"
-                onClick={() => setKeysOpen(true)}
-                className="flex max-w-full items-center gap-1.5 text-[10px] font-semibold text-muted-foreground"
-                aria-label="Open AI settings"
-              >
-                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${!configured ? 'bg-red-500' : conn.status === 'online' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                <span className="truncate">
-                  {!configured
-                    ? 'No API key — tap to set up'
-                    : conn.status !== 'online'
-                      ? 'Offline — AI needs internet'
-                      : `${shownProvider.short}${run?.fellBackFrom ? ` (switched from ${PROVIDERS[run.fellBackFrom].short})` : ''} · analytical engine`}
-                </span>
-              </button>
-            ) : (
-              <p className="truncate text-[10px] font-semibold text-muted-foreground">
-                {activeProvider === 'claude' ? 'claude.ai' : 'gemini.google.com'} · private session
-              </p>
-            )}
+            <button
+              type="button"
+              onClick={() => setKeysOpen(true)}
+              className="flex max-w-full items-center gap-1.5 text-[10px] font-semibold text-muted-foreground"
+              aria-label="Open AI settings"
+            >
+              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${!configured ? 'bg-red-500' : conn.status === 'online' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              <span className="truncate">
+                {!configured
+                  ? 'No API key — tap to set up'
+                  : conn.status !== 'online'
+                    ? 'Offline — AI needs internet'
+                    : `${shownProvider.short}${run?.fellBackFrom ? ` (switched from ${PROVIDERS[run.fellBackFrom].short})` : ''} · personalized full-context tutor`}
+              </span>
+            </button>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <ProviderSwitcher
-            active={activeProvider}
-            open={switcherOpen}
-            onOpenChange={setSwitcherOpen}
-            onSelect={handleSwitchProvider}
-            apiConfigured={configured}
-            authStatuses={authStatuses}
-          />
+          <button
+            type="button"
+            onClick={() => {
+              setDigestState({ digest: buildCurrentDigest(), updatedAt: Date.now() });
+              setShareOpen(true);
+            }}
+            aria-label="Share study data to Claude or Gemini"
+            className="flex h-11 items-center gap-1.5 rounded-2xl border border-primary/30 bg-primary/10 px-3 text-xs font-bold text-primary transition-transform active:scale-95 hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <Share2 className="h-4 w-4 shrink-0" />
+            <span>Share to AI</span>
+          </button>
           <button
             type="button"
             onClick={() => setKeysOpen(true)}
@@ -385,10 +335,9 @@ export default function AIChat({
         </div>
       </div>
 
-      {/* Kept-alive provider surfaces */}
+      {/* Main In-App Personalized AI Tutor surface */}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* 1. AI in App surface (always mounted, preserved on switch) */}
-        <div className={activeProvider === 'ai-in-app' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+        <div className="flex min-h-0 flex-1 flex-col">
           {/* Live telemetry strip */}
           <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" aria-label="Data the AI uses">
             {[
@@ -598,40 +547,6 @@ export default function AIChat({
             </div>
           </div>
         </div>
-
-        {/* 2. Claude surface (lazy-mounted on first visit, kept alive after) */}
-        {visited.claude && (
-          <div className={activeProvider === 'claude' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-            <ExternalProviderPanel
-              providerId="claude"
-              active={isActive && activeProvider === 'claude'}
-              occluded={portalOccluded}
-              needsConsent={!consentMap.claude}
-              onRequestConsent={() => setConsentTarget('claude')}
-              digest={digest}
-              onOpenPreview={() => setPreviewOpen(true)}
-              onAuthStatusChange={handleAuthStatusChange}
-              onMenuOpenChange={setExternalMenuOpen}
-            />
-          </div>
-        )}
-
-        {/* 3. Gemini surface (lazy-mounted on first visit, kept alive after) */}
-        {visited.gemini && (
-          <div className={activeProvider === 'gemini' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-            <ExternalProviderPanel
-              providerId="gemini"
-              active={isActive && activeProvider === 'gemini'}
-              occluded={portalOccluded}
-              needsConsent={!consentMap.gemini}
-              onRequestConsent={() => setConsentTarget('gemini')}
-              digest={digest}
-              onOpenPreview={() => setPreviewOpen(true)}
-              onAuthStatusChange={handleAuthStatusChange}
-              onMenuOpenChange={setExternalMenuOpen}
-            />
-          </div>
-        )}
       </div>
 
       {/* Modals / Sheets */}
@@ -645,27 +560,21 @@ export default function AIChat({
         digest={digest}
         updatedAt={digestState.updatedAt}
         tier={portalSettings.contextTier}
-        attachEnabled={activeProvider === 'ai-in-app' ? attachForChat : undefined}
-        onToggleAttach={activeProvider === 'ai-in-app' ? setAttachForChat : undefined}
+        attachEnabled={attachForChat}
+        onToggleAttach={setAttachForChat}
+        onShareAction={() => {
+          setDigestState({ digest: buildCurrentDigest(), updatedAt: Date.now() });
+          setShareOpen(true);
+        }}
+        shareActionLabel="Share to Claude / Gemini"
       />
 
-      {consentTarget && activeExternalMeta && (
-        <ConsentSheet
-          open={true}
-          provider={activeExternalMeta}
-          digest={digest}
-          onCancel={() => {
-            setConsentTarget(null);
-            if (activeProvider === consentTarget && !consentMap[consentTarget]) {
-              setPortalProvider('ai-in-app');
-            }
-          }}
-          onAgree={() => {
-            grantPortalConsent(consentTarget);
-            setConsentTarget(null);
-          }}
-        />
-      )}
+      <ShareToAiSheet
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        digest={digest}
+        tier={portalSettings.contextTier}
+      />
     </div>
   );
 }

@@ -47,18 +47,33 @@ vi.mock('../../src/platform/cloud/remote', async () => {
   const hydrateData = async (rawData: Record<string, unknown>) => {
     const data: Record<string, unknown> = {};
     const compressedKeys: string[] = [];
+    const returnedKeys: string[] = [];
+    const repairedKeys: string[] = [];
+    const corruptKeys: string[] = [];
     for (const [k, v] of Object.entries(rawData)) {
       if (isChunkKey(k)) continue;
+      returnedKeys.push(k);
       if (isCodecEnvelope(v)) {
         compressedKeys.push(k);
-        data[k] = await decodeSectionEnvelope(k, v, async keys =>
-          Object.fromEntries(keys.filter(ck => ck in cloud.sections).map(ck => [ck, JSON.parse(JSON.stringify(cloud.sections[ck].value))])),
-        );
+        try {
+          data[k] = await decodeSectionEnvelope(
+            k,
+            v,
+            async keys =>
+              Object.fromEntries(keys.filter(ck => ck in cloud.sections).map(ck => [ck, JSON.parse(JSON.stringify(cloud.sections[ck].value))])),
+            {
+              repairLegacyChecksum: true,
+              onChecksumMismatch: rk => repairedKeys.push(rk),
+            },
+          );
+        } catch {
+          corruptKeys.push(k);
+        }
       } else {
         data[k] = JSON.parse(JSON.stringify(v));
       }
     }
-    return { data, compressedKeys };
+    return { data, compressedKeys, returnedKeys, repairedKeys, corruptKeys };
   };
   const buildDoc = async (have: Record<string, string> | null) => {
     const rawData: Record<string, unknown> = {};
@@ -70,16 +85,19 @@ vi.mock('../../src/platform/cloud/remote', async () => {
       }
     }
     const gone = have ? Object.keys(have).filter(k => !(k in cloud.sections)) : [];
-    const { data, compressedKeys } = await hydrateData(rawData);
+    const { data, compressedKeys, returnedKeys, repairedKeys, corruptKeys } = await hydrateData(rawData);
     return {
       version: cloud.version,
       updatedAt: new Date().toISOString(),
       sections: metas(),
       data,
-      changedKeys: (have ? [...changed, ...gone] : []).filter(k => !isChunkKey(k)),
+      changedKeys: (have ? [...changed, ...gone] : []).filter(k => !isChunkKey(k) && !corruptKeys.includes(k)),
       bytes: Object.values(cloud.sections).reduce((a, s) => a + s.bytes, 0),
       limits: { ...cloud.limits },
       compressedKeys,
+      returnedKeys,
+      repairedKeys,
+      corruptKeys,
       ownedChunks: ownedChunks(),
     };
   };
@@ -180,6 +198,9 @@ vi.mock('../../src/platform/cloud/remote', async () => {
       return buildDoc(null);
     },
     wipeRemote: async () => { cloud.sections = {}; cloud.version++; },
+    getServerLimits: () => ({ ...cloud.limits }),
+    updateServerLimits: (raw: any) => ({ ...cloud.limits, ...raw }),
+    resetServerLimits: () => {},
   };
 });
 
@@ -396,5 +417,36 @@ describe('sync scale & section_too_large immunity', () => {
     expect(blockedDown.ok).toBe(false);
     expect(blockedDown.error).toMatch(/Blocked empty download/);
     expect(read(TRACKER).subjects).toHaveLength(1);
+  });
+
+  it('auto-heals corrupt remote envelope, keeps compressedKeys across quiet polls, and persists 64 MB limits', async () => {
+    const big = makeBigTracker(1800);
+    cloud.limits = { maxSectionBytes: 16 * 1024 * 1024, maxAccountBytes: 64 * 1024 * 1024, maxSections: 200, supportsChunks: true };
+    // Simulate a broken/corrupt gzip envelope sitting on the server for nursing-tracker-v6.
+    cloud.sections[TRACKER] = {
+      value: { __rjCodec: 'gzip-b64-v1', rawBytes: 1234, gzBytes: 10, sha: 'bad', data: 'NOT_VALID_GZIP' },
+      hash: 'corrupt-v1',
+      bytes: 120,
+      updatedAt: new Date().toISOString(),
+    };
+    cloud.version = 5;
+
+    write(TRACKER, big);
+    write(SETTINGS, { theme: 'midnight' });
+
+    // Sync does NOT throw corrupt_compressed_section; it heals server & updates limits!
+    const healed = await syncNow('boot');
+    expect(healed.ok, healed.error).toBe(true);
+    expect(getSyncState().serverLimits.maxAccountBytes).toBe(64 * 1024 * 1024);
+    expect(getSyncState().serverLimits.maxSectionBytes).toBe(16 * 1024 * 1024);
+    expect(isCodecEnvelope(cloud.sections[TRACKER].value)).toBe(true);
+    const decoded = await decodeSectionEnvelope(TRACKER, cloud.sections[TRACKER].value);
+    expect(decoded.subjects[0].units[0].subTopics).toHaveLength(1800);
+
+    // Quiet poll must NOT lose compressedKeys or serverLimits!
+    const quiet = await syncNow('poll');
+    expect(quiet.ok).toBe(true);
+    expect(getSyncState().compressedKeys).toContain(TRACKER);
+    expect(getSyncState().serverLimits.maxAccountBytes).toBe(64 * 1024 * 1024);
   });
 });

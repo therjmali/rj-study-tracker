@@ -1,68 +1,39 @@
 /**
- * AI Portal provider registry, URL allowlist, quick prompts, and settings migration.
+ * AI Tutor file-share targets, quick prompts, and context preference normalization.
  * Pure ES module (no DOM, no React) so Node unit tests import it directly.
  */
 
 export const PORTAL_SETTINGS_VERSION = 1;
 export const PORTAL_SETTINGS_KEY = 'rj-ai-portal-settings-v1';
-export const PORTAL_CONSENT_KEY = 'rj-ai-portal-consent-v1';
-
-/** Strict HTTPS allowlist for in-app navigation inside the Claude & Gemini WebViews. */
-export const ALLOWLIST_HOSTS = [
-  'claude.ai',
-  'anthropic.com',
-  'gemini.google.com',
-  'accounts.google.com',
-  'google.com',
-  'gstatic.com',
-  'googleusercontent.com',
-];
 
 export const OFFICIAL_PACKAGES = {
   claude: 'com.anthropic.claude',
   gemini: 'com.google.android.apps.bard',
 };
 
-export const PORTAL_PROVIDERS = [
-  {
-    id: 'ai-in-app',
-    label: 'AI in App',
-    shortLabel: 'AI in App',
-    kind: 'api',
-    url: '',
-    color: '#6366F1',
-    description: 'Uses your own API key (Gemini, Groq, GPT, Claude, Cohere)',
-    supportsWebView: false,
-    supportsAutoAttach: true,
-    officialPackage: null,
-  },
+export const SHARE_TARGETS = [
   {
     id: 'claude',
     label: 'Claude',
-    shortLabel: 'Claude',
-    kind: 'web',
-    url: 'https://claude.ai/new',
     color: '#D97757',
-    description: 'Sign in to your Claude account (claude.ai)',
-    supportsWebView: true,
-    supportsAutoAttach: false,
+    description: 'Share study file & prompt directly into the Claude app',
     officialPackage: OFFICIAL_PACKAGES.claude,
   },
   {
     id: 'gemini',
     label: 'Gemini',
-    shortLabel: 'Gemini',
-    kind: 'web',
-    url: 'https://gemini.google.com/app',
     color: '#4285F4',
-    description: 'Sign in to your Gemini account (gemini.google.com)',
-    supportsWebView: true,
-    supportsAutoAttach: false,
+    description: 'Share study file & prompt directly into the Gemini app',
     officialPackage: OFFICIAL_PACKAGES.gemini,
   },
+  {
+    id: 'system',
+    label: 'Other AI app',
+    color: '#6366F1',
+    description: 'Open Android / system share sheet for any AI or notes app',
+    officialPackage: null,
+  },
 ];
-
-export const PORTAL_PROVIDER_IDS = PORTAL_PROVIDERS.map(p => p.id);
 
 export const QUICK_PROMPTS = [
   {
@@ -99,10 +70,9 @@ export const QUICK_PROMPTS = [
 
 export const DEFAULT_PORTAL_SETTINGS = {
   version: PORTAL_SETTINGS_VERSION,
-  provider: 'ai-in-app',
   contextTier: 'smart',
   includeName: true,
-  includeNotes: false,
+  includeNotes: true,
   includeMood: true,
   includeTimeLogs: true,
   includeDeadlines: true,
@@ -110,42 +80,9 @@ export const DEFAULT_PORTAL_SETTINGS = {
 
 const VALID_TIERS = new Set(['smart', 'compact', 'full']);
 
-export function getPortalProvider(id, extraProviders = []) {
-  return extraProviders.find(p => p.id === id)
-    ?? PORTAL_PROVIDERS.find(p => p.id === id)
-    ?? PORTAL_PROVIDERS[0];
-}
-
-export function isExternalProviderId(id) {
-  return id === 'claude' || id === 'gemini';
-}
-
-/** Strict HTTPS allowlist check. Never allows HTTP, javascript:, data:, or suffix-spoofed hosts. */
-export function isUrlAllowed(rawUrl, extraHosts = []) {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
-  let parsed;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    return false;
-  }
-  if (parsed.protocol !== 'https:') return false;
-  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
-  if (!host) return false;
-  const list = extraHosts.length ? [...ALLOWLIST_HOSTS, ...extraHosts] : ALLOWLIST_HOSTS;
-  return list.some(allowed => {
-    const clean = String(allowed).toLowerCase().replace(/^\*\./, '').replace(/\.$/, '');
-    return host === clean || host.endsWith(`.${clean}`);
-  });
-}
-
-/** Normalize and migrate persisted portal settings from older or malformed shapes. */
+/** Normalize and migrate persisted AI Tutor context settings from older or malformed shapes. */
 export function normalizePortalSettings(raw) {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_PORTAL_SETTINGS };
-  const candidateProvider = typeof raw.provider === 'string'
-    ? raw.provider
-    : (typeof raw.defaultEngine === 'string' ? raw.defaultEngine : DEFAULT_PORTAL_SETTINGS.provider);
-  const provider = PORTAL_PROVIDER_IDS.includes(candidateProvider) ? candidateProvider : DEFAULT_PORTAL_SETTINGS.provider;
 
   const candidateTier = typeof raw.contextTier === 'string'
     ? raw.contextTier
@@ -156,7 +93,6 @@ export function normalizePortalSettings(raw) {
 
   return {
     version: PORTAL_SETTINGS_VERSION,
-    provider,
     contextTier,
     includeName: bool(raw.includeName, DEFAULT_PORTAL_SETTINGS.includeName),
     includeNotes: bool(raw.includeNotes, DEFAULT_PORTAL_SETTINGS.includeNotes),

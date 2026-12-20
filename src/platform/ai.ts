@@ -443,13 +443,22 @@ ACCURACY RULES (always):
 - Never output placeholders or half-answers (e.g. "Incorrect/Placeholder", "TBD"), and never show your self-corrections — write the final, clean answer only.
 - Reply in the language the student used (English, Hindi or Hinglish). Keep a consistent structure: a one-line direct answer first, then the details.`;
 
-function chatSystem(input: { topicContext?: string; telemetry?: Telemetry }): string {
+const PERSONALIZATION_GROUNDED_ADDON = `
+
+PERSONALIZATION RULES (grounded in student context):
+- Use the student's live progress, weak/Hard/NORCET-High pending topics, SRS due queue, R1–R4 revision gaps, study notes, mood logs, velocity, goals, and upcoming exam countdowns to personalize your response.
+- Reference real subject names, unit names, topic names, and exact numbers from their telemetry or attached study data — never invent missing figures.`;
+
+function chatSystem(input: { topicContext?: string; contextBlock?: string; telemetry?: Telemetry }): string {
   let system: string;
   if (input.telemetry) {
     // Analytical-engine mode: real, app-computed telemetry + strict zero-hallucination rules.
     system = renderEnginePrompt(input.telemetry);
     if (input.topicContext) {
       system += `\n\n[SUPPLEMENTARY STUDENT PROFILE — secondary context. The telemetry above is authoritative; the same zero-hallucination rule applies.]\n${input.topicContext}`;
+    }
+    if (input.contextBlock || input.topicContext) {
+      system += PERSONALIZATION_GROUNDED_ADDON;
     }
   } else {
     system = BASE_SYSTEM_PROMPT;

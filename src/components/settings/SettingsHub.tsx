@@ -219,9 +219,7 @@ export default function SettingsHub(props: SettingsHubProps) {
       case 'pomodoroPrefs': return <PomodoroSettingsPanel settings={settings} onUpdate={onUpdateSettings} />;
       case 'reminders': return onUpdateReminders ? <ReminderManager reminders={reminders || []} onUpdate={onUpdateReminders} /> : null;
       case 'aiDevice': return <AiDevicePanel />;
-      case 'aiPortalEngine': return <AiPortalSettings section="engine" />;
-      case 'aiPortalContext': return <AiPortalSettings section="context" />;
-      case 'aiPortalSessions': return <AiPortalSettings section="sessions" />;
+      case 'aiPortalContext': return <AiPortalSettings />;
       case 'appUpdate': return <UpdatePanel />;
       case 'appIcon': return <AppIconPanel />;
       case 'notifications': return <NotificationsPanel />;

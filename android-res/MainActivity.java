@@ -2,6 +2,7 @@ package app.rjtracker.pro;
 
 import android.app.ActivityManager;
 import android.appwidget.AppWidgetManager;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.ContentUris;
@@ -11,6 +12,7 @@ import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.database.Cursor;
@@ -27,12 +29,11 @@ import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -45,6 +46,7 @@ import com.getcapacitor.WebViewListener;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import org.json.JSONObject;
@@ -64,14 +66,15 @@ public class MainActivity extends BridgeActivity {
 
   private static final int DEFAULT_BG = Color.parseColor("#ECDFC8");
   private static final String SHORTCUT_ID = "rj-custom-icon";
+  private static final String PKG_CLAUDE = "com.anthropic.claude";
+  private static final String PKG_GEMINI = "com.google.android.apps.bard";
+  private static final String AI_CACHE_SUBDIR = "ai_portal";
+  private static final int MAX_SHARE_CONTEXT_BYTES = 5 * 1024 * 1024;
 
   /** The live activity (if any), so the manifest-declared receiver can wake the web view. */
   private static WeakReference<MainActivity> current = new WeakReference<>(null);
 
   private ActivityResultLauncher<Uri> folderPicker;
-  private ActivityResultLauncher<Intent> portalFilePicker;
-  private ValueCallback<Uri[]> pendingPortalFileCallback;
-  private AiPortalManager aiPortal;
 
   /** Tell the web layer to pull the native action queue. No-op when the app is not running. */
   static void wakeWebView() {
@@ -163,37 +166,7 @@ public class MainActivity extends BridgeActivity {
       js("window.dispatchEvent(new CustomEvent('rj:folder-picked',{detail:{uri:" + q(uri.toString()) + ",name:" + q(name) + "}}))");
     });
 
-    portalFilePicker = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-      ValueCallback<Uri[]> cb = pendingPortalFileCallback;
-      pendingPortalFileCallback = null;
-      if (cb == null) return;
-      try {
-        Uri[] uris = null;
-        if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-          uris = WebChromeClient.FileChooserParams.parseResult(result.getResultCode(), result.getData());
-        }
-        cb.onReceiveValue(uris);
-      } catch (Throwable ignored) {
-        try { cb.onReceiveValue(null); } catch (Throwable ignored2) {}
-      }
-    });
-
-    aiPortal = new AiPortalManager(
-        this,
-        detail -> js("window.dispatchEvent(new CustomEvent('rj:portal-event',{detail:" + detail + "}))"),
-        (callback, params) -> {
-          if (pendingPortalFileCallback != null) {
-            try { pendingPortalFileCallback.onReceiveValue(null); } catch (Throwable ignored) {}
-          }
-          pendingPortalFileCallback = callback;
-          try {
-            Intent intent = params != null ? params.createIntent() : new Intent(Intent.ACTION_GET_CONTENT).setType("*/*");
-            portalFilePicker.launch(intent);
-          } catch (Throwable t) {
-            pendingPortalFileCallback = null;
-            try { callback.onReceiveValue(null); } catch (Throwable ignored) {}
-          }
-        });
+    cleanupAiShareCache(getApplicationContext());
 
     current = new WeakReference<>(this);
     NativeNotifier.ensureChannels(this);
@@ -205,7 +178,6 @@ public class MainActivity extends BridgeActivity {
     getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
       @Override
       public void handleOnBackPressed() {
-        if (aiPortal != null && aiPortal.handleBackPressed()) return;
         js("window.dispatchEvent(new CustomEvent('rj:hardware-back'))");
       }
     });
@@ -221,11 +193,6 @@ public class MainActivity extends BridgeActivity {
     final boolean isCritical = level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE;
     final boolean isLow = level == TRIM_MEMORY_RUNNING_LOW || isCritical || level >= TRIM_MEMORY_BACKGROUND;
     if (!isLow) return;
-    if (aiPortal != null) {
-      runOnUiThread(() -> {
-        try { aiPortal.onTrimMemory(isCritical); } catch (Throwable ignored) {}
-      });
-    }
     try {
       WebView wv = getBridge() != null ? getBridge().getWebView() : null;
       if (wv != null) {
@@ -249,22 +216,6 @@ public class MainActivity extends BridgeActivity {
   }
 
   @Override
-  public void onPause() {
-    if (aiPortal != null) {
-      try { aiPortal.onPause(); } catch (Throwable ignored) {}
-    }
-    super.onPause();
-  }
-
-  @Override
-  public void onResume() {
-    super.onResume();
-    if (aiPortal != null) {
-      try { aiPortal.onResume(); } catch (Throwable ignored) {}
-    }
-  }
-
-  @Override
   public void onWindowFocusChanged(boolean hasFocus) {
     super.onWindowFocusChanged(hasFocus);
     if (hasFocus) {
@@ -274,14 +225,6 @@ public class MainActivity extends BridgeActivity {
 
   @Override
   public void onDestroy() {
-    if (aiPortal != null) {
-      try { aiPortal.onDestroy(); } catch (Throwable ignored) {}
-      aiPortal = null;
-    }
-    if (pendingPortalFileCallback != null) {
-      try { pendingPortalFileCallback.onReceiveValue(null); } catch (Throwable ignored) {}
-      pendingPortalFileCallback = null;
-    }
     // The timer notification and its end alarm deliberately OUTLIVE the activity: the web layer persists the
     // running session and restores it on launch, so closing the app mid-session must not cancel anything.
     if (current.get() == this) current = new WeakReference<>(null);
@@ -297,6 +240,21 @@ public class MainActivity extends BridgeActivity {
     controller.setSystemBarsBehavior(
         WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     controller.hide(WindowInsetsCompat.Type.statusBars());
+  }
+
+  private static void cleanupAiShareCache(Context ctx) {
+    try {
+      File dir = new File(ctx.getCacheDir(), AI_CACHE_SUBDIR);
+      if (!dir.exists()) return;
+      File[] files = dir.listFiles();
+      if (files != null) {
+        for (File f : files) {
+          if (f.isFile()) {
+            try { f.delete(); } catch (Throwable ignored) {}
+          }
+        }
+      }
+    } catch (Throwable ignored) {}
   }
 
   private void applyBars(int color, boolean darkIcons) {
@@ -925,93 +883,121 @@ public class MainActivity extends BridgeActivity {
       return deleted;
     }
 
-    /* ── AI Portal (native WebView surfaces for Claude & Gemini) ── */
+    /* ── Direct File-Share to external AI apps (Claude, Gemini, or system share sheet) ── */
 
-    @JavascriptInterface
-    public boolean aiPortalShow(String provider, String url, double left, double top, double right, double bottom) {
-      final boolean[] ok = new boolean[]{false};
-      final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-      runOnUiThread(() -> {
-        try {
-          if (aiPortal != null) ok[0] = aiPortal.show(provider, url, (float) left, (float) top, (float) right, (float) bottom);
-        } finally {
-          latch.countDown();
-        }
-      });
-      try { latch.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
-      return ok[0];
+    private String aiOfficialPackage(String provider) {
+      if ("claude".equals(provider)) return PKG_CLAUDE;
+      if ("gemini".equals(provider)) return PKG_GEMINI;
+      return null;
     }
 
-    @JavascriptInterface
-    public void aiPortalHide(String provider) {
-      runOnUiThread(() -> { if (aiPortal != null) aiPortal.hide(provider); });
-    }
-
-    @JavascriptInterface
-    public void aiPortalReload(String provider) {
-      runOnUiThread(() -> { if (aiPortal != null) aiPortal.reload(provider); });
-    }
-
-    @JavascriptInterface
-    public boolean aiPortalGoBack(String provider) {
-      final boolean[] ok = new boolean[]{false};
-      final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-      runOnUiThread(() -> {
-        try { if (aiPortal != null) ok[0] = aiPortal.goBack(provider); } finally { latch.countDown(); }
-      });
-      try { latch.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
-      return ok[0];
-    }
-
-    @JavascriptInterface
-    public boolean aiPortalOpenExternal(String url, boolean preferChrome) {
-      return aiPortal != null && aiPortal.openExternalUrl(url, preferChrome);
+    private boolean isPackageInstalled(String pkg) {
+      if (pkg == null || pkg.isEmpty()) return false;
+      try {
+        getPackageManager().getPackageInfo(pkg, 0);
+        return true;
+      } catch (Throwable ignored) {
+        return false;
+      }
     }
 
     @JavascriptInterface
     public boolean aiPortalOpenOfficialApp(String provider) {
-      return aiPortal != null && aiPortal.openOfficialApp(provider);
+      String pkg = aiOfficialPackage(provider);
+      if (pkg == null) return false;
+      try {
+        Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (launch == null) return false;
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(launch);
+        return true;
+      } catch (Throwable ignored) {
+        return false;
+      }
     }
 
     @JavascriptInterface
     public boolean aiPortalIsAppInstalled(String provider) {
-      return aiPortal != null && aiPortal.isOfficialAppInstalled(provider);
-    }
-
-    @JavascriptInterface
-    public String aiPortalGetAuthStatus(String provider) {
-      return aiPortal != null ? aiPortal.getAuthStatus(provider) : "unknown";
-    }
-
-    @JavascriptInterface
-    public boolean aiPortalSignOut(String provider) {
-      final boolean[] ok = new boolean[]{false};
-      final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-      runOnUiThread(() -> {
-        try { if (aiPortal != null) ok[0] = aiPortal.signOut(provider); } finally { latch.countDown(); }
-      });
-      try { latch.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
-      return ok[0];
-    }
-
-    @JavascriptInterface
-    public String aiPortalArmAttach(String provider, String fileName, String mime, String content) {
-      return aiPortal != null ? aiPortal.armAttach(provider, fileName, mime, content) : "{\"ok\":false,\"error\":\"Unavailable.\"}";
-    }
-
-    @JavascriptInterface
-    public void aiPortalCancelAttach(String provider) {
-      runOnUiThread(() -> { if (aiPortal != null) aiPortal.cancelAttach(provider); });
+      return isPackageInstalled(aiOfficialPackage(provider));
     }
 
     @JavascriptInterface
     public String aiPortalShareToApp(String provider, String fileName, String mime, String content, String starterPrompt) {
-      return aiPortal != null ? aiPortal.shareToApp(provider, fileName, mime, content, starterPrompt) : "{\"ok\":false,\"error\":\"Unavailable.\"}";
+      try {
+        if (content == null) return "{\"ok\":false,\"error\":\"Empty study data.\"}";
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_SHARE_CONTEXT_BYTES) return "{\"ok\":false,\"error\":\"Study data file exceeds 5 MB limit.\"}";
+
+        File dir = new File(getCacheDir(), AI_CACHE_SUBDIR);
+        if (!dir.exists() && !dir.mkdirs()) return "{\"ok\":false,\"error\":\"Could not create share directory.\"}";
+        File[] prev = dir.listFiles();
+        if (prev != null) {
+          for (File old : prev) {
+            if (old.isFile()) {
+              try { old.delete(); } catch (Throwable ignored) {}
+            }
+          }
+        }
+        String safe = safeFileName(fileName);
+        if (!safe.endsWith(".md") && !safe.endsWith(".json") && !safe.endsWith(".txt")) {
+          safe = safe + ("application/json".equalsIgnoreCase(mime) ? ".json" : ".md");
+        }
+        File out = new File(dir, safe);
+        if (!out.getCanonicalPath().startsWith(dir.getCanonicalPath() + File.separator)) {
+          return "{\"ok\":false,\"error\":\"Invalid file path.\"}";
+        }
+        try (FileOutputStream fos = new FileOutputStream(out)) {
+          fos.write(bytes);
+          fos.flush();
+        }
+
+        Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", out);
+        String pkg = aiOfficialPackage(provider);
+        PackageManager pm = getPackageManager();
+        String[] mimes = "application/json".equalsIgnoreCase(mime)
+            ? new String[]{"application/json", "text/plain"}
+            : new String[]{"text/markdown", "text/plain"};
+
+        if (pkg != null && isPackageInstalled(pkg)) {
+          for (String tryMime : mimes) {
+            Intent direct = new Intent(Intent.ACTION_SEND);
+            direct.setType(tryMime);
+            direct.setPackage(pkg);
+            direct.putExtra(Intent.EXTRA_STREAM, uri);
+            if (starterPrompt != null && !starterPrompt.isEmpty()) {
+              direct.putExtra(Intent.EXTRA_TEXT, starterPrompt);
+            }
+            direct.setClipData(ClipData.newRawUri("RJ Tracker Context", uri));
+            direct.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            List<ResolveInfo> resolved = pm.queryIntentActivities(direct, 0);
+            if (resolved != null && !resolved.isEmpty()) {
+              startActivity(direct);
+              return "{\"ok\":true,\"target\":\"app\"}";
+            }
+          }
+        }
+
+        Intent generic = new Intent(Intent.ACTION_SEND);
+        generic.setType(mimes[0]);
+        generic.putExtra(Intent.EXTRA_STREAM, uri);
+        if (starterPrompt != null && !starterPrompt.isEmpty()) {
+          generic.putExtra(Intent.EXTRA_TEXT, starterPrompt);
+        }
+        generic.setClipData(ClipData.newRawUri("RJ Tracker Context", uri));
+        generic.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent chooser = Intent.createChooser(generic, "Share study data to AI");
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(chooser);
+        return "{\"ok\":true,\"target\":\"chooser\"}";
+      } catch (Throwable t) {
+        String msg = t.getMessage() == null ? "Could not share file." : t.getMessage();
+        return "{\"ok\":false,\"error\":" + JSONObject.quote(msg) + "}";
+      }
     }
 
     @JavascriptInterface
     public void aiPortalCleanupCache() {
-      AiPortalManager.cleanupCacheDir(getApplicationContext());
+      cleanupAiShareCache(getApplicationContext());
     }
 
     /** Expose real physical RAM, low-RAM flag, and renderer-crash recovery state to JS perf controller. */
