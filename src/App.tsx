@@ -66,7 +66,11 @@ import { updateNativeWidgets } from './platform/widgetSync';
 const WidgetManagerModal = lazy(() => import('./components/widgets/WidgetManagerModal'));
 const GlobalSearch = lazy(() => import('./components/shared/GlobalSearch'));
 // memo: skip re-rendering this whole page when App re-renders for unrelated reasons (sheets opening, sync status, etc.)
-const Dashboard = lazy(() => import('./components/Dashboard').then(m => ({ default: memo(m.default as React.ComponentType<any>) as unknown as typeof m.default })));
+// Home is the landing screen: its chunk starts downloading/parsing the moment this module loads (in parallel with the
+// splash, sign-in check and data load) instead of only after everything else is ready — otherwise a skeleton shows.
+const dashboardChunk = import('./components/Dashboard');
+void dashboardChunk.catch(() => undefined);   // a failed preload is retried by lazy() when Home is shown; no unhandled-rejection noise
+const Dashboard = lazy(() => dashboardChunk.then(m => ({ default: memo(m.default as React.ComponentType<any>) as unknown as typeof m.default })));
 // memo: skip re-rendering this whole page when App re-renders for unrelated reasons (sheets opening, sync status, etc.)
 const SyllabusTracker = lazy(() => import('./components/SyllabusTracker').then(m => ({ default: memo(m.default as React.ComponentType<any>) as unknown as typeof m.default })));
 const DailyTracker = lazy(() => import('./components/DailyTracker'));
@@ -169,19 +173,22 @@ function sanitizeSubjects(subjects: Subject[]): Subject[] {
 }
 
 function PageSkeleton() {
+  // Visible on every theme (foreground tint, not the near-invisible muted/8): a loading screen must look like loading.
+  const block = 'border border-foreground/[0.06] bg-foreground/[0.08] animate-skeleton';
   return (
-    <div className="space-y-3 min-h-[50vh]" style={{ contain: 'layout style' }}>
+    <div className="space-y-3 min-h-[50vh]" style={{ contain: 'layout style' }} role="status" aria-label="Loading">
       <div className="flex items-center gap-3">
-        <div className="h-8 w-40 rounded-xl bg-muted/15 animate-skeleton" />
-        <div className="h-6 w-16 rounded-lg bg-muted/10 animate-skeleton" />
+        <div className={`h-8 w-40 rounded-xl ${block}`} />
+        <div className={`h-6 w-16 rounded-lg ${block}`} />
       </div>
-      <div className="h-14 bg-muted/10 rounded-2xl animate-skeleton" />
+      <div className={`h-28 rounded-3xl ${block}`} />
       <div className="grid grid-cols-2 gap-3">
         {[1, 2, 3, 4].map(i => (
-          <div key={i} className="h-24 bg-muted/8 rounded-2xl animate-skeleton" style={{ animationDelay: `${i * 80}ms` }} />
+          <div key={i} className={`h-24 rounded-2xl ${block}`} style={{ animationDelay: `${i * 80}ms` }} />
         ))}
       </div>
-      <div className="h-20 bg-muted/8 rounded-2xl animate-skeleton" style={{ animationDelay: '400ms' }} />
+      <div className={`h-20 rounded-2xl ${block}`} style={{ animationDelay: '400ms' }} />
+      <div className={`h-40 rounded-3xl ${block}`} style={{ animationDelay: '480ms' }} />
     </div>
   );
 }

@@ -58,7 +58,7 @@ import {
 import { optimizeImageUrls } from './mediaOptimizer';
 import {
   SYNC_SECTION_MAP, SYNC_SECTIONS, SyncMeta,
-  clearBase, clearMeta, fingerprint, loadBase, loadMeta, readAllLocalSections,
+  clearBase, clearMeta, fingerprint, loadBase, loadMeta, localFingerprint, readAllLocalSections,
   readSectionValue, removeSectionValue, saveBase, saveMeta, unreadableLocalSections, writeSectionValue,
 } from './sections';
 import { getConnectivity, subscribeConnectivity } from '../connectivity';
@@ -265,17 +265,16 @@ function mapOwnedChunks(sections: Record<string, RemoteSectionMeta> | undefined)
 export function getLocalPendingKeys(): string[] {
   rebuildMonolithicFromShards();
   const meta = loadMeta();
-  const local = readAllLocalSections();
   const pending: string[] = [];
   for (const def of SYNC_SECTIONS) {
-    const rawValue = local[def.key];
+    // Remembered per stored text: nothing is parsed or hashed unless this section's text actually changed.
+    const now = localFingerprint(def, toWireSection);
     const last = meta.localFingerprints[def.key];
-    if (rawValue === undefined) {
+    if (now === undefined) {
       if (last !== undefined) pending.push(def.key);
       continue;
     }
-    const wireValue = toWireSection(def.key, rawValue);
-    if (last === undefined || fingerprint(wireValue) !== last) pending.push(def.key);
+    if (last === undefined || now !== last) pending.push(def.key);
   }
   return pending;
 }
@@ -415,19 +414,21 @@ function applySectionsToDevice(
       if (skip.has(def.key)) continue;   // changed on this device while we were syncing → newer than this merge
       const next = target[def.key];
       const currentRaw = (() => { try { return localStorage.getItem(def.key); } catch { return null; } })();
-      const current = (() => {
+      // Parsed only when a protected-section check really needs it (a full parse of every section per apply was wasted work).
+      const parseCurrent = (): unknown => {
         if (currentRaw === null) return undefined;
         if (def.type === 'string') return currentRaw;
         try { return JSON.parse(currentRaw); } catch { return undefined; }
-      })();
+      };
       if (next === undefined) {
-        if (!opts.allowCoreDelete && PROTECTED_SECTIONS.has(def.key) && hasMeaningfulStudyValue(def.key, current)) {
+        if (!opts.allowCoreDelete && PROTECTED_SECTIONS.has(def.key) && hasMeaningfulStudyValue(def.key, parseCurrent())) {
           continue; // never silently wipe populated study data on device
         }
         if (currentRaw !== null) { removeSectionValue(def); changed.push(def.key); }
         continue;
       }
-      if (current !== undefined && fingerprint(current) === fingerprint(next)) continue;
+      const currentFp = currentRaw === null ? undefined : localFingerprint(def);
+      if (currentFp !== undefined && currentFp === fingerprint(next)) continue;
       writeSectionValue(def, next);
       changed.push(def.key);
     }
@@ -608,6 +609,8 @@ function buildUploadPlan(
 let started = false;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let localTimer: ReturnType<typeof setTimeout> | null = null;
+let bootTimer: ReturnType<typeof setTimeout> | null = null;
+const BOOT_SYNC_DELAY_MS = 900;
 let unsubscribers: Array<() => void> = [];
 let running: Promise<SyncResult> | null = null;
 let queued = false;
@@ -694,13 +697,18 @@ export function startSyncEngine(): void {
   }, POLL_MS);
 
   refreshPending();
-  void syncNow('boot');
+  // The first sync after launch loads the stored snapshot and checks everything once. Doing that while the home
+  // screen is still painting made start-up stutter, so it waits for the first idle moment (never longer than ~2.5 s).
+  const runBoot = () => { bootTimer = null; if (started) void syncNow('boot'); };
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  bootTimer = idle ? setTimeout(() => idle.call(window, runBoot, { timeout: 2500 }), BOOT_SYNC_DELAY_MS) : setTimeout(runBoot, BOOT_SYNC_DELAY_MS);
 }
 
 export function stopSyncEngine(): void {
   started = false;
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   if (localTimer) { clearTimeout(localTimer); localTimer = null; }
+  if (bootTimer) { clearTimeout(bootTimer); bootTimer = null; }
   clearRetry();
   retryStep = 0;
   for (const off of unsubscribers) { try { off(); } catch { /* ignore */ } }
@@ -765,11 +773,32 @@ export function syncNowForceCompress(): Promise<SyncResult> {
   return syncNow('force-compress', { forceCompress: true });
 }
 
+/**
+ * A routine background check (the 45 s poll, or coming back to the app) must not light up "Syncing" for the few
+ * milliseconds it takes when nothing changed — that only made the header flicker and re-rendered every subscriber.
+ * The state is shown only if the check turns out to take noticeable time (real work, or a slow server).
+ */
+const QUIET_REASONS = new Set(['poll', 'visible']);
+const QUIET_SHOW_AFTER_MS = 900;
+
 async function performSync(reason: string, opts: { forceCompress?: boolean } = {}): Promise<SyncResult> {
+  const quiet = QUIET_REASONS.has(reason);
+  let reveal: ReturnType<typeof setTimeout> | null = null;
+  if (quiet && getSession()) {
+    reveal = setTimeout(() => setState({ phase: 'syncing', error: null, lastReason: reason, endpoint: getCloudEndpoint() }), QUIET_SHOW_AFTER_MS);
+  }
+  try {
+    return await performSyncCore(reason, opts, !quiet);
+  } finally {
+    if (reveal) clearTimeout(reveal);
+  }
+}
+
+async function performSyncCore(reason: string, opts: { forceCompress?: boolean }, announce: boolean): Promise<SyncResult> {
   const session = getSession();
   if (!session) return { ok: false, reason, skipped: true, error: 'Not signed in' };
 
-  setState({ phase: 'syncing', error: null, lastReason: reason, endpoint: getCloudEndpoint() });
+  if (announce) setState({ phase: 'syncing', error: null, lastReason: reason, endpoint: getCloudEndpoint() });
 
   let meta = loadMeta();
   if (meta.userId && meta.userId !== session.user.id) {
@@ -800,6 +829,32 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
   const blockedFingerprints: Record<string, string> =
     serverLimits.maxSectionBytes > prevLimitMax ? {} : { ...(meta.blockedFingerprints ?? {}) };
 
+  // QUIET FAST PATH — the common case by far: the cloud has nothing new, this device has no unsynced edit and no
+  // section is waiting on a size rejection. Nothing to merge, upload or apply, so do none of it (the full path
+  // parses, compares and hashes ~3 MB several times over, which froze the screen on phones every 45 s and on every
+  // return to the app).
+  if (
+    meta.userId === session.user.id && meta.lastSyncAt && !meta.lastError && !meta.firstSyncDecision &&
+    state.rejectedSections.length === 0 && Object.keys(meta.blockedFingerprints ?? {}).length === 0 &&
+    !opts.forceCompress && !BYPASS_BLOCK_REASONS.has(reason) && !reason.startsWith('first-sync:') &&
+    (doc.changedKeys ?? []).length === 0 && Object.keys(doc.data ?? {}).length === 0 &&
+    getLocalPendingKeys().length === 0
+  ) {
+    const serverHashes = doc.sections && Object.keys(doc.sections).length
+      ? Object.fromEntries(Object.entries(doc.sections).map(([key, section]) => [key, section.hash]))
+      : meta.serverHashes;
+    const stamp = new Date().toISOString();
+    saveMeta({
+      ...meta, endpoint, version: doc.version, serverHashes, lastSyncAt: stamp, lastError: null,
+      compressedKeys: doc.compressedKeys ?? meta.compressedKeys,
+    });
+    setState({
+      phase: 'synced', lastSyncAt: stamp, version: doc.version, error: null, needsChoice: null, pendingKeys: [],
+      lastReason: reason, serverLimits, cloudBytes: doc.bytes ?? state.cloudBytes,
+    });
+    return { ok: true, reason, version: doc.version, pushed: [], pulled: [], conflicts: 0 };
+  }
+
   const remote = toWireSections(remoteFromDoc(doc, base));
   // Read device data AFTER the network round-trip so we merge against the freshest copy.
   flushPendingWrites();
@@ -807,6 +862,21 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
   const rawLocal = readAllLocalSections();
   const localAttachmentUrls = extractLocalAttachmentUrls(rawLocal[TRACKER_KEY]);
   const local = toWireSections(rawLocal);
+  // What each section looked like when we read it (remembered per stored text — hashed only if it changed). Used to
+  // tell which sections the app touched while we were talking to the server, without re-reading and re-hashing them.
+  const localFpAtRead: Record<string, string | undefined> = {};
+  for (const def of SYNC_SECTIONS) localFpAtRead[def.key] = rawLocal[def.key] === undefined ? undefined : localFingerprint(def, toWireSection);
+  // Per-sync memo: a section that is the same object on both sides is hashed once.
+  const fpMemo = new WeakMap<object, string>();
+  const fpm = (value: unknown): string => {
+    if (value === null || typeof value !== 'object') return fingerprint(value);
+    const hit = fpMemo.get(value as object);
+    if (hit !== undefined) return hit;
+    const out = fingerprint(value);
+    fpMemo.set(value as object, out);
+    return out;
+  };
+  const EMPTY = '\u2205';
 
   const localCount = Object.keys(local).length;
   const remoteCount = Object.keys(remote).length;
@@ -883,12 +953,12 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
       const value = targetMerged[def.key];
       if (value === undefined) continue;
       const remoteValue = targetRemote[def.key];
-      const differs = isForceDevice || remoteValue === undefined || fingerprint(value) !== fingerprint(remoteValue);
+      const differs = isForceDevice || remoteValue === undefined || !(value === remoteValue || fpm(value) === fpm(remoteValue));
       if (!differs) {
         delete blockedFingerprints[def.key];
         continue;
       }
-      const fp = fingerprint(value);
+      const fp = fpm(value);
       if (!bypassBlock && blockedFingerprints[def.key] === fp) {
         skippedBlocked.add(def.key);
         continue;
@@ -1082,13 +1152,11 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
   }
 
   // Protect edits written during the network round-trip.
-  const sig = (value: unknown): string => (value === undefined ? '\u2205' : fingerprint(value));
   flushPendingWrites();
-  const freshNowRaw = readAllLocalSections();
-  const freshNow = toWireSections(freshNowRaw);
   const touched = new Set<string>();
   for (const def of SYNC_SECTIONS) {
-    if (sig(freshNow[def.key]) !== sig(local[def.key])) touched.add(def.key);
+    // The stored text is compared (and re-hashed only if it changed) — no second parse of the whole document.
+    if ((localFingerprint(def, toWireSection) ?? EMPTY) !== (localFpAtRead[def.key] ?? EMPTY)) touched.add(def.key);
   }
 
   // Never let a rejected section's local copy get overwritten by stale server data.
@@ -1098,7 +1166,7 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
   const atRisk = SYNC_SECTIONS.filter(def => {
     if (skipOnApply.has(def.key) || local[def.key] === undefined) return false;
     const next = merged[def.key];
-    if (next !== undefined && fingerprint(next) === fingerprint(local[def.key])) return false;
+    if (next !== undefined && (next === local[def.key] || fpm(next) === localFpAtRead[def.key])) return false;
     return base[def.key] === undefined || !deepEqual(base[def.key], local[def.key]);
   });
   if (atRisk.length) {
@@ -1128,14 +1196,14 @@ async function performSync(reason: string, opts: { forceCompress?: boolean } = {
       continue;
     }
     if (touched.has(key)) {
-      localFingerprints[key] = sig(local[key]);
-      if (sig(val) !== sig(local[key])) {
+      localFingerprints[key] = localFpAtRead[key] ?? EMPTY;
+      if (!(val === local[key] || fpm(val) === (localFpAtRead[key] ?? EMPTY))) {
         if (base[key] === undefined) delete baseToSave[key];
         else baseToSave[key] = base[key];
       }
       continue;
     }
-    localFingerprints[key] = fingerprint(val);
+    localFingerprints[key] = val === local[key] && localFpAtRead[key] !== undefined ? localFpAtRead[key]! : fpm(val);
   }
 
   const nextCompressed = [...finalCompressed].filter(k => k in serverSections && !rejectedLogicalKeys.has(k));

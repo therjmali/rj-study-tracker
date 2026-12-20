@@ -1,5 +1,23 @@
 # Changelog
 
+## 23.4.0 — Smooth & Stable: far less background work, a header that never overlaps, a loading screen you can see
+
+**⚡ The lag: background sync no longer freezes the screen**
+- **Root cause (`syncEngine.ts`, `sections.ts`, `merge3.ts`):** every background check (after each edit, every 45 s, on every return to the app) parsed ~3 MB of your data, built several multi-MB strings to compare it, and hashed it about six times — on the main thread. On a phone that is hundreds of milliseconds of frozen taps and scrolling, plus several temporary multi-MB copies in memory (a likely cause of the crashes).
+- **Quiet fast path:** if the cloud has nothing new and this device has no unsynced edit, the check now does almost nothing (verified by a test: no big section is parsed or rewritten, nothing uploaded).
+- **Remembered fingerprints:** a section is parsed and hashed only when its stored text actually changed; the “anything to upload?” check after every edit is now a plain text comparison.
+- **Allocation-free comparison:** `deepEqual` compares structure directly instead of building two huge strings. Fuzz-tested against the old behaviour on 40,000 random pairs (identical results).
+- **Lean full sync:** each section is hashed at most once per sync, and the second full re-read of all data after the network round-trip is gone.
+- **Self-heal check is no longer a full parse (`subjectStore.ts`):** the “is the tracker still there?” safety check added in 23.3.2 ran before every sync and every pending-change check and parsed the whole ~3 MB tracker each time; unchanged text is now accepted without re-parsing.
+- **Calm start-up:** the first sync waits for the first idle moment after the screen is up; the automatic backup waits 60 s after launch, runs only when idle, and never while the app is in the background.
+
+**✨ Status & polish**
+- **Header never overlaps again (`ConnectionStatusPill.tsx`, `TopHeader.tsx`):** on a phone the “SYNCING” pill was drawn on top of the app name. The status is now a compact 36 px circle below 430 px (colour + animated ring / check carry the state; the label appears where there is room) and the header buttons size down slightly on narrow screens.
+- **No more flicker:** routine background checks (the 45 s poll, returning to the app) no longer flash “Syncing” for a few milliseconds; the state shows only if a check takes noticeable time.
+- **Loading looks like loading:** the Home placeholder was ~2 % contrast, so a loading screen looked blank/broken. It is now clearly visible, and the Home screen starts loading the moment the app opens (in parallel with the splash and data load) instead of afterwards.
+
+**🧪 Tests:** `sync-perf.test.mjs` (4), `header-layout.test.mjs` (3) and two new idle-sync end-to-end tests.
+
 ## 23.3.2 — Critical Data-Safety Fixes (Never Wipe Study Data, Auto-Heal Missing `nursing-tracker-v6`)
 
 **🛡️ Prevents two-device empty overwrites & silently missing syllabus keys**

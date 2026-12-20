@@ -51,7 +51,51 @@ export function stableStringify(value: unknown): string {
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a === undefined || b === undefined) return false;
-  return stableStringify(a) === stableStringify(b);
+  return jsonEqual(a, b);
+}
+
+const isPlainOrArray = (v: object): boolean => {
+  if (Array.isArray(v)) return true;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+};
+
+/**
+ * Structural equality with EXACTLY the semantics of comparing `stableStringify` output (key order ignored, undefined
+ * ≡ null, non-finite numbers ≡ null) — but it allocates nothing and stops at the first difference. Comparing two
+ * 3 MB documents by building two 3 MB strings made every background sync stall the screen on a phone.
+ */
+function jsonEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  const x = a === undefined ? null : a;
+  const y = b === undefined ? null : b;
+  if (x === y) return true;
+  const tx = typeof x;
+  if (tx === 'number' && typeof y === 'number') return !Number.isFinite(x as number) && !Number.isFinite(y);   // NaN/±Infinity serialise to null (equal to each other, not to numbers)
+  if (tx !== 'object' || typeof y !== 'object' || x === null || y === null) {
+    // null vs a non-finite number both serialise to "null"
+    if (x === null && typeof y === 'number') return !Number.isFinite(y);
+    if (y === null && tx === 'number') return !Number.isFinite(x as number);
+    return stableStringify(x) === stableStringify(y);
+  }
+  const ox = x as object, oy = y as object;
+  if (!isPlainOrArray(ox) || !isPlainOrArray(oy)) return stableStringify(x) === stableStringify(y);   // Date, Map, … keep the exact old behaviour
+  const ax = Array.isArray(ox), ay = Array.isArray(oy);
+  if (ax !== ay) return false;
+  if (ax) {
+    const lx = ox as unknown[], ly = oy as unknown[];
+    if (lx.length !== ly.length) return false;
+    for (let i = 0; i < lx.length; i++) if (!jsonEqual(lx[i], ly[i])) return false;
+    return true;
+  }
+  const rx = ox as Record<string, unknown>, ry = oy as Record<string, unknown>;
+  const kx = Object.keys(rx);
+  if (kx.length !== Object.keys(ry).length) return false;
+  for (const k of kx) {
+    if (!Object.prototype.hasOwnProperty.call(ry, k)) return false;
+    if (!jsonEqual(rx[k], ry[k])) return false;
+  }
+  return true;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

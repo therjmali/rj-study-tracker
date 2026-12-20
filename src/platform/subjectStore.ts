@@ -184,10 +184,14 @@ export function syncShardedDiff(
  * when the monolithic key is missing or corrupt while valid non-empty shards exist.
  * Returns true if `nursing-tracker-v6` was repaired.
  */
+/** The last tracker text found healthy. This check runs before every sync and every pending-change check; parsing the whole ~3 MB tracker each time froze the screen, so unchanged text is accepted without re-parsing. */
+let lastHealthyTrackerRaw: string | null = null;
+
 export function rebuildMonolithicFromShards(storage: StorageLike = defaultStorage()): boolean {
   const rawV6 = storage.getItem(MONOLITHIC_TRACKER_KEY);
+  if (rawV6 !== null && rawV6 === lastHealthyTrackerRaw) return false;
   const parsedV6 = safeParseJson<Partial<AppState>>(rawV6);
-  if (parsedV6 && Array.isArray(parsedV6.subjects) && parsedV6.subjects.length > 0) return false;
+  if (parsedV6 && Array.isArray(parsedV6.subjects) && parsedV6.subjects.length > 0) { lastHealthyTrackerRaw = rawV6; return false; }
 
   const meta = safeParseJson<TrackerMeta>(storage.getItem(TRACKER_META_KEY));
   if (!meta || !Array.isArray(meta.subjectIds) || meta.subjectIds.length === 0) return false;

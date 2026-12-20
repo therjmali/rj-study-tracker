@@ -182,6 +182,36 @@ export function fingerprint(value: unknown): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
+/**
+ * Fingerprint of what is STORED for a section, remembered until the stored text changes.
+ *
+ * The old pending-change check parsed and hashed every section (≈ 3 MB) after every edit, every poll and every
+ * foreground — hundreds of milliseconds of frozen screen on a phone. The text is now compared (a memcmp) and only a
+ * section that really changed is parsed and hashed again. Returns undefined for a missing or unreadable section.
+ */
+const storedFingerprints = new Map<string, { raw: string; fp: string | undefined }>();
+
+/**
+ * @param toWire optional projection applied before hashing (the sync engine hashes the "wire" form, which leaves
+ *               device-only attachment data out). The remembered value is kept per projection, so asking for the raw
+ *               and the wire fingerprint of the same section never mixes them up.
+ */
+export function localFingerprint(def: SyncSectionDef, toWire?: (key: string, value: unknown) => unknown): string | undefined {
+  const slot = toWire ? `${def.key}|wire` : def.key;
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(def.key); } catch { return undefined; }
+  if (raw === null) { storedFingerprints.delete(slot); return undefined; }
+  const hit = storedFingerprints.get(slot);
+  if (hit && hit.raw === raw) return hit.fp;
+  let fp: string | undefined;
+  try {
+    const value = def.type === 'string' ? raw : JSON.parse(raw);
+    fp = fingerprint(toWire ? toWire(def.key, value) : value);
+  } catch { fp = undefined; }
+  storedFingerprints.set(slot, { raw, fp });
+  return fp;
+}
+
 /* ── last-synced base snapshot (IndexedDB, never doubles localStorage) ── */
 
 type BaseSnapshot = Record<string, unknown>;

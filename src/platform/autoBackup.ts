@@ -187,10 +187,22 @@ export async function runBackup(reason: string, opts: { silent?: boolean } = {})
 /* ───────────────────────────── scheduler ───────────────────────────── */
 
 let lastAttempt = 0;
+const bootedAt = Date.now();
+/** An automatic backup serialises, encodes and hands the whole account (~3 MB+) to the phone — never while the app is starting up. */
+const QUIET_AFTER_LAUNCH_MS = 60_000;
+
+/** Resolve when the main thread is idle (or after `timeoutMs`), so the backup never lands in the middle of a tap or a scroll. */
+const whenIdle = (timeoutMs: number): Promise<void> => new Promise(resolve => {
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+  if (w.requestIdleCallback) w.requestIdleCallback(() => resolve(), { timeout: timeoutMs });
+  else setTimeout(resolve, 400);
+});
 
 export async function checkBackupDue() {
   const s = getAutoBackupSettings();
   if (!s.enabled || busy) return;
+  if (Date.now() - bootedAt < QUIET_AFTER_LAUNCH_MS) return;   // the next 30 s check picks it up once start-up is calm
+  if (document.visibilityState !== 'visible') return;           // …and only while the student is not mid-session elsewhere
   const today = localDate();
   const nowHM = localTime();
   const doneToday = s.done[today] ?? [];
@@ -203,6 +215,7 @@ export async function checkBackupDue() {
   lastAttempt = Date.now();
 
   const reason = firstOpenDue ? 'First open of the day' : `Scheduled ${duePast[duePast.length - 1]}`;
+  await whenIdle(10_000);
   const rec = await runBackup(reason, { silent: true });
   if (rec === null) return; // busy or nothing to back up yet
 
@@ -221,7 +234,7 @@ let started = false;
 export function startAutoBackup() {
   if (started) return;
   started = true;
-  setTimeout(() => void checkBackupDue(), 6000);
+  setTimeout(() => void checkBackupDue(), QUIET_AFTER_LAUNCH_MS + 2000);
   setInterval(() => void checkBackupDue(), 30_000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkBackupDue(); });
   window.addEventListener('rj:autobackup-settings', () => {

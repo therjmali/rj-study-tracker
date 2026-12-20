@@ -58,13 +58,13 @@ function TopHeaderInner({ user, pct, onOpenProfile, themeMode: _themeMode, onTog
         <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.12),transparent_35%),radial-gradient(circle_at_bottom_right,rgba(167,139,250,0.10),transparent_30%)]" />
 
-        <div className="relative flex items-center justify-between gap-2">
+        <div className="relative flex items-center justify-between gap-1.5 min-[400px]:gap-2">
           {/* Left: App icon + name */}
           <div className="flex items-center gap-2.5 flex-1 min-w-0">
             <button onClick={onNavigateHome} className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl overflow-hidden bg-gradient-to-br from-primary via-primary/90 to-primary/80 flex items-center justify-center shadow-[0_8px_20px_-10px_hsl(var(--primary))] shrink-0 hover:scale-105 active:scale-95 transition-all border border-primary/20" aria-label="Go to Home">
               <AppIcon mode={studentMode} suppressCustom={logoDuplicatesAvatar} />
             </button>
-            <button onClick={pageTitle ? (onTitleClick ?? onNavigateHome) : onNavigateHome} className="font-heading text-foreground text-[15px] sm:text-[16px] font-black tracking-tight hover:text-primary transition-colors truncate min-w-[3.25rem]" aria-label={pageTitle ? `${pageTitle} — tap to reload` : undefined}>
+            <button onClick={pageTitle ? (onTitleClick ?? onNavigateHome) : onNavigateHome} className="font-heading text-foreground text-[15px] sm:text-[16px] font-black tracking-tight hover:text-primary transition-colors truncate min-w-[2.75rem]" aria-label={pageTitle ? `${pageTitle} — tap to reload` : undefined}>
               {pageTitle ?? appName}
             </button>
             {!pageTitle && <span className="hidden min-[430px]:inline-block text-[10px] px-1.5 py-0.5 rounded-md bg-primary/10 text-primary font-black leading-none border border-primary/15 shrink-0 tracking-widest uppercase">PRO</span>}
@@ -89,7 +89,7 @@ function TopHeaderInner({ user, pct, onOpenProfile, themeMode: _themeMode, onTog
               <button
                 type="button"
                 onClick={onOpenSearch}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-card/60 shadow-sm transition-all hover:border-foreground/20 active:scale-95"
+                className="flex h-9 w-9 min-[400px]:h-10 min-[400px]:w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card/60 shadow-sm transition-all hover:border-foreground/20 active:scale-95"
                 aria-label="Search (Ctrl+K)"
               >
                 <Search className="w-4 h-4 text-foreground/80" />
@@ -110,7 +110,7 @@ function TopHeaderInner({ user, pct, onOpenProfile, themeMode: _themeMode, onTog
               <button
                 type="button"
                 onClick={onOpenReminders}
-                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-card/60 shadow-sm transition-all hover:border-foreground/20 active:scale-95"
+                className="relative flex h-9 w-9 min-[400px]:h-10 min-[400px]:w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card/60 shadow-sm transition-all hover:border-foreground/20 active:scale-95"
                 aria-label="Reminders"
               >
                 <Bell className="w-4 h-4 text-foreground/80" />
@@ -126,7 +126,7 @@ function TopHeaderInner({ user, pct, onOpenProfile, themeMode: _themeMode, onTog
               type="button"
               onClick={onToggleTheme}
               title={`Theme: ${agTheme.activeTheme.name} (${agTheme.effectiveDark ? 'Dark' : 'Light'})`}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-card/60 shadow-sm transition-all hover:border-foreground/20 active:scale-95"
+              className="flex h-9 w-9 min-[400px]:h-10 min-[400px]:w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card/60 shadow-sm transition-all hover:border-foreground/20 active:scale-95"
               aria-label="Toggle theme"
             >
               {agTheme.effectiveDark ? <Sun className="w-4 h-4 text-foreground/80" /> : <Moon className="w-4 h-4 text-foreground/80" />}
@@ -135,7 +135,7 @@ function TopHeaderInner({ user, pct, onOpenProfile, themeMode: _themeMode, onTog
             <button
               type="button"
               onClick={onOpenProfile}
-              className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 flex items-center justify-center text-xs font-semibold text-primary shrink-0 border border-primary/25 hover:scale-105 active:scale-95 transition-all overflow-hidden shadow-sm"
+              className="w-9 h-9 min-[400px]:w-10 min-[400px]:h-10 rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-accent/20 flex items-center justify-center text-xs font-semibold text-primary shrink-0 border border-primary/25 hover:scale-105 active:scale-95 transition-all overflow-hidden shadow-sm"
               aria-label="Open profile"
             >
               {isImageAvatar(user.avatar) ? (

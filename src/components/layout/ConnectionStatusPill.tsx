@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, Cloud, CloudOff, HardDrive, Loader2, PauseCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { AlertTriangle, Check, Cloud, CloudOff, HardDrive, PauseCircle, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useConnectivity } from '@/platform/connectivity';
 import { useCloudAuth } from '@/platform/cloud/authStore';
 import { useSyncState } from '@/platform/cloud/syncEngine';
@@ -19,14 +19,22 @@ const DOT: Record<PillTone, string> = {
 
 function KindIcon({ kind, busy }: { kind: PillKind; busy: boolean }) {
   const cls = 'h-3.5 w-3.5 shrink-0';
-  if (busy && kind === 'syncing') return <Loader2 className={`${cls} motion-safe:animate-spin`} />;
+  if (busy && kind === 'syncing') {
+    // A slim progress ring (transform-only spin → compositor, no repaint) instead of a heavy icon swap.
+    return (
+      <span className={`relative ${cls}`} aria-hidden>
+        <span className="absolute inset-0 rounded-full border-2 border-current opacity-25" />
+        <span className="absolute inset-0 rounded-full border-2 border-current border-b-transparent border-r-transparent motion-safe:animate-spin" style={{ animationDuration: '0.9s' }} />
+      </span>
+    );
+  }
   switch (kind) {
     case 'offline': return <WifiOff className={cls} />;
     case 'reconnected': return <Wifi className={cls} />;
     case 'degraded': return <RefreshCw className={`${cls} motion-safe:animate-spin`} style={{ animationDuration: '2.4s' }} />;
     case 'error': return <AlertTriangle className={cls} />;
     case 'paused': return <PauseCircle className={cls} />;
-    case 'synced': return <Check className={cls} />;
+    case 'synced': return <Check className={`${cls} motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-300`} />;
     case 'local': return <HardDrive className={cls} />;
     case 'pending': return <CloudOff className={cls} />;
     default: return <Cloud className={cls} />;
@@ -81,8 +89,9 @@ export default function ConnectionStatusPill({ onClick }: { onClick?: () => void
   }, [pill.kind, pill.label, pill.detail]);
 
   const attention = pill.tone === 'warn' || pill.kind === 'reconnected';
-  // Calm states are an icon-only circle on phones so the app name keeps its space; states that need
-  // attention (offline, unreachable, error, syncing, back online) show a short label everywhere.
+  // On a phone the header only has ~345 px: logo + app name + four round buttons already need most of it, and a wide
+  // "SYNCING" pill used to be drawn ON TOP of the app name. So below 430 px EVERY state is a compact icon circle (its
+  // colour, icon and the screen-reader text carry the state); the short label appears where there is room for it.
   const labelAlways = ['offline', 'degraded', 'error', 'reconnected', 'syncing'].includes(pill.kind);
   return (
     <>
@@ -90,7 +99,7 @@ export default function ConnectionStatusPill({ onClick }: { onClick?: () => void
         type="button"
         onClick={onClick}
         data-status={pill.kind}
-        className={`flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-full border ${labelAlways ? 'px-2.5' : 'px-0 sm:px-2.5'} shadow-[0_8px_18px_-12px_rgba(0,0,0,0.7)] transition-[background-color,border-color,color,transform] duration-300 active:scale-95 ${TONE[pill.tone]}`}
+        className={`flex h-9 w-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-full border ${labelAlways ? 'min-[430px]:w-auto min-[430px]:px-2.5' : 'sm:w-auto sm:px-2.5'} shadow-[0_8px_18px_-12px_rgba(0,0,0,0.7)] transition-[background-color,border-color,color,transform] duration-300 active:scale-95 ${TONE[pill.tone]}`}
         title={`${pill.label} — ${pill.detail}`}
         aria-label={`${pill.label}. ${pill.detail}. Open cloud sync`}
       >
@@ -98,7 +107,7 @@ export default function ConnectionStatusPill({ onClick }: { onClick?: () => void
           {attention && <span className={`absolute inline-flex h-full w-full rounded-full opacity-40 motion-safe:animate-ping ${DOT[pill.tone]}`} />}
           <KindIcon kind={pill.kind} busy={pill.busy} />
         </span>
-        <span className={`${labelAlways ? 'flex' : 'hidden sm:flex'} min-w-0 flex-col items-start leading-none`}>
+        <span className={`${labelAlways ? 'hidden min-[430px]:flex' : 'hidden sm:flex'} min-w-0 flex-col items-start leading-none`}>
           <span className={`${labelAlways ? 'max-w-[84px] sm:max-w-none' : ''} truncate text-xs font-black uppercase tracking-[0.12em]`}>{pill.label}</span>
           <span className="mt-0.5 hidden max-w-[170px] truncate text-xs font-medium normal-case tracking-normal opacity-80 sm:block">{pill.detail}</span>
         </span>

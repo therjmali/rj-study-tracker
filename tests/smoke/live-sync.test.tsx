@@ -135,4 +135,43 @@ describe('live refresh (no reload)', () => {
     ok(await syncNow('settle'));
     expect(ids(cloud.sections[REM].value)).toEqual(['local', 'r1', 'remote', 'typed']);
   });
+
+  it('an idle background sync (nothing new in the cloud, nothing edited here) does almost no work', async () => {
+    const bigTracker = { subjects: Array.from({ length: 30 }, (_, i) => ({ id: 's' + i, name: 'Subject ' + i, notes: 'lorem ipsum '.repeat(400) })), lastUpdated: 'x' };
+    write('nursing-tracker-v6', bigTracker);
+    write(REM, [rem('r1')]);
+    ok(await syncNow('boot'));                                   // first sync uploads everything
+    ok(await syncNow('poll'));                                   // warm-up: the remembered fingerprints are now filled in
+    const versionBefore = cloud.version;
+
+    const realParse = JSON.parse; let bigParses = 0;
+    JSON.parse = ((text: string, ...rest: any[]) => { if (typeof text === 'string' && text.length > 20_000) bigParses++; return (realParse as any)(text, ...rest); }) as typeof JSON.parse;
+    const realSet = Storage.prototype.setItem; const writes: string[] = [];
+    Storage.prototype.setItem = function (k: string, v: string) { writes.push(k); return realSet.call(this, k, v); };
+    const applied = vi.fn(); window.addEventListener('rj:cloud-data-applied', applied);
+    try {
+      const result = await syncNow('poll');
+      expect(result.ok).toBe(true);
+      expect(result.pushed).toEqual([]);
+      expect(result.pulled).toEqual([]);
+    } finally { JSON.parse = realParse; Storage.prototype.setItem = realSet; window.removeEventListener('rj:cloud-data-applied', applied); }
+
+    expect(bigParses, 'the big sections are not parsed again when nothing changed').toBe(0);
+    expect(writes.filter(k => k === 'nursing-tracker-v6' || k === REM), 'no study data is rewritten').toEqual([]);
+    expect(cloud.version, 'nothing uploaded').toBe(versionBefore);
+    expect(applied).not.toHaveBeenCalled();
+    expect(getSyncState().phase).toBe('synced');
+  });
+
+  it('a real change is still picked up after idle syncs (the fast path never hides new work)', async () => {
+    write(REM, [rem('r1')]);
+    ok(await syncNow('boot'));
+    ok(await syncNow('poll'));
+    write(REM, [rem('r1'), rem('r2')]);                          // an edit on this device
+    ok(await syncNow('poll'));
+    expect(ids(cloud.sections[REM].value)).toEqual(['r1', 'r2']);
+    cloud.sections[REM] = { value: [rem('r1'), rem('r2'), rem('r3')], hash: 'tablet', updatedAt: new Date().toISOString() }; cloud.version++;
+    ok(await syncNow('poll'));                                   // …and a change from another device
+    expect(ids(read(REM))).toEqual(['r1', 'r2', 'r3']);
+  });
 });

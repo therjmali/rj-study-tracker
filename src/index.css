@@ -1018,10 +1018,12 @@ main > * {
 }
 
 /* Skeleton pulse — softer, slower for less visual noise */
+/* Loading placeholders must be clearly visible: at 0.15–0.4 opacity on a 10 % tint they were ~2 % contrast, which made a
+   loading screen look like a blank, broken app. (Opacity only → compositor-friendly.) */
 @keyframes skeleton-pulse {
-  0% { opacity: 0.4; }
-  50% { opacity: 0.15; }
-  100% { opacity: 0.4; }
+  0% { opacity: 1; }
+  50% { opacity: 0.55; }
+  100% { opacity: 1; }
 }
 .animate-skeleton {
   animation: skeleton-pulse 1.8s ease-in-out infinite;
