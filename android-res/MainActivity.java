@@ -951,7 +951,7 @@ public class MainActivity extends BridgeActivity {
           fos.flush();
         }
 
-        Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", out);
+        Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", out);
         String pkg = aiOfficialPackage(provider);
         PackageManager pm = getPackageManager();
         String[] mimes = "application/json".equalsIgnoreCase(mime)
