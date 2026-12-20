@@ -5,6 +5,7 @@ export type ItemId =
   | 'pomodoroTool' | 'pomodoroPrefs'
   | 'reminders'
   | 'aiDevice'
+  | 'aiPortalEngine' | 'aiPortalContext' | 'aiPortalSessions'
   | 'appIcon'
   | 'notifications'
   | 'autoBackup'
@@ -90,7 +91,15 @@ export const SETTINGS_CATEGORIES: CategoryMeta[] = [
     ],
   },
   {
-    id: 'ai', group: 'app', icon: '✨', title: 'AI, Icon & Device', subtitle: 'AI tutor key, custom app icon, storage and offline status',
+    id: 'aiPortal', group: 'app', icon: '🤖', title: 'AI Tutor', subtitle: 'Default engine, study data privacy, redaction, consent & sessions',
+    items: [
+      { id: 'aiPortalEngine', icon: '✨', title: 'Default AI Engine', description: 'Choose AI in App, Claude, or Gemini as your default AI Tutor engine', keywords: ['ai', 'tutor', 'portal', 'engine', 'default', 'claude', 'gemini', 'in app', 'switch', 'provider'] },
+      { id: 'aiPortalContext', icon: '📎', title: 'Study Data Context & Privacy', description: 'Digest tier (Smart, Compact, Full JSON) and optional redaction toggles', keywords: ['ai', 'tutor', 'context', 'digest', 'smart', 'compact', 'full', 'json', 'privacy', 'redaction', 'name', 'notes', 'mood', 'time logs', 'deadlines', 'attach', 'secrets'] },
+      { id: 'aiPortalSessions', icon: '🛡️', title: 'AI Consent & Sessions', description: 'Reset third-party consent or sign out of Claude / Gemini individually', keywords: ['ai', 'tutor', 'consent', 'reset', 'sign out', 'logout', 'claude', 'gemini', 'session', 'cookies', 'clear'] },
+    ],
+  },
+  {
+    id: 'ai', group: 'app', icon: '✨', title: 'AI Keys, Icon & Device', subtitle: 'API keys, custom app icon, storage and offline status',
     items: [
       { id: 'appIcon', icon: '🖼️', title: 'App Icon & Launch Screen', description: 'Pick a home-screen icon design or use your own picture', keywords: ['icon', 'logo', 'app icon', 'upload', 'image', 'launcher', 'home screen', 'custom', 'splash', 'launch screen', 'picture', 'gallery', 'theme'] },
       { id: 'aiDevice', icon: '🔑', title: 'AI Tutor & Device Storage', description: 'Add your own AI key, check storage protection and offline mode', keywords: ['ai', 'api', 'key', 'gemini', 'claude', 'openai', 'tutor', 'chat', 'mcq', 'storage', 'offline', 'persistent', 'device', 'model'] },

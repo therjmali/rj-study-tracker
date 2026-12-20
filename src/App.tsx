@@ -529,6 +529,11 @@ function AppInner() {
   }, [searchOpen, searchRestoreOnClose]);
 
   const [quickCompleteOpen, setQuickCompleteOpen] = useState(false);
+  // Keep AI Portal mounted once visited so switching tabs never drops an active chat or native WebView.
+  const [aiVisited, setAiVisited] = useState(() => activeTab === 'gamification');
+  useEffect(() => {
+    if (activeTab === 'gamification') setAiVisited(true);
+  }, [activeTab]);
 
   // Back guards — phone back button closes sheets and overlays hierarchically
   useBackGuard(!!globalTopicDetail, () => {
@@ -2265,13 +2270,7 @@ function AppInner() {
           </Suspense>
         </ErrorBoundary>
       );
-      case 'gamification': return (
-        <ErrorBoundary fallbackTitle="AI Chat failed to load">
-          <Suspense fallback={<PageSkeleton />}>
-            <AIChat subjects={appState.subjects} dailyLogs={appState.dailyLogs} settings={settings} exams={appState.semesterConfig.exams} userName={user.name} dbSessions={dbSessions} onClose={closeAiTutor} />
-          </Suspense>
-        </ErrorBoundary>
-      );
+      case 'gamification': return null; // Rendered in the kept-alive AI Portal slot below.
       default: return (
         <ErrorBoundary fallbackTitle="Dashboard failed to load">
           <Suspense fallback={<PageSkeleton />}>
@@ -2340,9 +2339,30 @@ function AppInner() {
 
       <div className="rj-app-canvas relative z-10 max-w-full bg-background min-h-[calc(100vh-3.5rem)]">
         <main className={`px-2 sm:px-6 py-4 ${activeTab === 'gamification' ? 'pb-[max(1rem,env(safe-area-inset-bottom))]' : 'pb-36'} max-w-7xl mx-auto w-full`}>
-          <div key={`${activeTab}:${resetCounts[activeTab] ?? 0}`} className="animate-page-enter min-h-[50vh]">
-              {renderContent()}
-          </div>
+          {activeTab !== 'gamification' && (
+            <div key={`${activeTab}:${resetCounts[activeTab] ?? 0}`} className="animate-page-enter min-h-[50vh]">
+                {renderContent()}
+            </div>
+          )}
+          {aiVisited && (
+            <div className={activeTab === 'gamification' ? 'animate-page-enter min-h-[50vh]' : 'hidden'}>
+              <ErrorBoundary fallbackTitle="AI Chat failed to load">
+                <Suspense fallback={<PageSkeleton />}>
+                  <AIChat
+                    subjects={appState.subjects}
+                    dailyLogs={appState.dailyLogs}
+                    settings={settings}
+                    exams={appState.semesterConfig.exams}
+                    userName={user.name}
+                    dbSessions={dbSessions}
+                    onClose={closeAiTutor}
+                    isActive={activeTab === 'gamification'}
+                    occluded={profileOpen || pomodoroOpen || widgetModalOpen || mcqOpen || flashcardOpen || notifCenterOpen || cloudDataOpen || searchOpen || quickCompleteOpen || helpOpen || themeQuickOpen || !!globalTopicDetail || !!unitTimeTarget || reminderPopupOpen}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+          )}
         </main>
       </div>
 

@@ -27,6 +27,8 @@ import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -67,6 +69,9 @@ public class MainActivity extends BridgeActivity {
   private static WeakReference<MainActivity> current = new WeakReference<>(null);
 
   private ActivityResultLauncher<Uri> folderPicker;
+  private ActivityResultLauncher<Intent> portalFilePicker;
+  private ValueCallback<Uri[]> pendingPortalFileCallback;
+  private AiPortalManager aiPortal;
 
   /** Tell the web layer to pull the native action queue. No-op when the app is not running. */
   static void wakeWebView() {
@@ -86,6 +91,13 @@ public class MainActivity extends BridgeActivity {
         : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
 
     WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      getWindow().getAttributes().layoutInDisplayCutoutMode =
+          android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      getWindow().getAttributes().layoutInDisplayCutoutMode =
+          android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+    }
 
     final View content = findViewById(android.R.id.content);
     ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
@@ -151,6 +163,38 @@ public class MainActivity extends BridgeActivity {
       js("window.dispatchEvent(new CustomEvent('rj:folder-picked',{detail:{uri:" + q(uri.toString()) + ",name:" + q(name) + "}}))");
     });
 
+    portalFilePicker = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+      ValueCallback<Uri[]> cb = pendingPortalFileCallback;
+      pendingPortalFileCallback = null;
+      if (cb == null) return;
+      try {
+        Uri[] uris = null;
+        if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+          uris = WebChromeClient.FileChooserParams.parseResult(result.getResultCode(), result.getData());
+        }
+        cb.onReceiveValue(uris);
+      } catch (Throwable ignored) {
+        try { cb.onReceiveValue(null); } catch (Throwable ignored2) {}
+      }
+    });
+
+    aiPortal = new AiPortalManager(
+        this,
+        detail -> js("window.dispatchEvent(new CustomEvent('rj:portal-event',{detail:" + detail + "}))"),
+        (callback, params) -> {
+          if (pendingPortalFileCallback != null) {
+            try { pendingPortalFileCallback.onReceiveValue(null); } catch (Throwable ignored) {}
+          }
+          pendingPortalFileCallback = callback;
+          try {
+            Intent intent = params != null ? params.createIntent() : new Intent(Intent.ACTION_GET_CONTENT).setType("*/*");
+            portalFilePicker.launch(intent);
+          } catch (Throwable t) {
+            pendingPortalFileCallback = null;
+            try { callback.onReceiveValue(null); } catch (Throwable ignored) {}
+          }
+        });
+
     current = new WeakReference<>(this);
     NativeNotifier.ensureChannels(this);
 
@@ -161,6 +205,7 @@ public class MainActivity extends BridgeActivity {
     getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
       @Override
       public void handleOnBackPressed() {
+        if (aiPortal != null && aiPortal.handleBackPressed()) return;
         js("window.dispatchEvent(new CustomEvent('rj:hardware-back'))");
       }
     });
@@ -176,6 +221,11 @@ public class MainActivity extends BridgeActivity {
     final boolean isCritical = level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_COMPLETE;
     final boolean isLow = level == TRIM_MEMORY_RUNNING_LOW || isCritical || level >= TRIM_MEMORY_BACKGROUND;
     if (!isLow) return;
+    if (aiPortal != null) {
+      runOnUiThread(() -> {
+        try { aiPortal.onTrimMemory(isCritical); } catch (Throwable ignored) {}
+      });
+    }
     try {
       WebView wv = getBridge() != null ? getBridge().getWebView() : null;
       if (wv != null) {
@@ -199,7 +249,39 @@ public class MainActivity extends BridgeActivity {
   }
 
   @Override
+  public void onPause() {
+    if (aiPortal != null) {
+      try { aiPortal.onPause(); } catch (Throwable ignored) {}
+    }
+    super.onPause();
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    if (aiPortal != null) {
+      try { aiPortal.onResume(); } catch (Throwable ignored) {}
+    }
+  }
+
+  @Override
+  public void onWindowFocusChanged(boolean hasFocus) {
+    super.onWindowFocusChanged(hasFocus);
+    if (hasFocus) {
+      hideStatusBar();
+    }
+  }
+
+  @Override
   public void onDestroy() {
+    if (aiPortal != null) {
+      try { aiPortal.onDestroy(); } catch (Throwable ignored) {}
+      aiPortal = null;
+    }
+    if (pendingPortalFileCallback != null) {
+      try { pendingPortalFileCallback.onReceiveValue(null); } catch (Throwable ignored) {}
+      pendingPortalFileCallback = null;
+    }
     // The timer notification and its end alarm deliberately OUTLIVE the activity: the web layer persists the
     // running session and restores it on launch, so closing the app mid-session must not cancel anything.
     if (current.get() == this) current = new WeakReference<>(null);
@@ -208,12 +290,26 @@ public class MainActivity extends BridgeActivity {
 
   /* ───────────────────────────── helpers ───────────────────────────── */
 
+  private void hideStatusBar() {
+    WindowInsetsControllerCompat controller =
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+    if (controller == null) return;
+    controller.setSystemBarsBehavior(
+        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    controller.hide(WindowInsetsCompat.Type.statusBars());
+  }
+
   private void applyBars(int color, boolean darkIcons) {
     getWindow().getDecorView().setBackgroundColor(color);
     WindowInsetsControllerCompat controller =
         WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-    controller.setAppearanceLightStatusBars(darkIcons);
-    controller.setAppearanceLightNavigationBars(darkIcons);
+    if (controller != null) {
+      controller.setAppearanceLightStatusBars(darkIcons);
+      controller.setAppearanceLightNavigationBars(darkIcons);
+      controller.setSystemBarsBehavior(
+          WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+      controller.hide(WindowInsetsCompat.Type.statusBars());
+    }
   }
 
   private static String q(String s) {
@@ -827,6 +923,95 @@ public class MainActivity extends BridgeActivity {
         }
       } catch (Throwable ignored) { /* retention is best-effort */ }
       return deleted;
+    }
+
+    /* ── AI Portal (native WebView surfaces for Claude & Gemini) ── */
+
+    @JavascriptInterface
+    public boolean aiPortalShow(String provider, String url, double left, double top, double right, double bottom) {
+      final boolean[] ok = new boolean[]{false};
+      final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+      runOnUiThread(() -> {
+        try {
+          if (aiPortal != null) ok[0] = aiPortal.show(provider, url, (float) left, (float) top, (float) right, (float) bottom);
+        } finally {
+          latch.countDown();
+        }
+      });
+      try { latch.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+      return ok[0];
+    }
+
+    @JavascriptInterface
+    public void aiPortalHide(String provider) {
+      runOnUiThread(() -> { if (aiPortal != null) aiPortal.hide(provider); });
+    }
+
+    @JavascriptInterface
+    public void aiPortalReload(String provider) {
+      runOnUiThread(() -> { if (aiPortal != null) aiPortal.reload(provider); });
+    }
+
+    @JavascriptInterface
+    public boolean aiPortalGoBack(String provider) {
+      final boolean[] ok = new boolean[]{false};
+      final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+      runOnUiThread(() -> {
+        try { if (aiPortal != null) ok[0] = aiPortal.goBack(provider); } finally { latch.countDown(); }
+      });
+      try { latch.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+      return ok[0];
+    }
+
+    @JavascriptInterface
+    public boolean aiPortalOpenExternal(String url, boolean preferChrome) {
+      return aiPortal != null && aiPortal.openExternalUrl(url, preferChrome);
+    }
+
+    @JavascriptInterface
+    public boolean aiPortalOpenOfficialApp(String provider) {
+      return aiPortal != null && aiPortal.openOfficialApp(provider);
+    }
+
+    @JavascriptInterface
+    public boolean aiPortalIsAppInstalled(String provider) {
+      return aiPortal != null && aiPortal.isOfficialAppInstalled(provider);
+    }
+
+    @JavascriptInterface
+    public String aiPortalGetAuthStatus(String provider) {
+      return aiPortal != null ? aiPortal.getAuthStatus(provider) : "unknown";
+    }
+
+    @JavascriptInterface
+    public boolean aiPortalSignOut(String provider) {
+      final boolean[] ok = new boolean[]{false};
+      final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+      runOnUiThread(() -> {
+        try { if (aiPortal != null) ok[0] = aiPortal.signOut(provider); } finally { latch.countDown(); }
+      });
+      try { latch.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+      return ok[0];
+    }
+
+    @JavascriptInterface
+    public String aiPortalArmAttach(String provider, String fileName, String mime, String content) {
+      return aiPortal != null ? aiPortal.armAttach(provider, fileName, mime, content) : "{\"ok\":false,\"error\":\"Unavailable.\"}";
+    }
+
+    @JavascriptInterface
+    public void aiPortalCancelAttach(String provider) {
+      runOnUiThread(() -> { if (aiPortal != null) aiPortal.cancelAttach(provider); });
+    }
+
+    @JavascriptInterface
+    public String aiPortalShareToApp(String provider, String fileName, String mime, String content, String starterPrompt) {
+      return aiPortal != null ? aiPortal.shareToApp(provider, fileName, mime, content, starterPrompt) : "{\"ok\":false,\"error\":\"Unavailable.\"}";
+    }
+
+    @JavascriptInterface
+    public void aiPortalCleanupCache() {
+      AiPortalManager.cleanupCacheDir(getApplicationContext());
     }
 
     /** Expose real physical RAM, low-RAM flag, and renderer-crash recovery state to JS perf controller. */

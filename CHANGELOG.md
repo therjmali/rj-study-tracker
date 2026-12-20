@@ -1,5 +1,26 @@
 # Changelog
 
+## 23.5.0 — AI Portal: Claude · Gemini · AI in App
+
+**✨ One switcher for three AI engines (`src/components/AIChat.tsx`, `src/platform/aiPortal/`)**
+- **AI Portal switcher:** compact pill right next to the API-key button (`Claude · Gemini · AI in App`) with status badges (`Key connected` / `Key missing` / `Signed in` / `Not signed in` / `Status unknown`), haptic tick, reduced-motion support, and kept-alive engine surfaces so switching engines (or tabs) never drops an active chat.
+- **AI in App auto-context:** automatically attaches your live, redacted study digest to every request (with Anthropic ephemeral prompt caching support), adds a clickable **My study data** chip above the composer with tier selector, token estimate, freshness timer, raw preview, and per-chat toggle. Preserves the existing five-partner API-key manager, analytical-engine prompt, thinking, and ask-twice verification flow.
+- **Quick-prompt chips across all engines:** *Plan my week · Weak topics · Revision schedule · NORCET readiness · Explain today's topics · Motivate me with my streak* (sends directly in AI in App; copies with toast in Claude/Gemini).
+
+**📱 Native Android WebView portal (`android-res/java/AiPortalManager.java`, `MainActivity.java`)**
+- **Isolated per-provider WebViews** created lazily, kept alive across switches, paused/resumed with the activity, evicted on low-memory pressure, and protected with strict security hardening (no `addJavascriptInterface`, mixed content blocked, file access disabled, safe browsing on, SSL errors cancelled, HTTPS domain allowlist, Chrome-like UA, SSO popup support).
+- **One-shot smart attach:** tapping **Attach my data** generates a local-date-named file (`RJ-Tracker-Context-YYYY-MM-DD.md/.json`) in cache and arms `WebChromeClient.onShowFileChooser` for 60 seconds (one use, cancellable, auto-cleaned on start & after use).
+- **Official-app share & browser fallbacks:** `ACTION_SEND` via `FileProvider` targeting `com.anthropic.claude` / `com.google.android.apps.bard` (with `<queries>` visibility and system-chooser fallback), Web Share / download + clipboard flow on PWA/web, offline card with retry backoff, and Google embedded sign-in block/loop banner (**Open in Chrome** + **Use app & share data**).
+- **Per-provider sign-out:** expires only that provider's cookies and `WebStorage` origins so RJ Tracker Pro's own session stays untouched. Sign-in status checks cookie names only (never values).
+- **Distraction-free Android status bar (`MainActivity.java`):** hides the phone's top status bar (clock, network, battery) with transient swipe-to-peek and cutout-safe edge-to-edge padding so only the app fills the screen.
+
+**🔒 Redaction, consent & Settings → AI Tutor**
+- **Single-source context builder:** reuses the app's canonical streak, unified study-minute, unit-progress, and R1–R4 revision calculations across **Smart Digest** (≤ 60 KB `.md`), **Compact** (≤ 15 KB `.md`), and **Full data** (`.json`, attachments excluded).
+- **Mandatory redaction engine:** always strips passwords, auth/session tokens, Supabase keys, all AI API keys (including live runtime keys), emails, device IDs, and base64/file attachments.
+- **Device-only consent & synced preferences:** first-use third-party consent sheet with preview (never backed up or synced), plus a searchable **AI Tutor** settings group (default engine, context tier, optional toggles, reset consent, per-provider sign-out).
+
+**🧪 Tests:** added `aiPortal.test.mjs` (context tiers, byte caps, local dates, secret redaction fixtures, allowlist, settings migration, caching headers) and `ai-portal.test.tsx` (switcher persistence, consent gate, data chip preview/toggle, attach arm/expire lifecycle, quick prompts).
+
 ## 23.4.0 — Smooth & Stable: far less background work, a header that never overlaps, a loading screen you can see
 
 **⚡ The lag: background sync no longer freezes the screen**

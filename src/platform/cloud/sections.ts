@@ -44,6 +44,7 @@ export const SYNC_SECTIONS: SyncSectionDef[] = [
   { key: 'rj_app_skin_v1', label: 'App skin', group: 'preferences', type: 'string' },
   { key: 'rj_skin_auto_rotate_v1', label: 'Auto-change skin on open', group: 'preferences', type: 'string' },
   { key: 'nursetrack-widget-config-v1', label: 'Home widget customization', group: 'preferences', type: 'json' },
+  { key: 'rj-ai-portal-settings-v1', label: 'AI Portal engine & context preferences', group: 'preferences', type: 'json' },
   { key: 'nursetrack-onboarded-v7', label: 'Onboarding completed', group: 'preferences', type: 'string' },
 ];
 
@@ -55,6 +56,7 @@ export const SYNC_SECTION_MAP: Record<string, SyncSectionDef> = Object.fromEntri
 export const DEVICE_ONLY_KEYS = [
   'AI provider keys',
   'AI chat history',
+  'AI Portal browser sessions & third-party data consent',
   'Your display profile on this device',
   'Uploaded attachments & generated files',
   'Custom wallpaper picture',

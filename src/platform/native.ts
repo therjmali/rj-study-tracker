@@ -42,6 +42,11 @@ function syncSystemBars() {
 export function installNativeBridge(): void {
   if (!isNative) return;
 
+  // Clean up any leftover AI Portal context files from a previous run.
+  try {
+    (window as unknown as { RJNative?: { aiPortalCleanupCache?: () => void } }).RJNative?.aiPortalCleanupCache?.();
+  } catch { /* best effort */ }
+
   let raf = 0;
   const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(syncSystemBars); };
   new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });

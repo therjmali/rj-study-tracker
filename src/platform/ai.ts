@@ -157,6 +157,8 @@ type Tier = 'main' | 'fast';
 
 interface CallOptions {
   system: string;
+  /** Optional stable study-data digest (sent with prompt caching where supported). */
+  contextBlock?: string;
   messages: Msg[];
   maxTokens: number;
   tier: Tier;
@@ -220,7 +222,7 @@ function build(opts: CallOptions, stream: boolean, provider: AiProvider) {
   const key = (getAiSettings().keys[provider] ?? '').trim();
   const model = modelFor(provider, opts.tier);
   const { url, init } = buildRequest(provider, {
-    key, model, system: opts.system, messages: opts.messages, maxTokens: opts.maxTokens, json: opts.json, stream,
+    key, model, system: opts.system, contextBlock: opts.contextBlock, messages: opts.messages, maxTokens: opts.maxTokens, json: opts.json, stream,
     temperature: opts.temperature ?? 0.4, thinking: opts.thinking ?? 0,
   });
   return { url, init: { ...init, signal: opts.signal } as RequestInit, read: (d: unknown) => readChunk(provider, d, stream), model };
@@ -461,9 +463,9 @@ function chatSystem(input: { topicContext?: string; telemetry?: Telemetry }): st
 
 /** Plain streamed answer (low temperature). Kept for callers that want a single pass. */
 export async function* studyChat(input: {
-  messages: Msg[]; topicContext?: string; telemetry?: Telemetry;
+  messages: Msg[]; topicContext?: string; contextBlock?: string; telemetry?: Telemetry;
 }): AsyncGenerator<string> {
-  yield* streamText({ system: chatSystem(input), messages: input.messages, maxTokens: 2048, tier: 'main', temperature: 0.25 });
+  yield* streamText({ system: chatSystem(input), contextBlock: input.contextBlock, messages: input.messages, maxTokens: 2048, tier: 'main', temperature: 0.25 });
 }
 
 /** 'draft' = the checking pass could not run, so the first-pass answer is shown (not verified). */
@@ -498,12 +500,12 @@ Output ONLY the final answer for the student. Never mention the draft, the notes
  * pass failing falls back to a single streamed answer; the second failing shows the draft.
  */
 export async function* studyChatVerified(
-  input: { messages: Msg[]; topicContext?: string; telemetry?: Telemetry },
+  input: { messages: Msg[]; topicContext?: string; contextBlock?: string; telemetry?: Telemetry },
   opts: { thinking?: boolean; verify?: boolean; onStage?: (s: ChatStage) => void; signal?: AbortSignal } = {},
 ): AsyncGenerator<string> {
   const { thinking = true, verify = true, onStage, signal } = opts;
   const system = chatSystem(input);
-  const base = { tier: 'main' as const, signal };
+  const base = { tier: 'main' as const, signal, contextBlock: input.contextBlock };
   const single = async function* () {
     onStage?.('writing');
     yield* streamText({ ...base, system, messages: input.messages, maxTokens: 2048, temperature: 0.25, thinking: thinking ? 2048 : 0 });

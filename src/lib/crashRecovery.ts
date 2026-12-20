@@ -1,7 +1,7 @@
 import { allEntries } from '../platform/storage';
 import { listSnapshots, restoreSnapshot, type SnapshotMeta } from '../platform/snapshots';
 
-const SECRET_KEYS = new Set(['rj-ai-settings-v1', 'rj-local-profile-v1']);
+const SECRET_KEYS = new Set(['rj-ai-settings-v1', 'rj-local-profile-v1', 'rj-ai-portal-consent-v1']);
 
 /** Build a JSON recovery export from all currently readable entries (excluding AI keys). */
 export function buildCrashExportData(): Record<string, unknown> {

@@ -79,6 +79,11 @@ if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
   sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET" />\n    <application#' "$MANIFEST"
 fi
 
+# Package visibility (Android 11+) for AI Portal official-app share handoff and Chrome fallback.
+if ! grep -q 'com.anthropic.claude' "$MANIFEST"; then
+  sed -i 's#<application#<queries>\n        <package android:name="com.anthropic.claude" />\n        <package android:name="com.google.android.apps.bard" />\n        <package android:name="com.android.chrome" />\n    </queries>\n    <application#' "$MANIFEST"
+fi
+
 # Security: Android must never copy the WebView profile (sign-in session, AI keys, all study data) to Google Drive
 # backups, adb backup or phone-to-phone transfer. The Capacitor template ships allowBackup="true", so replace it,
 # attach explicit exclude-all rules, and forbid cleartext HTTP. Fail the build if the result is not what we expect.

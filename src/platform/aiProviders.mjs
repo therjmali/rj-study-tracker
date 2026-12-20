@@ -55,11 +55,18 @@ const GROQ_GPT_OSS = /gpt-oss/i;
 const GEMINI_THINKING = /gemini-(2\.5|3)/i;
 
 export function buildRequest(provider, p) {
-  const { key, model, system, messages, maxTokens, json = false, stream = false, temperature, thinking = 0 } = p;
+  const { key, model, system, contextBlock = '', messages, maxTokens, json = false, stream = false, temperature, thinking = 0 } = p;
   const host = PROVIDER_META[provider].host;
   const temp = typeof temperature === 'number' ? { temperature } : {};
+  const combinedSystem = contextBlock ? `${system}\n\n${contextBlock}` : system;
 
   if (provider === 'anthropic') {
+    const systemPayload = contextBlock
+      ? [
+          { type: 'text', text: system },
+          { type: 'text', text: contextBlock, cache_control: { type: 'ephemeral' } },
+        ]
+      : system;
     return {
       url: `${host}/v1/messages`,
       init: {
@@ -73,8 +80,8 @@ export function buildRequest(provider, p) {
         body: JSON.stringify(
           thinking > 0 && CLAUDE_THINKING.test(model)
             // extended thinking: temperature must stay default, and max_tokens must exceed the thinking budget
-            ? { model, max_tokens: maxTokens + Math.max(1024, thinking), system, stream, messages, thinking: { type: 'enabled', budget_tokens: Math.max(1024, thinking) } }
-            : { model, max_tokens: maxTokens, system, stream, messages, ...temp },
+            ? { model, max_tokens: maxTokens + Math.max(1024, thinking), system: systemPayload, stream, messages, thinking: { type: 'enabled', budget_tokens: Math.max(1024, thinking) } }
+            : { model, max_tokens: maxTokens, system: systemPayload, stream, messages, ...temp },
         ),
       },
     };
@@ -94,7 +101,7 @@ export function buildRequest(provider, p) {
           ...(provider === 'openai' && OPENAI_REASONING.test(model) ? (thinking > 0 ? { reasoning_effort: 'medium' } : {}) : temp),
           ...(provider === 'groq' && GROQ_GPT_OSS.test(model) && thinking > 0 ? { reasoning_effort: 'medium' } : {}),
           ...(json ? { response_format: { type: 'json_object' } } : {}),
-          messages: [{ role: 'system', content: system }, ...messages],
+          messages: [{ role: 'system', content: combinedSystem }, ...messages],
         }),
       },
     };
@@ -111,7 +118,7 @@ export function buildRequest(provider, p) {
           max_tokens: maxTokens,
           ...temp,
           ...(json ? { response_format: { type: 'json_object' } } : {}),
-          messages: [{ role: 'system', content: system }, ...messages],
+          messages: [{ role: 'system', content: combinedSystem }, ...messages],
         }),
       },
     };
@@ -125,7 +132,7 @@ export function buildRequest(provider, p) {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
+        systemInstruction: { parts: [{ text: combinedSystem }] },
         contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
         generationConfig: {
           // thinking tokens count toward the output limit, so the budget is added on top

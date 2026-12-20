@@ -21,6 +21,7 @@ import ExamCountdown from '../ExamCountdown';
 import ReminderManager from '../reminders/ReminderManager';
 import OverviewTab from '../profile/OverviewTab';
 import AiDevicePanel from '../platform/AiDevicePanel';
+import AiPortalSettings from '../aiPortal/AiPortalSettings';
 import UpdatePanel from '../platform/UpdatePanel';
 import PerformanceSettings from './PerformanceSettings';
 import AppIconPanel from '../platform/AppIconPanel';
@@ -218,6 +219,9 @@ export default function SettingsHub(props: SettingsHubProps) {
       case 'pomodoroPrefs': return <PomodoroSettingsPanel settings={settings} onUpdate={onUpdateSettings} />;
       case 'reminders': return onUpdateReminders ? <ReminderManager reminders={reminders || []} onUpdate={onUpdateReminders} /> : null;
       case 'aiDevice': return <AiDevicePanel />;
+      case 'aiPortalEngine': return <AiPortalSettings section="engine" />;
+      case 'aiPortalContext': return <AiPortalSettings section="context" />;
+      case 'aiPortalSessions': return <AiPortalSettings section="sessions" />;
       case 'appUpdate': return <UpdatePanel />;
       case 'appIcon': return <AppIconPanel />;
       case 'notifications': return <NotificationsPanel />;
