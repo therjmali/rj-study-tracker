@@ -1,5 +1,23 @@
 # Changelog
 
+## 23.7.0 — Unit Mastery Engine, R1–R4 Revision Tracking, Smart Redirect & Smoother Motion
+
+**🔁 Unified Unit Study + R1–R4 Revision Mastery (`unitStats.ts`, `UnitMasteryBar.tsx`)**
+- **Divided Study + Revision pipeline across every unit view:** replaced isolated single-pass bars with a shared, dual-track progress engine across the **Unit Hero Dashboard** (`UnitDetailView`), **Subject Unit Cards** (`UnitSection`), **Flat Unit Cards** (`UnitListView`), and **Subject Overview Matrix** (`SubjectOverview`).
+- **Live R1–R4 unit percentages & instant filters:** every unit now tracks `R1` through `R4` completion and in-progress percentages alongside first-pass `Done / Active / Left` segments. Inside `UnitDetailView`, tap any `R1–R4` stage capsule to filter topics still needing that revision round or use one-tap **Mark Remaining Rk** (with Undo support), while topic rows display inline `R1✓` / `R2…` badges and matrix squares render 4-round revision micro-bars.
+
+**📅 Minimalist Start → End Date Span & Duration (`unitStats.ts`)**
+- **Canonical calendar spans:** every unit now computes its earliest start date, latest study date, and inclusive total day span across topic completions, timed entries, unit logs, and `R1–R4` revision sessions — displayed cleanly as `06/10/2026 (1d)` or `03/10 → 06/10 (4d)` across unit cards, matrix rows, and the unit hero header.
+
+**🧭 Non-Destructive Search Redirect & Consistent Back-to-Unit Navigation (`UnitDetailView.tsx`, `SyllabusTracker.tsx`, `App.tsx`, `GlobalSearch.tsx`, `SubjectCard.tsx`)**
+- **Show all topics on search redirect:** opening a unit or matched topic from Global Search or inline Subject Search no longer traps you inside a filtered 1-topic list — all unit topics remain visible, the matching folder/submodule opens automatically, matched terms glow via `<HighlightText />`, and the view smoothly centers and highlights the target topic (with an optional one-tap **Filter only** pill).
+- **Consistent Back-to-Unit across the entire app:** pressing Back or closing `TopicDetailSheet` opened from **Search**, **Stats Calendar / Daily Progress**, **Dashboard**, **Revision Panel**, **Timer/Widgets**, **Subject Matrix**, or **Unit List** now redirects reliably to **that topic's parent Unit page** focused on that topic instead of dropping back to the top-level screen.
+
+**⚡ Smoothness & Motion Polish (`index.css`, `UnitMasteryBar.tsx`)**
+- GPU-composited `translate3d` entrance keyframes and crisp `width` transitions keep unit scrolling, card expansion, and progress bar updates buttery smooth across all 44 themes.
+
+**🧪 Tests:** added `tests/unitStats.test.mjs` covering `computeUnitDateSpan`, `formatUnitDateSpan`, `computeUnitMasteryStats` (`R1–R4` progression & segments), non-destructive search highlight behavior, and universal back-to-unit navigation contracts.
+
 ## 23.6.0 — Bulletproof Cloud Sync, Consistent Quotas & Direct Share to Claude / Gemini
 
 **☁️ Bulletproof self-healing cloud sync & accurate quota display (`payloadCodec.mjs`, `remote.ts`, `syncEngine.ts`, `SyncCenter.tsx`)**

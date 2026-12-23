@@ -15,6 +15,8 @@ import TopicRow from './TopicRow';
 import type { Unit, SubTopic, UserSettings } from '../../types';
 import { formatStudyTime, formatDate, getLocalDateStr, getSubjectFontSize, readableInk } from '../../lib/utils';
 import { getUnitProgress, unitStatusEmoji } from '../../lib/unitProgress';
+import { computeUnitMasteryStats, formatUnitDateSpan } from '../../lib/unitStats';
+import UnitMasteryBar from './UnitMasteryBar';
 import type { SyllabusFilters } from './SyllabusHeader';
 import { topicMatchesSearch } from '../../lib/syllabusFilter';
 import { toast } from 'sonner';
@@ -569,19 +571,10 @@ const UnitSection = memo(function UnitSection({
     );
   };
 
-  // Total time across all topics in this unit
-  const totalUnitTimeMin = useMemo(() => {
-    return unit.subTopics.reduce((a, t) => a + (t.timeSpent || 0), 0) + (unit.timeSpent || 0);
-  }, [unit.subTopics, unit.timeSpent]);
-
-  // Last study date across all topics
-  const lastStudyDate = useMemo(() => {
-    let latest = '';
-    unit.subTopics.forEach(t => {
-      if (t.completedDate && t.completedDate > latest) latest = t.completedDate;
-    });
-    return latest;
-  }, [unit.subTopics]);
+  // Canonical mastery stats: first pass + R1..R4 revisions + date span
+  const mastery = useMemo(() => computeUnitMasteryStats(unit), [unit]);
+  const totalUnitTimeMin = mastery.totalTimeMin;
+  const dateSpanLabel = useMemo(() => formatUnitDateSpan(mastery.dateSpan), [mastery.dateSpan]);
 
   // Hide the unit when active filters/search leave nothing to show.
   // NOTE: must stay AFTER every hook above — returning earlier changes the hook count
@@ -697,23 +690,29 @@ const UnitSection = memo(function UnitSection({
               <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-muted/40 text-xs font-semibold text-muted-foreground">
                 {unitStatusEmoji(getUnitProgress(filteredDone, filteredTotal).status)} {filteredDone}/{filteredTotal}
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-muted/40 text-xs font-semibold text-muted-foreground">
-                <Calendar className="w-3 h-3 opacity-80" />{lastStudyDate ? formatDate(lastStudyDate) : '—'}
+              <span className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-muted/40 text-xs font-semibold text-muted-foreground font-mono tabular-nums" title={mastery.dateSpan.hasDates ? `Started ${mastery.dateSpan.startDate} · Last ${mastery.dateSpan.endDate} · ${mastery.dateSpan.totalDays} days` : 'Not started yet'}>
+                <Calendar className="w-3 h-3 opacity-80" />{dateSpanLabel}
               </span>
-              <span className="ml-auto text-[15px] font-black font-mono tabular-nums text-foreground">{pct}%</span>
+              <div className="ml-auto flex items-center gap-1.5 shrink-0">
+                {(mastery.anyRevisionStarted || mastery.completedRoundsCount > 0) && (
+                  <span
+                    className="inline-flex items-center gap-0.5 px-1.5 py-[2px] rounded-full text-[10px] font-black font-mono tabular-nums"
+                    style={{
+                      background: mastery.allRevisionsComplete ? 'hsl(var(--secondary) / 0.16)' : 'hsl(var(--primary) / 0.12)',
+                      color: mastery.allRevisionsComplete ? 'hsl(var(--secondary))' : 'hsl(var(--primary))',
+                    }}
+                    title={`Active revision: ${mastery.activeRound} (${mastery.activeRoundStat.done}/${mastery.total})`}
+                  >
+                    {mastery.allRevisionsComplete ? 'R1–4 100%' : `${mastery.activeRound} ${mastery.activeRoundStat.pct}%`}
+                  </span>
+                )}
+                <span className="text-[15px] font-black font-mono tabular-nums text-foreground">{pct}%</span>
+              </div>
             </div>
 
-            {/* One segment per topic: done · in progress · to do */}
-            <div className="mt-2.5 flex gap-[2px] h-[6px]" role="img" aria-label={`${filteredDone} of ${filteredTotal} topics done`}>
-              {unit.subTopics.length > 0 && unit.subTopics.length <= 60 ? unit.subTopics.map(t => {
-                const st = t.status || (t.completed ? 'complete' : 'incomplete');
-                return <span key={t.id} className="flex-1 rounded-full transition-colors duration-300"
-                  style={{ background: st === 'complete' ? (subjectColor || 'hsl(var(--primary))') : st === 'in_process' ? 'hsl(var(--state-progress-border))' : 'hsl(var(--border) / 0.6)' }} />;
-              }) : (
-                <div className="flex-1 rounded-full overflow-hidden" style={{ background: 'hsl(var(--border) / 0.5)' }}>
-                  <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: subjectColor || 'hsl(var(--primary))' }} />
-                </div>
-              )}
+            {/* Unified divided study + R1–R4 revision progress */}
+            <div className="mt-2.5">
+              <UnitMasteryBar mastery={mastery} subjectColor={subjectColor} variant="compact" />
             </div>
           </>
         )}

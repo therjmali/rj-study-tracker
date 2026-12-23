@@ -1,9 +1,10 @@
 import { useState, useMemo, useCallback, useRef, memo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Star, ChevronDown, ChevronRight, Clock, CheckCircle2, Circle, Loader2, Eye, Filter, X, BarChart3 } from 'lucide-react';
-import type { Subject, SubTopic, RevisionKey, TopicNavRef } from '../../types';
+import { REVISION_KEYS, type Subject, type SubTopic, type RevisionKey, type TopicNavRef } from '../../types';
 import { formatStudyTime, readableInk } from '../../lib/utils';
 import { getUnitProgress } from '../../lib/unitProgress';
+import { computeUnitMasteryStats, formatUnitDateSpan } from '../../lib/unitStats';
 import StatusFilterPills, { type StatusFilter } from '../shared/StatusFilterPills';
 import SubjectRevisionCard from './SubjectRevisionCard';
 import SubjectDifficultyCard from './SubjectDifficultyCard';
@@ -362,6 +363,7 @@ export default function SubjectOverview({ subject, onToggleTopic, onOpenTopicDet
                   const hasAnyFilter = diffFilter !== 'all' || statusFilter !== 'all' || starFilter !== null || categoryFilter !== null || !!revisionFilter;
                   if (hasAnyFilter && unitTopics.length === 0) return null;
 
+                  const unitMastery = computeUnitMasteryStats(unit);
                   const unitDone = unitTopics.filter(t => t.completed).length;
                   const unitTotal = unitTopics.length;
                   const unitProg = getUnitProgress(unitDone, unitTotal);
@@ -369,40 +371,57 @@ export default function SubjectOverview({ subject, onToggleTopic, onOpenTopicDet
                   const unitTime = unitTopics.reduce((a, t) => a + (t.timeSpent || 0), 0);
                   const visibleTopics = unitTopics.slice(0, MAX_BLOCKS_PER_UNIT);
                   const overflow = unitTopics.length - MAX_BLOCKS_PER_UNIT;
+                  const spanLabel = formatUnitDateSpan(unitMastery.dateSpan);
                   return (
-                    <div key={unit.id} className="flex items-center gap-2">
-                      <span className="text-xs font-mono font-bold text-muted-foreground/50 w-5 shrink-0 text-center">{idx + 1}</span>
-                      <button
-                        onClick={() => onOpenUnitEditor?.(subject.id, unit.id)}
-                        className="text-xs text-muted-foreground w-24 sm:w-32 break-words shrink-0 text-left hover:text-primary hover:underline underline-offset-2 transition-colors cursor-pointer font-semibold"
-                        title={`${unit.name} — Tap to open unit`}
-                      >{unit.name}</button>
-                      <div className="flex gap-0.5 flex-wrap flex-1 min-w-0">
-                        {visibleTopics.map(topic => (
-                          <TopicBlock key={topic.id} topic={topic} subjectColor={subject.color}
-                            onToggle={onToggleTopic ? () => onToggleTopic(subject.id, unit.id, topic.id) : undefined}
-                            onDetail={onOpenTopicDetail ? () => onOpenTopicDetail(topic, subject.id, unit.id) : undefined} />
-                        ))}
-                        {overflow > 0 && (
-                          <button
-                            onClick={() => onOpenUnitEditor?.(subject.id, unit.id)}
-                            className="h-4 sm:h-5 px-1.5 rounded-[3px] text-[9px] font-bold text-muted-foreground bg-muted/30 border border-border/20 shrink-0 hover:bg-muted/50 transition-colors"
-                            title={`+${overflow} more topics — tap to open unit`}
-                          >
-                            +{overflow}
-                          </button>
-                        )}
+                    <div key={unit.id} className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono font-bold text-muted-foreground/50 w-5 shrink-0 text-center">{idx + 1}</span>
+                        <button
+                          onClick={() => onOpenUnitEditor?.(subject.id, unit.id)}
+                          className="text-xs text-muted-foreground w-24 sm:w-32 break-words shrink-0 text-left hover:text-primary hover:underline underline-offset-2 transition-colors cursor-pointer font-semibold"
+                          title={`${unit.name}${unitMastery.dateSpan.hasDates ? ` · ${spanLabel}` : ''} — Tap to open unit`}
+                        >{unit.name}</button>
+                        <div className="flex gap-0.5 flex-wrap flex-1 min-w-0">
+                          {visibleTopics.map(topic => (
+                            <TopicBlock key={topic.id} topic={topic} subjectColor={subject.color}
+                              onToggle={onToggleTopic ? () => onToggleTopic(subject.id, unit.id, topic.id) : undefined}
+                              onDetail={onOpenTopicDetail ? () => onOpenTopicDetail(topic, subject.id, unit.id) : undefined} />
+                          ))}
+                          {overflow > 0 && (
+                            <button
+                              onClick={() => onOpenUnitEditor?.(subject.id, unit.id)}
+                              className="h-4 sm:h-5 px-1.5 rounded-[3px] text-[9px] font-bold text-muted-foreground bg-muted/30 border border-border/20 shrink-0 hover:bg-muted/50 transition-colors"
+                              title={`+${overflow} more topics — tap to open unit`}
+                            >
+                              +{overflow}
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {unitMastery.anyRevisionStarted && (
+                            <button
+                              onClick={() => onOpenUnitEditor?.(subject.id, unit.id)}
+                              className="text-[10px] font-mono font-black px-1.5 py-0.5 rounded-md bg-primary/12 text-primary hover:bg-primary/20 transition-colors tabular-nums"
+                              title={`${unitMastery.activeRound}: ${unitMastery.activeRoundStat.done}/${unitMastery.total}`}
+                            >
+                              {unitMastery.allRevisionsComplete ? 'R1-4✓' : `${unitMastery.activeRound} ${unitMastery.activeRoundStat.pct}%`}
+                            </button>
+                          )}
+                          {unitTime > 0 && (
+                            <button onClick={() => onOpenUnitEditor?.(subject.id, unit.id)}
+                              className="text-[10px] font-mono text-secondary/70 hover:text-secondary transition-colors" title="Time spent in this unit">
+                              ⏱️{formatTimeSpent(unitTime)}
+                            </button>
+                          )}
+                          <span className="text-xs font-mono text-muted-foreground w-12 text-right font-semibold">{unitDone}/{unitTotal}</span>
+                          {allDone && <CheckCircle2 className="w-3.5 h-3.5 text-diff-easy shrink-0" />}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {unitTime > 0 && (
-                          <button onClick={() => onOpenUnitEditor?.(subject.id, unit.id)}
-                            className="text-[10px] font-mono text-secondary/70 hover:text-secondary transition-colors" title="Time spent in this unit">
-                            ⏱️{formatTimeSpent(unitTime)}
-                          </button>
-                        )}
-                        <span className="text-xs font-mono text-muted-foreground w-12 text-right font-semibold">{unitDone}/{unitTotal}</span>
-                        {allDone && <CheckCircle2 className="w-3.5 h-3.5 text-diff-easy shrink-0" />}
-                      </div>
+                      {unitMastery.dateSpan.hasDates && (
+                        <div className="pl-7 flex items-center gap-2 text-[10px] font-mono text-muted-foreground/75">
+                          <span>📅 {spanLabel}</span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -518,6 +537,8 @@ const TopicBlock = memo(function TopicBlock({ topic, subjectColor, onToggle, onD
     longPressTimer.current = null;
   }, [longPressTimer]);
 
+  const completedRevs = REVISION_KEYS.filter(k => topic.revisions?.[k]?.status === 'complete');
+
   return (
     <button
       onClick={handleClick}
@@ -525,15 +546,31 @@ const TopicBlock = memo(function TopicBlock({ topic, subjectColor, onToggle, onD
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
-      className="w-4 h-4 sm:w-5 sm:h-5 rounded-[3px] shrink-0 transition-colors duration-150 hover:brightness-125 active:scale-90 cursor-pointer"
+      className="relative w-4 h-4 sm:w-5 sm:h-5 rounded-[3px] shrink-0 transition-transform duration-150 hover:brightness-125 active:scale-90 cursor-pointer overflow-hidden"
       style={{
         backgroundColor: topic.completed ? subjectColor
           : topic.status === 'in_process' ? `color-mix(in srgb, ${subjectColor} 50%, hsl(var(--muted)))`
           : `color-mix(in srgb, ${subjectColor} 15%, hsl(var(--muted)))`,
         boxShadow: topic.completed ? `0 0 4px ${subjectColor}40` : 'none',
       }}
-      title={`${topic.name} (${topic.difficulty})${topic.completed ? ' ✓' : ''}`}
-    />
+      title={`${topic.name} (${topic.difficulty})${topic.completed ? ' ✓' : ''}${completedRevs.length > 0 ? ` · ${completedRevs.join(', ')}` : ''}`}
+    >
+      {completedRevs.length > 0 && (
+        <span className="absolute bottom-[1px] left-[1px] right-[1px] flex gap-[1px] h-[2.5px] pointer-events-none">
+          {REVISION_KEYS.map(k => (
+            <span
+              key={k}
+              className="flex-1 rounded-[1px]"
+              style={{
+                backgroundColor: topic.revisions?.[k]?.status === 'complete'
+                  ? 'rgba(255,255,255,0.95)'
+                  : 'rgba(255,255,255,0.2)',
+              }}
+            />
+          ))}
+        </span>
+      )}
+    </button>
   );
 });
 

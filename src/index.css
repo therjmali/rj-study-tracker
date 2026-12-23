@@ -1327,8 +1327,11 @@ html {
   .animate-spin-slow, .animate-soft-pulse, .animate-dot-blip, .animate-glow-opacity, .animate-glow-opacity-hi { animation: none; }
 }
 
-@keyframes fade-in-quick { from { opacity: 0; } to { opacity: 1; } }
-.animate-fade-in { animation: fade-in-quick 0.16s ease-out both; }
+@keyframes fade-in-quick {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.animate-fade-in { animation: fade-in-quick 0.18s cubic-bezier(0.22, 1, 0.36, 1) both; will-change: opacity, transform; }
 
 /* Settings & App Search: yellow keyword highlight + pulse ring on target row/sub-section */
 @keyframes settings-flash-ring {

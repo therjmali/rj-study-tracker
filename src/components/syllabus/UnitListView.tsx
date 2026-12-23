@@ -7,6 +7,8 @@ import { Button } from '@project/components/ui/button';
 import CircularProgress from '../shared/CircularProgress';
 import type { Subject, SubTopic, TopicStatus, Unit } from '../../types';
 import { formatStudyTime, formatDate, getDisplayTopicName, readableInk } from '../../lib/utils';
+import { computeUnitMasteryStats, formatUnitDateSpan } from '../../lib/unitStats';
+import UnitMasteryBar from './UnitMasteryBar';
 import { toast } from 'sonner';
 import HighlightText from '../shared/HighlightText';
 import { matchesFields } from '../../lib/searchUtils';
@@ -194,13 +196,14 @@ const UnitCard = memo(function UnitCard({
   const [addingTopic, setAddingTopic] = useState(false);
   const [newTopicName, setNewTopicName] = useState('');
 
-  const done = unit.subTopics.filter(t => t.completed).length;
-  const total = unit.subTopics.length;
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  const mastery = useMemo(() => computeUnitMasteryStats(unit), [unit]);
+  const done = mastery.completed;
+  const total = mastery.total;
+  const pct = mastery.completionPct;
   const allDone = total > 0 && done === total;
-  const inProgress = unit.subTopics.filter(t => t.status === 'in_process').length;
-  const totalTimeMin = unit.subTopics.reduce((a, t) => a + (t.timeSpent || 0), 0) + (unit.timeSpent || 0);
-  const lastDate = unit.subTopics.reduce((latest, t) => (t.completedDate && t.completedDate > latest ? t.completedDate : latest), '');
+  const inProgress = mastery.inProcess;
+  const totalTimeMin = mastery.totalTimeMin;
+  const dateSpanLabel = useMemo(() => formatUnitDateSpan(mastery.dateSpan), [mastery.dateSpan]);
   const impCount = unit.subTopics.filter(t => t.important).length;
 
   // Module grouping
@@ -320,9 +323,9 @@ const UnitCard = memo(function UnitCard({
                 <Clock className="w-3 h-3 opacity-50" />
                 {totalTimeMin > 0 ? formatStudyTime(totalTimeMin) : '0m'}
               </span>
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                 <Calendar className="w-3 h-3 opacity-50" />
-                {lastDate ? formatDate(lastDate) : '—'}
+                {dateSpanLabel}
               </span>
               <span className="inline-flex items-center gap-1">
                 {allDone ? '✅' : '📋'} {done}/{total}
@@ -342,15 +345,9 @@ const UnitCard = memo(function UnitCard({
           </div>
         </div>
 
-        {/* Thin progress bar */}
-        <div className="mt-3 h-[4px] rounded-full overflow-hidden" style={{ background: 'hsl(var(--border) / 0.3)' }}>
-          <motion.div
-            className="h-full rounded-full"
-            initial={false}
-            animate={{ width: `${pct}%` }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            style={{ backgroundColor: allDone ? 'hsl(var(--secondary))' : subject.color }}
-          />
+        {/* Unified divided study + R1–R4 revision progress */}
+        <div className="mt-3">
+          <UnitMasteryBar mastery={mastery} subjectColor={subject.color} variant="compact" />
         </div>
 
         {/* Quick action buttons — only visible when collapsed */}

@@ -56,7 +56,7 @@ interface Props {
   onOpenPomodoro?: (subjectId: string, unitId?: string, topicId?: string) => void;
   folders: Folder[];
   onUpdateFolders: (folders: Folder[]) => void;
-  navTarget?: { subjectId?: string; unitId?: string; searchQuery?: string } | null;
+  navTarget?: { subjectId?: string; unitId?: string; searchQuery?: string; focusTopicId?: string } | null;
   onClearNavTarget?: () => void;
   /** Home-screen widget: subjects currently shown, and openers from a subject's / folder's menu. */
   widgetSubjectIds?: string[];
@@ -149,7 +149,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
   const [selectedTopics, setSelectedTopics] = useState<Set<string>>(new Set());
   const [importOpen, setImportOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [unitDetailData, setUnitDetailData] = useState<{ subjectId: string; unitId: string; searchQuery?: string } | null>(null);
+  const [unitDetailData, setUnitDetailData] = useState<{ subjectId: string; unitId: string; searchQuery?: string; focusTopicId?: string } | null>(null);
 
   // Topic Timer state
 
@@ -213,6 +213,21 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
   const [copyCreateNew, setCopyCreateNew] = useState(false);
   const [copyNewUnitName, setCopyNewUnitName] = useState('');
 
+  const closeSyllabusTopicDetail = useCallback(() => {
+    const d = liveDetail ?? detailTopic;
+    setDetailTopic(null);
+    if (d) {
+      const sub = subjects.find(s => s.id === d.subjectId);
+      if (sub?.folderId) setCurrentFolderId(sub.folderId);
+      setUnitDetailData(prev => ({
+        subjectId: d.subjectId,
+        unitId: d.unitId,
+        searchQuery: prev && prev.unitId === d.unitId ? prev.searchQuery : undefined,
+        focusTopicId: d.topic.id,
+      }));
+    }
+  }, [detailTopic, liveDetail, subjects]);
+
   // ── Back button guards: phone back steps through hierarchy ──
   useBackGuard(!!currentFolderId && !unitDetailData && !detailTopic, () => {
     setCurrentFolderId(null);
@@ -222,18 +237,23 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
   useBackGuard(!!unitDetailData && !detailTopic, () => {
     setUnitDetailData(null);
   });
-  useBackGuard(!!detailTopic, () => {
-    setDetailTopic(null);
-  });
+  useBackGuard(!!detailTopic, closeSyllabusTopicDetail);
 
-  // Handle pending topic from external navigation (e.g., calendar click, global search)
+  // Handle pending topic from external navigation (e.g., calendar click, stats, global search)
+  // Always ensure its parent unit page sits underneath so closing/Back returns to that unit.
   useEffect(() => {
     if (pendingTopicDetail) {
-      // Clear unit detail view if the pending topic is from a different unit,
-      // so the TopicDetailSheet opens cleanly from the syllabus list
-      if (unitDetailData && (unitDetailData.subjectId !== pendingTopicDetail.subjectId || unitDetailData.unitId !== pendingTopicDetail.unitId)) {
-        setUnitDetailData(null);
+      const sub = subjectsRef.current.find(s => s.id === pendingTopicDetail.subjectId);
+      if (sub?.folderId && sub.folderId !== currentFolderId) {
+        setCurrentFolderId(sub.folderId);
+      } else if (!sub?.folderId && currentFolderId) {
+        setCurrentFolderId(null);
       }
+      setUnitDetailData({
+        subjectId: pendingTopicDetail.subjectId,
+        unitId: pendingTopicDetail.unitId,
+        focusTopicId: pendingTopicDetail.topic.id,
+      });
       setDetailNavList(null);
       setDetailTopic(pendingTopicDetail);
       onClearPendingTopic?.();
@@ -251,11 +271,11 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
         setCurrentFolderId(null);
       }
       if (navTarget.unitId) {
-        setUnitDetailData({ subjectId: navTarget.subjectId, unitId: navTarget.unitId, searchQuery: navTarget.searchQuery });
+        setUnitDetailData({ subjectId: navTarget.subjectId, unitId: navTarget.unitId, searchQuery: navTarget.searchQuery, focusTopicId: navTarget.focusTopicId });
       } else {
         const lastUnit = getLastActiveUnit(targetSubject);
         if (lastUnit) {
-          setUnitDetailData({ subjectId: navTarget.subjectId, unitId: lastUnit.id, searchQuery: navTarget.searchQuery });
+          setUnitDetailData({ subjectId: navTarget.subjectId, unitId: lastUnit.id, searchQuery: navTarget.searchQuery, focusTopicId: navTarget.focusTopicId });
         } else {
           // Auto-expand the subject AND all its units (fallback when subject has no units)
           setExpandedSubjects(prev => new Set([...prev, navTarget.subjectId!]));
@@ -973,10 +993,11 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
   // ── Stable callbacks for SubjectCard to reduce re-render cascading ──
   const handleOpenTopicDetail = useCallback((topic: SubTopic, sId: string, uId: string, navList?: TopicNavRef[]) => {
     setDetailNavList(navList && navList.length > 1 ? navList : null);
+    setUnitDetailData({ subjectId: sId, unitId: uId, focusTopicId: topic.id });
     setDetailTopic({ topic, subjectId: sId, unitId: uId });
   }, []);
-  const handleOpenUnitEditor = useCallback((sId: string, uId: string) => {
-    setUnitDetailData({ subjectId: sId, unitId: uId });
+  const handleOpenUnitEditor = useCallback((sId: string, uId: string, searchQuery?: string) => {
+    setUnitDetailData({ subjectId: sId, unitId: uId, searchQuery });
   }, []);
   // One timer for the whole app: the per-topic ⏱️ button opens the unified Focus Timer, pre-linked to the topic.
   const handleOpenTimer = useCallback((subjectId: string, unitId: string, topicId: string, _topicName?: string, _timeSpent?: number) => {
@@ -1207,6 +1228,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
               }));
             }}
             initialSearchQuery={unitDetailData.searchQuery}
+            focusTopicId={unitDetailData.focusTopicId}
             allSubjects={subjects}
             onSwitchSubject={(subjectId) => {
               const s = subjects.find(x => x.id === subjectId);
@@ -1215,7 +1237,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
         </div>
         {detailTopic && (
           <Suspense fallback={null}>
-            <TopicDetailSheet open={true} onClose={() => setDetailTopic(null)} topic={liveDetail?.topic ?? detailTopic.topic} onSave={handleSaveTopic} onDelete={handleDeleteTopic} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} onOpenPomodoro={onOpenPomodoro ? () => onOpenPomodoro(detailTopic.subjectId, detailTopic.unitId, detailTopic.topic.id) : undefined} subjectId={detailTopic.subjectId} unitId={detailTopic.unitId} subjectName={subjects.find(s => s.id === detailTopic.subjectId)?.name}
+            <TopicDetailSheet open={true} onClose={closeSyllabusTopicDetail} topic={liveDetail?.topic ?? detailTopic.topic} onSave={handleSaveTopic} onDelete={handleDeleteTopic} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} onOpenPomodoro={onOpenPomodoro ? () => onOpenPomodoro(detailTopic.subjectId, detailTopic.unitId, detailTopic.topic.id) : undefined} subjectId={detailTopic.subjectId} unitId={detailTopic.unitId} subjectName={subjects.find(s => s.id === detailTopic.subjectId)?.name}
               subjectShortName={subjects.find(s => s.id === detailTopic.subjectId)?.shortName}
               unitName={subjects.find(s => s.id === detailTopic.subjectId)?.units.find(u => u.id === detailTopic.unitId)?.name}
               onNavigatePrev={() => handleNavigateTopic('prev')} onNavigateNext={() => handleNavigateTopic('next')}
@@ -1396,7 +1418,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
           onToggleTopic={toggleTopic}
           onToggleImportant={toggleImportant}
           onCycleTopicStatus={handleCycleTopicStatus}
-          onOpenTopicDetail={(topic, sId, uId) => { setDetailNavList(null); setDetailTopic({ topic, subjectId: sId, unitId: uId }); }}
+          onOpenTopicDetail={(topic, sId, uId) => { setDetailNavList(null); setUnitDetailData({ subjectId: sId, unitId: uId, focusTopicId: topic.id }); setDetailTopic({ topic, subjectId: sId, unitId: uId }); }}
           onOpenUnitEditor={(sId, uId) => setUnitDetailData({ subjectId: sId, unitId: uId })}
           onAddTopic={(sId, uId, topic) => handleAddTopic(sId, uId, topic)}
           onBulkToggle={bulkToggleUnit}
@@ -1491,7 +1513,7 @@ export default function SyllabusTracker({ subjects, onUpdate, activeLogDate, onH
       )}
       {detailTopic && (
         <Suspense fallback={null}>
-          <TopicDetailSheet open={true} onClose={() => setDetailTopic(null)} topic={liveDetail?.topic ?? detailTopic.topic} onSave={handleSaveTopic} onDelete={handleDeleteTopic} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} onOpenPomodoro={onOpenPomodoro ? () => onOpenPomodoro(detailTopic.subjectId, detailTopic.unitId, detailTopic.topic.id) : undefined} subjectId={detailTopic.subjectId} unitId={detailTopic.unitId} subjectName={subjects.find(s => s.id === detailTopic.subjectId)?.name}
+          <TopicDetailSheet open={true} onClose={closeSyllabusTopicDetail} topic={liveDetail?.topic ?? detailTopic.topic} onSave={handleSaveTopic} onDelete={handleDeleteTopic} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} onOpenPomodoro={onOpenPomodoro ? () => onOpenPomodoro(detailTopic.subjectId, detailTopic.unitId, detailTopic.topic.id) : undefined} subjectId={detailTopic.subjectId} unitId={detailTopic.unitId} subjectName={subjects.find(s => s.id === detailTopic.subjectId)?.name}
               subjectShortName={subjects.find(s => s.id === detailTopic.subjectId)?.shortName}
             unitName={subjects.find(s => s.id === detailTopic.subjectId)?.units.find(u => u.id === detailTopic.unitId)?.name}
             onNavigatePrev={() => handleNavigateTopic('prev')} onNavigateNext={() => handleNavigateTopic('next')}

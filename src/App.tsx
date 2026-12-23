@@ -375,7 +375,7 @@ function AppInner() {
   const [guestBannerDismissed, setGuestBannerDismissed] = useState(false);
   const [authScreenMode, setAuthScreenMode] = useState<AuthMode | null>(null);
   const [pomodoroPreFill, setPomodoroPreFill] = useState<{ subjectId?: string; unitId?: string; topicId?: string } | null>(null);
-  const [syllabusNavTarget, setSyllabusNavTarget] = useState<{ subjectId?: string; unitId?: string; searchQuery?: string } | null>(null);
+  const [syllabusNavTarget, setSyllabusNavTarget] = useState<{ subjectId?: string; unitId?: string; searchQuery?: string; focusTopicId?: string } | null>(null);
   const [topicHighlightQuery, setTopicHighlightQuery] = useState('');
   const [profileSettingsJump, setProfileSettingsJump] = useState<{ id: string; query?: string; n: number } | null>(null);
 
@@ -535,19 +535,38 @@ function AppInner() {
     if (activeTab === 'gamification') setAiVisited(true);
   }, [activeTab]);
 
-  // Back guards — phone back button closes sheets and overlays hierarchically
-  useBackGuard(!!globalTopicDetail, () => {
-    const detail = globalTopicDetail;
+  const closeGlobalTopicToUnit = useCallback(() => {
+    const rawDetail = globalTopicDetail;
+    const hq = topicHighlightQuery;
     setGlobalTopicDetail(null);
-    if (topicDetailSourceRef.current === 'search' && detail) {
-      topicDetailSourceRef.current = 'other';
-      try { sessionStorage.setItem('nursetrack-topic-source', 'other'); } catch {}
-      setSearchOpen(false);
-      setSyllabusNavTarget({ subjectId: detail.subjectId, unitId: detail.unitId });
+    setGlobalNavList(null);
+    setTopicHighlightQuery('');
+    topicDetailSourceRef.current = 'other';
+    try { sessionStorage.setItem('nursetrack-topic-source', 'other'); } catch {}
+    setSearchOpen(false);
+    if (rawDetail) {
+      let targetSubjectId = rawDetail.subjectId;
+      let targetUnitId = rawDetail.unitId;
+      const inPlace = appState.subjects.find(s => s.id === targetSubjectId)?.units.find(u => u.id === targetUnitId)?.subTopics.some(t => t.id === rawDetail.topic.id);
+      if (!inPlace) {
+        for (const sj of appState.subjects) {
+          const foundUnit = sj.units.find(un => un.subTopics.some(x => x.id === rawDetail.topic.id));
+          if (foundUnit) { targetSubjectId = sj.id; targetUnitId = foundUnit.id; break; }
+        }
+      }
+      setSyllabusNavTarget({
+        subjectId: targetSubjectId,
+        unitId: targetUnitId,
+        searchQuery: hq || undefined,
+        focusTopicId: rawDetail.topic.id,
+      });
       setActiveTabRaw('syllabus');
       navigate('/syllabus');
     }
-  });
+  }, [globalTopicDetail, appState.subjects, topicHighlightQuery, setGlobalTopicDetail, navigate]);
+
+  // Back guards — phone back button closes sheets and overlays hierarchically
+  useBackGuard(!!globalTopicDetail, closeGlobalTopicToUnit);
   useBackGuard(quickCompleteOpen, () => setQuickCompleteOpen(false));
   useBackGuard(profileOpen, () => {
     setProfileOpen(false);
@@ -2495,24 +2514,12 @@ function AppInner() {
         </Suspense>
       )}
 
-      {/* Global Topic Detail Sheet (opened from Dashboard etc.) */}
+      {/* Global Topic Detail Sheet (opened from Dashboard, Search, Revision, Timer etc.) */}
       {globalTopicDetail && (
         <Suspense fallback={null}>
           <TopicDetailSheet
             open={true}
-          onClose={() => {
-            const detail = globalTopicDetail;
-            setGlobalTopicDetail(null);
-            // If topic was opened from search, navigate to its parent Unit Details
-            if (topicDetailSourceRef.current === 'search' && detail) {
-              topicDetailSourceRef.current = 'other';
-              try { sessionStorage.setItem('nursetrack-topic-source', 'other'); } catch {}
-              setSearchOpen(false);
-              setSyllabusNavTarget({ subjectId: detail.subjectId, unitId: detail.unitId });
-              setActiveTabRaw('syllabus');
-              navigate('/syllabus');
-            }
-          }}
+          onClose={closeGlobalTopicToUnit}
           sheetZIndex={65}
           topic={liveGlobalDetail?.topic ?? globalTopicDetail?.topic ?? null}
           onSave={handleSaveGlobalTopic}
@@ -2627,7 +2634,7 @@ function AppInner() {
             onQueryChange={(q: string) => { savedSearchQuery.current = q; try { sessionStorage.setItem('nursetrack-search-query', q); } catch {} }}
             restoreState={searchRestoreOnClose}
             onOpenTopicDetail={(topic, subjectId, unitId, navList, searchQuery) => { setTopicHighlightQuery(searchQuery || ''); setGlobalNavList(navList && navList.length > 1 ? navList : null); topicDetailSourceRef.current = 'search'; try { sessionStorage.setItem('nursetrack-topic-source', 'search'); } catch {} setSearchOpen(false); setSearchRestoreOnClose(false); setGlobalTopicDetail({ topic, subjectId, unitId }); }}
-            onOpenUnitEditor={(subjectId, unitId, searchQuery) => { setSearchOpen(false); setSyllabusNavTarget({ subjectId, unitId, searchQuery }); setActiveTabRaw('syllabus'); navigate('/syllabus'); }}
+            onOpenUnitEditor={(subjectId, unitId, searchQuery, focusTopicId) => { setSearchOpen(false); setSyllabusNavTarget({ subjectId, unitId, searchQuery, focusTopicId }); setActiveTabRaw('syllabus'); navigate('/syllabus'); }}
             onOpenSetting={(itemId, q) => { setSearchOpen(false); setProfileOpen(true); setProfileSettingsJump(prev => ({ id: itemId, query: q, n: (prev?.n ?? 0) + 1 })); }}
             onOpenDailyLogDate={(date, q) => { setSearchOpen(false); setActiveDate(date); setSlideDir(null); startTransition(() => setActiveTab('charts')); scrollAndHighlightMatches({ targetSelector: 'main, #root', query: q, expandClosedAccordions: true }); }}
           />

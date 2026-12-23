@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from 'framer-motion';
 import Collapse from '../shared/Collapse';
-import { ArrowLeft, Search, ChevronDown, ChevronRight, ChevronLeft, MoreVertical, Star, CheckCircle2, Circle, Clock, Plus, Maximize2, Minimize2, Folder, Shield, X, Trash2, Pencil, Undo2, Redo2, ArrowUp, ArrowDown, GripVertical, Layers } from 'lucide-react';
+import { ArrowLeft, Search, ChevronDown, ChevronRight, ChevronLeft, MoreVertical, Star, CheckCircle2, Circle, Clock, Plus, Maximize2, Minimize2, Folder, Shield, X, Trash2, Pencil, Undo2, Redo2, ArrowUp, ArrowDown, GripVertical, Layers, Calendar, RotateCw } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import {
@@ -18,8 +18,10 @@ import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { formatUnitNumber } from '../../lib/fancyDigits';
 import { formatUnitSyllabus, formatUnitHeader, formatModuleSyllabus, formatSubModuleSyllabus, formatTopicDetail } from '../../lib/syllabusFormatter';
-import { formatDate, formatStudyTime, getCleanName, getDisplayTopicName } from '../../lib/utils';
-import type { Subject, SubTopic, Unit, TopicStatus } from '../../types';
+import { formatDate, formatStudyTime, getCleanName, getDisplayTopicName, getLocalDateStr } from '../../lib/utils';
+import { REVISION_KEYS, type Subject, type SubTopic, type Unit, type TopicStatus, type RevisionKey } from '../../types';
+import { computeUnitMasteryStats, formatUnitDateSpan } from '../../lib/unitStats';
+import UnitMasteryBar from './UnitMasteryBar';
 import AddTopicInline from './AddTopicInline';
 import DeepSearchToggle from '../shared/DeepSearchToggle';
 import StatusFilterPills, { type StatusFilter } from '../shared/StatusFilterPills';
@@ -69,6 +71,7 @@ interface Props {
   onSwitchSubject?: (subjectId: string) => void;
   onUpdateUnit?: (updatedUnit: Unit) => void;
   initialSearchQuery?: string;
+  focusTopicId?: string;
 }
 
 const formatTimeSpent = formatStudyTime;
@@ -79,10 +82,13 @@ export default function UnitDetailView({
   onOpenTopicDetail, onAddTopic, onBulkToggle, onDeleteUnit, onRenameUnit,
   onNavigatePrev, onNavigateNext, hasPrev, hasNext,
   canUndo, canRedo, onUndo, onRedo, onReorderTopics, onNavigateToUnit, onOpenReport, onOpenPomodoro,
-  allSubjects, onSwitchSubject, onDeleteTopic, onUpdateUnit, onRenumberSubject, initialSearchQuery,
+  allSubjects, onSwitchSubject, onDeleteTopic, onUpdateUnit, onRenumberSubject, initialSearchQuery, focusTopicId,
 }: Props) {
   const [search, setSearch] = useState('');
+  const [highlightQuery, setHighlightQuery] = useState('');
+  const [focusedNavTopicId, setFocusedNavTopicId] = useState<string | null>(null);
   const [filter, setFilter] = useState<StatusFilter>('all');
+  const [revisionFilter, setRevisionFilter] = useState<RevisionKey | null>(null);
   const [diffFilter, setDiffFilter] = useState<DifficultyFilter>('all');
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => {
     try {
@@ -122,21 +128,90 @@ export default function UnitDetailView({
     return () => clearTimeout(unitCopyTimer.current);
   }, [unitCopyStep]);
 
-  // When navigated from Global Search, reveal search filter, auto-expand matching sub-sections & scroll to highlighted words
+  const latestRedirectMetaRef = useRef({ unitName: unit.name, subjectName: subject.name, subTopics: unit.subTopics });
+  latestRedirectMetaRef.current = { unitName: unit.name, subjectName: subject.name, subTopics: unit.subTopics };
+
+  // Clear highlight banner/ring cleanly when switching units without an explicit search/focus target
+  useEffect(() => {
+    setRevisionFilter(null);
+    if (!initialSearchQuery && !focusTopicId) {
+      setHighlightQuery('');
+      setFocusedNavTopicId(null);
+    }
+  }, [unit.id, initialSearchQuery, focusTopicId]);
+
+  // Redirect highlight + autoscroll: keep ALL topics visible (never destructively hide siblings),
+  // expand matching module/subModule folders, highlight keyword matches, and center the target topic.
+  // Only triggers when navigation target/query or unit ID changes — never on ordinary topic toggles.
   useEffect(() => {
     const q = (initialSearchQuery || '').trim();
-    if (!q) return;
-    setSearch(q);
-    setSearchVisible(true);
-    setDeepSearch(true);
-    setExpandAll(true);
-    const cancel = scrollAndHighlightMatches({
-      targetSelector: 'main, #root',
-      query: q,
-      expandClosedAccordions: true,
-    });
-    return cancel;
-  }, [initialSearchQuery, unit.id]);
+    const fId = (focusTopicId || '').trim();
+    if (!q && !fId) return;
+
+    const { unitName, subjectName, subTopics } = latestRedirectMetaRef.current;
+    setHighlightQuery(q);
+    setSearch('');
+    setSearchVisible(false);
+
+    const matchedByFocus = fId ? subTopics.find(t => t.id === fId) : undefined;
+    const matchedByQuery = q
+      ? subTopics.filter(t => topicMatchesSearch(t, unitName, subjectName, q, true))
+      : [];
+    const targetTopics = matchedByFocus
+      ? [matchedByFocus, ...matchedByQuery.filter(t => t.id !== matchedByFocus.id)]
+      : matchedByQuery;
+    const primaryTarget = targetTopics[0] || null;
+
+    setFocusedNavTopicId(primaryTarget ? primaryTarget.id : null);
+
+    // Expand containing modules & subModules so the target row is visible in place
+    if (targetTopics.length > 0) {
+      setExpandedFolders(prev => {
+        const next = new Set(prev);
+        next.delete('__first__');
+        for (const t of targetTopics) {
+          if (t.module) {
+            next.add(t.module);
+            if (t.subModule) next.add(`${t.module}::${t.subModule}`);
+          }
+        }
+        return next;
+      });
+    }
+
+    // Ensure pagination renders past the primary target index
+    if (primaryTarget) {
+      const idxInUnit = subTopics.findIndex(t => t.id === primaryTarget.id);
+      if (idxInUnit >= 0) {
+        setTopicLimit(prev => Math.max(prev, idxInUnit + 15));
+      }
+    }
+
+    let cancelDom = () => {};
+    let clearFlashTimer: ReturnType<typeof setTimeout> | undefined;
+    const scrollTimer = setTimeout(() => {
+      if (primaryTarget) {
+        const rowEl = document.getElementById(`topic-${primaryTarget.id}`);
+        if (rowEl) {
+          rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          rowEl.classList.add('settings-flash');
+          clearFlashTimer = setTimeout(() => rowEl.classList.remove('settings-flash'), 1900);
+        }
+      } else if (q) {
+        cancelDom = scrollAndHighlightMatches({
+          targetSelector: '#unit-topics-list',
+          query: q,
+          expandClosedAccordions: false,
+        });
+      }
+    }, 140);
+
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearFlashTimer);
+      cancelDom();
+    };
+  }, [initialSearchQuery, focusTopicId, unit.id]);
 
   // Persist last active unit for this subject so resuming jumps to last noted activity
   useEffect(() => {
@@ -181,21 +256,54 @@ export default function UnitDetailView({
     isSwiping.current = false;
   }, [hasPrev, hasNext, onNavigatePrev, onNavigateNext, onNavigateToUnit, unitIndex]);
 
+  const mastery = useMemo(() => computeUnitMasteryStats(unit), [unit]);
+  const dateSpanLabel = useMemo(() => formatUnitDateSpan(mastery.dateSpan), [mastery.dateSpan]);
+
+  const handleQuickCompleteRevision = useCallback((round: RevisionKey) => {
+    if (!onUpdateUnit) return;
+    const today = getLocalDateStr();
+    const eligible = unit.subTopics.filter(t => t.completed && t.revisions?.[round]?.status !== 'complete');
+    if (eligible.length === 0) {
+      toast(`All completed topics already finished ${round}`);
+      return;
+    }
+    const eligibleIds = new Set(eligible.map(t => t.id));
+    onUpdateUnit({
+      ...unit,
+      subTopics: unit.subTopics.map(t => !eligibleIds.has(t.id) ? t : {
+        ...t,
+        revisions: {
+          ...t.revisions,
+          [round]: {
+            ...t.revisions?.[round],
+            status: 'complete',
+            startedDate: t.revisions?.[round]?.startedDate || today,
+            completedDate: today,
+          },
+        },
+      }),
+    });
+    navigator.vibrate?.([20, 40, 20]);
+    toast.success(`Marked ${eligible.length} topic${eligible.length === 1 ? '' : 's'} revised (${round})`, {
+      action: onUndo ? { label: 'Undo', onClick: () => onUndo() } : undefined,
+      duration: 4500,
+    });
+  }, [onUpdateUnit, unit, onUndo]);
+
   const stats = useMemo(() => {
     const all = unit.subTopics;
-    const completed = all.filter(t => t.completed).length;
-    const pending = all.filter(t => t.status === 'in_process').length;
-    const incomplete = all.filter(t => !t.completed && t.status !== 'in_process').length;
+    const completed = mastery.completed;
+    const pending = mastery.inProcess;
+    const incomplete = mastery.remaining;
     const starred = all.filter(t => t.important).length;
-    const total = all.length;
-    const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-    const topicTime = all.reduce((a, t) => a + (t.timeSpent || 0), 0);
-    const totalTime = topicTime + (unit.timeSpent || 0);
+    const total = mastery.total;
+    const pct = mastery.completionPct;
+    const totalTime = mastery.totalTimeMin;
     const easy = all.filter(t => t.difficulty === 'Easy').length;
     const med = all.filter(t => t.difficulty === 'Medium').length;
     const hard = all.filter(t => t.difficulty === 'Hard').length;
     return { completed, pending, starred, total, pct, remaining: incomplete, inProcess: pending, totalTime, easy, med, hard };
-  }, [unit.subTopics, unit.timeSpent]);
+  }, [unit.subTopics, mastery]);
 
   const hasMostImportant = stats.starred >= 3;
 
@@ -240,8 +348,12 @@ export default function UnitDetailView({
         topics = topics.filter(t => t.category === catFilter);
       }
     }
+    // Revision filter: show completed topics that haven't finished the selected round yet
+    if (revisionFilter) {
+      topics = topics.filter(t => t.completed && t.revisions?.[revisionFilter]?.status !== 'complete');
+    }
     return topics;
-  }, [unit.subTopics, unit.name, search, filter, diffFilter, starFilter, catFilter]);
+  }, [unit.subTopics, unit.name, search, deepSearch, filter, diffFilter, starFilter, catFilter, revisionFilter]);
 
   const TOPIC_PAGE = 30;
   const [topicLimit, setTopicLimit] = useState(TOPIC_PAGE);
@@ -249,7 +361,7 @@ export default function UnitDetailView({
 
   useEffect(() => {
     setTopicLimit(TOPIC_PAGE);
-  }, [unit.id, search, filter, diffFilter, starFilter, catFilter]);
+  }, [unit.id, search, filter, diffFilter, starFilter, catFilter, revisionFilter]);
 
   useEffect(() => {
     if (reorderMode || topicLimit >= filtered.length) return;
@@ -333,7 +445,8 @@ export default function UnitDetailView({
 
   // Active advanced filter count
   const advFilterCount = (starFilter !== 'any' ? 1 : 0) + (catFilter !== 'all' ? 1 : 0);
-  const anyFilterActive = filter !== 'all' || diffFilter !== 'all' || starFilter !== 'any' || catFilter !== 'all';
+  const anyFilterActive = filter !== 'all' || diffFilter !== 'all' || starFilter !== 'any' || catFilter !== 'all' || revisionFilter !== null;
+  const effectiveHighlight = search || highlightQuery;
 
   // Per-module time breakdown (from unfiltered data)
   const moduleTimeMap = useMemo(() => {
@@ -988,6 +1101,15 @@ export default function UnitDetailView({
                         {stats.total} lectures · {stats.completed} completed
                       </span>
                       <span className="text-[10px] font-mono font-black px-1.5 py-0.5 rounded-md bg-muted/20 text-foreground/50">{stats.completed}/{stats.total}</span>
+                      {mastery.dateSpan.hasDates && (
+                        <span
+                          className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-muted/25 text-foreground/75 tabular-nums"
+                          title={`Started ${mastery.dateSpan.startDate} · Last ${mastery.dateSpan.endDate} · ${mastery.dateSpan.totalDays} days`}
+                        >
+                          <Calendar className="w-3 h-3 opacity-70" />
+                          {dateSpanLabel}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="shrink-0 flex flex-col items-center gap-1.5">
@@ -1007,6 +1129,15 @@ export default function UnitDetailView({
                     </motion.button>
                   </div>
                 </div>
+
+                {/* ── Unified Divided Study + R1–R4 Revision Mastery Bar ── */}
+                <UnitMasteryBar
+                  mastery={mastery}
+                  variant="hero"
+                  activeRevisionFilter={revisionFilter}
+                  onSelectRevisionFilter={(k) => { navigator.vibrate?.(12); setRevisionFilter(k); }}
+                  onQuickRevisionAction={onUpdateUnit ? handleQuickCompleteRevision : undefined}
+                />
 
 
                 {/* ── 4 Emoji Stat Buttons ── */}
@@ -1113,11 +1244,55 @@ export default function UnitDetailView({
           </motion.div>
         )}
 
+        {/* Non-destructive search/topic redirect highlight banner */}
+        <AnimatePresence>
+          {(highlightQuery || focusedNavTopicId) && !search && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+              className="mt-3 flex items-center gap-2 px-3 py-2 rounded-xl border border-primary/25 bg-primary/8 text-xs"
+            >
+              <span className="flex-1 min-w-0 font-semibold text-foreground truncate">
+                {highlightQuery
+                  ? `Showing all ${unit.subTopics.length} topics · Highlighting "${highlightQuery}"`
+                  : `Showing all ${unit.subTopics.length} topics · Focused`}
+              </span>
+              {highlightQuery && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(highlightQuery); setSearchVisible(true); setDeepSearch(true); }}
+                  className="shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold bg-card/80 border border-border/25 text-foreground/80 hover:bg-card active:scale-95 transition-all"
+                >
+                  Filter only
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => { setHighlightQuery(''); setFocusedNavTopicId(null); }}
+                aria-label="Clear highlight"
+                className="shrink-0 w-6 h-6 rounded-lg flex items-center justify-center hover:bg-muted/30 text-muted-foreground"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Active filter indicators */}
         <AnimatePresence>
           {anyFilterActive && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mt-2 overflow-hidden">
               <div className="flex items-center gap-1.5 flex-wrap">
+                {revisionFilter && (
+                  <button onClick={() => setRevisionFilter(null)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-primary/10 border border-primary/25 text-primary hover:bg-primary/15 transition-colors">
+                    <RotateCw className="w-2.5 h-2.5" />
+                    Needs {revisionFilter}
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                )}
                 {diffFilter !== 'all' && (
                   <button onClick={() => setDiffFilter('all')}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-card/50 border border-border/20 text-foreground/70 hover:bg-card/70 transition-colors">
@@ -1140,7 +1315,7 @@ export default function UnitDetailView({
                     <X className="w-2.5 h-2.5 text-muted-foreground" />
                   </button>
                 )}
-                <button onClick={() => { setFilter('all'); setDiffFilter('all'); setStarFilter('any'); setCatFilter('all'); }}
+                <button onClick={() => { setFilter('all'); setDiffFilter('all'); setStarFilter('any'); setCatFilter('all'); setRevisionFilter(null); }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold text-destructive/70 hover:text-destructive bg-destructive/5 border border-destructive/15 hover:bg-destructive/10 transition-colors">
                   Clear all <X className="w-2.5 h-2.5" />
                 </button>
@@ -1205,19 +1380,19 @@ export default function UnitDetailView({
         )}
 
         {/* ===== TOPIC FOLDERS LIST ===== */}
-        <div className="mt-4 space-y-1.5" style={{ willChange: 'scroll-position' }}>
+        <div id="unit-topics-list" className="mt-4 space-y-1.5" style={{ willChange: 'scroll-position' }}>
           {hasModules ? (
             moduleGroups.map((group, gIdx) => {
               if (group.name.startsWith('__ungrouped__')) return reorderMode ? (
                 <DndContext key={group.name} sensors={dndSensors} collisionDetection={closestCenter} modifiers={[zoomModifier]} onDragEnd={handleDragEnd}>
                   <SortableContext items={group.directTopics.map(t => t.id)} strategy={verticalListSortingStrategy}>
                     {group.directTopics.map((topic, i) => (
-                      <SortableLectureRow id={topic.id} key={topic.id} isDragActive topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === group.directTopics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />
+                      <SortableLectureRow id={topic.id} key={topic.id} isDragActive topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={effectiveHighlight} isNavHighlighted={focusedNavTopicId === topic.id} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === group.directTopics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />
                     ))}
                   </SortableContext>
                 </DndContext>
               ) : (<div key={group.name}>{group.directTopics.map((topic, i) => (
-                <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === group.directTopics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />
+                <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={effectiveHighlight} isNavHighlighted={focusedNavTopicId === topic.id} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === group.directTopics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />
               ))}</div>);
               const isOpen = isSearching || expandedFolders.has(group.name);
               const groupDone = group.allTopics.filter(t => t.completed).length;
@@ -1360,10 +1535,10 @@ export default function UnitDetailView({
                                         {reorderMode ? (
                                         <DndContext sensors={dndSensors} collisionDetection={closestCenter} modifiers={[zoomModifier]} onDragEnd={handleDragEnd}>
                                           <SortableContext items={sm.topics.map(t => t.id)} strategy={verticalListSortingStrategy}>
-                                            {sm.topics.map((topic, i) => <SortableLectureRow id={topic.id} key={topic.id} isDragActive topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === sm.topics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
+                                            {sm.topics.map((topic, i) => <SortableLectureRow id={topic.id} key={topic.id} isDragActive topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={effectiveHighlight} isNavHighlighted={focusedNavTopicId === topic.id} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === sm.topics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
                                           </SortableContext>
                                         </DndContext>
-                                        ) : sm.topics.map((topic, i) => <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === sm.topics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
+                                        ) : sm.topics.map((topic, i) => <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={effectiveHighlight} isNavHighlighted={focusedNavTopicId === topic.id} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === sm.topics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
                                       </div>
                                     </div>
                                   )}
@@ -1374,10 +1549,10 @@ export default function UnitDetailView({
                           {reorderMode ? (
                           <DndContext sensors={dndSensors} collisionDetection={closestCenter} modifiers={[zoomModifier]} onDragEnd={handleDragEnd}>
                             <SortableContext items={group.directTopics.map(t => t.id)} strategy={verticalListSortingStrategy}>
-                              {group.directTopics.map((topic, i) => <SortableLectureRow id={topic.id} key={topic.id} isDragActive topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === group.directTopics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
+                              {group.directTopics.map((topic, i) => <SortableLectureRow id={topic.id} key={topic.id} isDragActive topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={effectiveHighlight} isNavHighlighted={focusedNavTopicId === topic.id} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === group.directTopics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
                             </SortableContext>
                           </DndContext>
-                          ) : group.directTopics.map((topic, i) => <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === group.directTopics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
+                          ) : group.directTopics.map((topic, i) => <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={effectiveHighlight} isNavHighlighted={focusedNavTopicId === topic.id} isFocused={filtered.indexOf(topic) === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === group.directTopics.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
                         </div>
                       </div>
                     )}
@@ -1388,12 +1563,12 @@ export default function UnitDetailView({
           ) : reorderMode ? (
             <DndContext sensors={dndSensors} collisionDetection={closestCenter} modifiers={[zoomModifier]} onDragEnd={handleDragEnd}>
               <SortableContext items={filtered.map(t => t.id)} strategy={verticalListSortingStrategy}>
-                {filtered.map((topic, i) => <SortableLectureRow id={topic.id} key={topic.id} isDragActive topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={i === focusedTopicIdx} showReorder onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === filtered.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
+                {filtered.map((topic, i) => <SortableLectureRow id={topic.id} key={topic.id} isDragActive topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={effectiveHighlight} isNavHighlighted={focusedNavTopicId === topic.id} isFocused={i === focusedTopicIdx} showReorder onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === filtered.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
               </SortableContext>
             </DndContext>
           ) : (
             <>
-              {filtered.slice(0, topicLimit).map((topic, i) => <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={search} isFocused={i === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === filtered.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
+              {filtered.slice(0, topicLimit).map((topic, i) => <LectureRow key={topic.id} topic={topic} index={i} onCycle={() => cycleStatus(topic)} onToggleImportant={() => onToggleImportant(topic.id)} onOpenDetail={() => onOpenTopicDetail(topic)} globalNumber={globalTopicMap.get(topic.id)} showGlobalNumber={subject.showTopicNumbers} searchQuery={effectiveHighlight} isNavHighlighted={focusedNavTopicId === topic.id} isFocused={i === focusedTopicIdx} showReorder={false} onMoveUp={() => handleReorderTopic(topic.id, 'up')} onMoveDown={() => handleReorderTopic(topic.id, 'down')} isFirst={i === 0} isLast={i === filtered.length - 1} onDelete={onDeleteTopic ? () => handleDeleteTopic(topic.id) : undefined} onDuplicate={() => handleDuplicateTopic(topic.id)} folderNum={hierarchicalNumMap.get(topic.id)} onCycleDifficulty={() => cycleDifficulty(topic)} />)}
               {topicLimit < filtered.length && (
                 <div ref={topicSentinelRef} className="pt-2 flex justify-center">
                   <Button
@@ -1414,7 +1589,7 @@ export default function UnitDetailView({
               <p className="text-sm font-semibold text-foreground/70">{search ? `No results for "${search}"` : 'No topics match these filters'}</p>
               <p className="text-xs text-muted-foreground">{search ? 'Try a shorter keyword' : anyFilterActive ? 'Try removing some filters' : 'Add topics to get started'}</p>
               {anyFilterActive && !search && (
-                <button onClick={() => { setFilter('all'); setDiffFilter('all'); setStarFilter('any'); setCatFilter('all'); }}
+                <button onClick={() => { setFilter('all'); setDiffFilter('all'); setStarFilter('any'); setCatFilter('all'); setRevisionFilter(null); }}
                   className="mt-2 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-primary bg-primary/8 border border-primary/15 hover:bg-primary/15 transition-colors">
                   Clear all filters
                 </button>
@@ -1769,9 +1944,9 @@ function SortableLectureRow({ id, isDragActive, ...props }: { id: string; isDrag
   );
 }
 
-function LectureRow({ topic, index, onCycle, onToggleImportant, onOpenDetail, globalNumber, showGlobalNumber, searchQuery, isFocused, onMoveUp, onMoveDown, isFirst, isLast, showReorder, onDelete, onDuplicate, folderNum, onCycleDifficulty, hideHashSuffix }: {
+function LectureRow({ topic, index, onCycle, onToggleImportant, onOpenDetail, globalNumber, showGlobalNumber, searchQuery, isFocused, isNavHighlighted, onMoveUp, onMoveDown, isFirst, isLast, showReorder, onDelete, onDuplicate, folderNum, onCycleDifficulty, hideHashSuffix }: {
   topic: SubTopic; index: number; onCycle: () => void; onToggleImportant: () => void; onOpenDetail: () => void;
-  globalNumber?: number; showGlobalNumber?: boolean; searchQuery?: string; isFocused?: boolean;
+  globalNumber?: number; showGlobalNumber?: boolean; searchQuery?: string; isFocused?: boolean; isNavHighlighted?: boolean;
   onMoveUp?: () => void; onMoveDown?: () => void; isFirst?: boolean; isLast?: boolean; showReorder?: boolean;
   onDelete?: () => void; onDuplicate?: () => void; folderNum?: string; onCycleDifficulty?: () => void;
   hideHashSuffix?: boolean;
@@ -1786,8 +1961,10 @@ function LectureRow({ topic, index, onCycle, onToggleImportant, onOpenDetail, gl
 
   return (
     <div
+      id={`topic-${topic.id}`}
+      data-topic-id={topic.id}
       className={`rounded-[16px] overflow-hidden transition-[transform,box-shadow,background-color] duration-150 active:scale-[0.99] group ${
-        isFocused ? 'ring-2 ring-primary/40' : ''
+        isFocused ? 'ring-2 ring-primary/40' : isNavHighlighted ? 'ring-2 ring-amber-400/75 bg-amber-500/[0.04]' : ''
       }`}
       style={{
         background: status === 'in_process'
@@ -1863,6 +2040,26 @@ function LectureRow({ topic, index, onCycle, onToggleImportant, onOpenDetail, gl
           <span className="text-[9px] px-1 py-0.5 rounded bg-accent/10 text-accent-ink font-bold">{String(topic.category || '')}</span>
         )}
         {topic.tags?.map((tag, i) => <span key={String(tag || '') + i} className="text-[9px] px-1 py-0.5 rounded bg-accent/10 text-accent-ink font-bold">{String(tag || '')}</span>)}
+        {REVISION_KEYS.some(k => topic.revisions?.[k]?.status === 'complete' || topic.revisions?.[k]?.status === 'in_process') && (
+          <span className="inline-flex items-center gap-0.5">
+            {REVISION_KEYS.map(k => {
+              const st = topic.revisions?.[k]?.status;
+              if (st !== 'complete' && st !== 'in_process') return null;
+              return (
+                <span
+                  key={k}
+                  className={`text-[10px] font-mono font-black px-1 py-0.5 rounded ${
+                    st === 'complete'
+                      ? 'bg-secondary/15 text-secondary'
+                      : 'bg-chart-4/15 text-chart-4'
+                  }`}
+                >
+                  {k}{st === 'complete' ? '✓' : '…'}
+                </span>
+              );
+            })}
+          </span>
+        )}
 
         {/* Right-side actions */}
         <div className="ml-auto flex items-center gap-1 shrink-0">

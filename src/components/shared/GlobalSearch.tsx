@@ -31,7 +31,7 @@ interface Props {
   onToggleTopic: (subjectId: string, unitId: string, topicId: string) => void;
   onOpenPomodoro?: (subjectId: string, unitId?: string, topicId?: string) => void;
   onOpenTopicDetail?: (topic: SubTopic, subjectId: string, unitId: string, navList?: TopicNavRef[], searchQuery?: string) => void;
-  onOpenUnitEditor?: (subjectId: string, unitId: string, searchQuery?: string) => void;
+  onOpenUnitEditor?: (subjectId: string, unitId: string, searchQuery?: string, focusTopicId?: string) => void;
   onOpenSetting?: (itemId: string, searchQuery: string) => void;
   onOpenDailyLogDate?: (date: string, searchQuery: string) => void;
   /** Restore previous query when reopening search via back button */
@@ -339,9 +339,9 @@ export default function GlobalSearch({ open, onClose, subjects, dailyLogs = [], 
     return `${start > 0 ? '…' : ''}${raw.slice(start, end)}${end < raw.length ? '…' : ''}`;
   };
 
-  const handleNavigateToUnit = (subjectId: string, unitId: string, unitName: string) => {
+  const handleNavigateToUnit = (subjectId: string, unitId: string, unitName: string, focusTopicId?: string) => {
     if (onOpenUnitEditor) {
-      onOpenUnitEditor(subjectId, unitId, query.trim());
+      onOpenUnitEditor(subjectId, unitId, query.trim(), focusTopicId);
       toast(`📂 Opening ${unitName}…`, { duration: 1500 });
     }
   };
@@ -428,10 +428,10 @@ export default function GlobalSearch({ open, onClose, subjects, dailyLogs = [], 
                 {item.reasons.includes('subject') ? highlightMatch(subject.shortName, query) : subject.shortName}
               </span>
             )}
-            {/* Unit badge — clickable, navigates to unit */}
+            {/* Unit badge — clickable, navigates to unit (preserves target topic highlight & scroll) */}
             <button
               type="button"
-              onClick={() => handleNavigateToUnit(item.subject.id, item.unitId, item.unitName)}
+              onClick={() => handleNavigateToUnit(item.subject.id, item.unitId, item.unitName, item.topic.id)}
               className="text-xs font-bold px-2 py-0.5 rounded-md border transition-all hover:scale-105 hover:shadow-sm active:scale-95 cursor-pointer inline-flex items-center gap-0.5"
               style={{ backgroundColor: subject.color + '12', color: readableInk(subject.color), borderColor: subject.color + '25' }}
               title={`Open ${item.unitName}`}

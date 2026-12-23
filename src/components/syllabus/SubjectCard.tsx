@@ -53,7 +53,7 @@ interface Props {
   selectedTopics: Set<string>;
   onSelectTopic: (id: string) => void;
   studyPace: number;
-  onOpenUnitEditor?: (subjectId: string, unitId: string) => void;
+  onOpenUnitEditor?: (subjectId: string, unitId: string, searchQuery?: string) => void;
   onMergeUnits?: (unitIds: string[]) => void;
   onImportSubject?: (subjects: Subject[]) => void;
   onSelectAllInUnit?: (topicIds: string[]) => void;
@@ -156,8 +156,8 @@ const SubjectCard = memo(function SubjectCard({
     onAddTopic(unitId, topic);
   }, [onAddTopic]);
   const stableOnOpenUnitEditor = useCallback((unitId: string) => {
-    onOpenUnitEditor?.(subject.id, unitId);
-  }, [onOpenUnitEditor, subject.id]);
+    onOpenUnitEditor?.(subject.id, unitId, (localSearch || search).trim() || undefined);
+  }, [onOpenUnitEditor, subject.id, localSearch, search]);
   const stableOnOpenPomodoro = useCallback((unitId: string, topicId?: string) => {
     onOpenPomodoro?.(subject.id, unitId, topicId);
   }, [onOpenPomodoro, subject.id]);
@@ -593,7 +593,7 @@ const SubjectCard = memo(function SubjectCard({
               onAddTopic={topic => onAddTopic(unit.id, topic)}
               selectMode={selectMode} selectedTopics={selectedTopics} onSelectTopic={onSelectTopic}
               onSelectAllInUnit={onSelectAllInUnit}
-              onOpenUnitEditor={() => onOpenUnitEditor?.(subject.id, unit.id)}
+              onOpenUnitEditor={() => onOpenUnitEditor?.(subject.id, unit.id, (localSearch || search).trim() || undefined)}
               onOpenPomodoro={(unitId, topicId) => onOpenPomodoro?.(subject.id, unitId, topicId)}
               onOpenTimer={onOpenTimer ? (topicId, topicName, timeSpent) => onOpenTimer(subject.id, unit.id, topicId, topicName, timeSpent) : undefined}
               onCycleTopicStatus={onCycleTopicStatus ? (topicId, newStatus) => onCycleTopicStatus(subject.id, unit.id, topicId, newStatus) : undefined}
