@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 const pickerMod = await loadTs('src/components/shared/DurationPicker.tsx');
+const motionMod = await loadTs('src/platform/textMotion.ts');
 after(closeLoader);
 
 function assertRemoteViewsSafe(xml, label) {
@@ -36,16 +37,30 @@ test('formatAutoDuration automatically converts minutes to readable duration str
   assert.equal(formatAutoDuration(155), '2 h 35 min');
 });
 
-test('DurationPicker has no manual Set button and syncs typed minutes live', () => {
+test('DurationPicker has no manual Set/Custom buttons, no redundant "= ... min" clutter, and syncs typed minutes live', () => {
   const picker = read('src/components/shared/DurationPicker.tsx');
   assert.doesNotMatch(picker, />\s*Set\s*</, 'DurationPicker must not render a manual Set button');
+  assert.doesNotMatch(picker, /✏️\s*Custom/, 'DurationPicker must not render an extra Custom chip row');
+  assert.doesNotMatch(picker, /=\s*\{formatAutoDuration\(/, 'DurationPicker must not repeat = ... min below the input');
   assert.match(picker, /handleDraftChange[\s\S]*?onChange\(clamp\(bounded\)\)/, 'typed minutes sync immediately via onChange');
-  assert.match(picker, /formatAutoDuration\(/, 'displays live human-readable duration');
 
   const timerHook = read('src/hooks/useGlobalTimer.ts');
   assert.match(timerHook, /setCustomMinutes:\s*\(v\)[\s\S]*?setLength\(c,\s*cleaned\)/, 'countdown customMinutes syncs timer length immediately');
   const focusTimer = read('src/components/FocusTimer.tsx');
   assert.match(focusTimer, /formatAutoDuration\(/, 'FocusTimer shows readable countdown duration');
+});
+
+test('textMotion store keeps cached snapshots and persists marquee / swipe / static modes', () => {
+  const { getTextMotionPrefs, saveTextMotionPrefs, SPEED_PX_PER_SEC } = motionMod;
+  const a = getTextMotionPrefs();
+  const b = getTextMotionPrefs();
+  assert.equal(a, b, 'getTextMotionPrefs returns referentially stable snapshot');
+  assert.equal(a.mode, 'marquee');
+  assert.ok(SPEED_PX_PER_SEC.fast > SPEED_PX_PER_SEC.normal && SPEED_PX_PER_SEC.normal > SPEED_PX_PER_SEC.slow);
+  const updated = saveTextMotionPrefs({ mode: 'swipe', speed: 'fast' });
+  assert.equal(updated.mode, 'swipe');
+  assert.equal(updated.speed, 'fast');
+  saveTextMotionPrefs({ mode: 'marquee', speed: 'normal' });
 });
 
 test('Android notification layouts are RemoteViews-safe and never render a duplicate inner logo', () => {

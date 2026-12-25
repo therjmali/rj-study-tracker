@@ -4,6 +4,7 @@ import { RotateCcw, Save, Play, Pause, ExternalLink, PenLine, Timer, Hourglass }
 import type { RevisionKey } from '../../types';
 import { useTimer } from '../../contexts/TimerContext';
 import { useTimerTick } from '../../hooks/useGlobalTimer';
+import OverflowText from './OverflowText';
 
 /**
  * THE study timer: Stopwatch (left) · Countdown (right), presets, flip clock, Start / Pause / Save.
@@ -182,7 +183,9 @@ export default function StudyTimerPanel({ target, onBeforeSave, onOpenFull, hint
       <div className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/8 px-3 py-2">
         <div className="flex-1 min-w-0">
           <p className="text-xs font-bold text-amber-700 dark:text-amber-300">Timer is running for another {timer.topicId ? 'topic' : 'session'}</p>
-          <p className="text-xs text-foreground/75 truncate font-medium">{timer.topicName || timer.subjectName || 'Free study'}{timer.topicId && timer.revisionKey ? ` · ${timer.revisionKey} revision` : ''}{timer.activity ? ` · ${timer.activity}` : ''}</p>
+          <OverflowText as="p" text={timer.topicName || timer.subjectName || 'Free study'} className="text-xs text-foreground/75 font-medium">
+            {timer.topicName || timer.subjectName || 'Free study'}{timer.topicId && timer.revisionKey ? ` · ${timer.revisionKey} revision` : ''}{timer.activity ? ` · ${timer.activity}` : ''}
+          </OverflowText>
         </div>
         <button type="button" onClick={() => { onBeforeSave?.(); ta.stopAndSave(); link(); }}
           className="text-xs px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold border border-amber-500/30 active:scale-95 transition">Save &amp; switch</button>

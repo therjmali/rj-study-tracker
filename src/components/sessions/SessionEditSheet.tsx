@@ -148,7 +148,7 @@ export default function SessionEditSheet({ session, subjects, onSave, onClose }:
           </div>
 
           <Button onClick={() => (diff.length ? setConfirmOpen(true) : onClose())} className="w-full h-10 text-sm font-semibold gap-2 rounded-xl">
-            <Check className="w-4 h-4" /> {diff.length ? 'Update Session' : 'No changes — Close'}
+            <Check className="w-4 h-4" /> {diff.length ? `Update Session · ${formatStudyTime(mins)}` : 'No changes — Close'}
           </Button>
         </div>
       </BottomSheet>

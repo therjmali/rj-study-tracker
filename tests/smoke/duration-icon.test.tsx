@@ -47,25 +47,27 @@ describe('instant minute typing & custom gallery app icon', () => {
     const setButtons = Array.from(container.querySelectorAll('button'))
       .filter((b) => (b.textContent || '').trim() === 'Set');
     expect(setButtons, 'Set button must be removed').toHaveLength(0);
+    const customButtons = Array.from(container.querySelectorAll('button'))
+      .filter((b) => /Custom/i.test(b.textContent || ''));
+    expect(customButtons, 'Extra Custom chip row must be hidden').toHaveLength(0);
 
     let input = container.querySelector<HTMLInputElement>('input[aria-label="Duration in minutes"]');
     if (!input) {
-      const customChip = Array.from(container.querySelectorAll('button'))
-        .find((b) => /Custom/i.test(b.textContent || ''));
-      expect(customChip).toBeTruthy();
-      fireEvent.click(customChip!);
+      const clockTrigger = container.querySelector<HTMLButtonElement>('button[title="Tap to type exact minutes"]');
+      expect(clockTrigger).toBeTruthy();
+      fireEvent.click(clockTrigger!);
       input = container.querySelector<HTMLInputElement>('input[aria-label="Duration in minutes"]');
     }
     expect(input).toBeTruthy();
 
     fireEvent.change(input!, { target: { value: '70' } });
-    expect(container.textContent).toContain('1 h 10 min');
+    expect(container.textContent).not.toContain('= 70 min');
     const btn70 = Array.from(container.querySelectorAll('button'))
       .find((b) => /Add\s*1h 10m\s*study time/i.test(b.textContent || ''));
     expect(btn70, 'CTA updates immediately to Add 1h 10m study time').toBeTruthy();
 
     fireEvent.change(input!, { target: { value: '90' } });
-    expect(container.textContent).toContain('1 h 30 min');
+    expect(container.textContent).not.toContain('= 90 min');
     const btn90 = Array.from(container.querySelectorAll('button'))
       .find((b) => /Add\s*1h 30m\s*study time/i.test(b.textContent || ''));
     expect(btn90, 'CTA updates immediately to Add 1h 30m study time').toBeTruthy();

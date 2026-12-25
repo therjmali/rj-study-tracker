@@ -2,6 +2,8 @@ import { FolderOpen, Check, Clock, Calendar, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import type { UserSettings } from '../../types';
 import { GroupLabel, InfoNote, ResetButton, Segmented, SliderField } from './SettingsControls';
+import OverflowText from '../shared/OverflowText';
+import { saveTextMotionPrefs, useTextMotionPrefs, type TextMotionMode, type TextMotionSpeed } from '@/platform/textMotion';
 
 /**
  * ONE place for everything about how syllabus text looks:
@@ -51,9 +53,10 @@ function DensityGlyph({ bars, active }: { bars: number; active: boolean }) {
 export default function TextLayoutSettings({ settings, onUpdate }: { settings: UserSettings; onUpdate: (s: UserSettings) => void }) {
   const sizes = readSizes(settings.textSizes);
   const density: Density = settings.density || 'comfortable';
+  const motion = useTextMotionPrefs();
 
   const activePreset = PRESETS.find(p => p.sizes.unit === sizes.unit && p.sizes.module === sizes.module && p.sizes.topic === sizes.topic)?.id ?? null;
-  const isDefault = sizes.unit === TEXT_DEFAULTS.unit && sizes.module === TEXT_DEFAULTS.module && sizes.topic === TEXT_DEFAULTS.topic && density === 'comfortable';
+  const isDefault = sizes.unit === TEXT_DEFAULTS.unit && sizes.module === TEXT_DEFAULTS.module && sizes.topic === TEXT_DEFAULTS.topic && density === 'comfortable' && motion.mode === 'marquee' && motion.speed === 'normal';
 
   const setSizes = (next: Sizes) => onUpdate({ ...settings, textSizes: next, universalFontSizes: undefined });
   const gap = density === 'compact' ? 'gap-1.5' : density === 'spacious' ? 'gap-4' : 'gap-3';
@@ -100,6 +103,53 @@ export default function TextLayoutSettings({ settings, onUpdate }: { settings: U
       </div>
 
       <div>
+        <GroupLabel>Long title &amp; name motion</GroupLabel>
+        <div className="space-y-3 rounded-2xl border border-border/15 bg-card/20 p-3.5">
+          <p className="text-[11px] text-muted-foreground leading-snug">
+            When a topic, unit, or app title is wider than a single row, slide it smoothly right-to-left or swipe manually with your finger.
+          </p>
+          <Segmented
+            options={[
+              { id: 'marquee' as TextMotionMode, label: 'Auto Slide', hint: 'Glide + swipe' },
+              { id: 'swipe' as TextMotionMode, label: 'Manual Swipe', hint: 'Touch scroll' },
+              { id: 'static' as TextMotionMode, label: 'Static', hint: 'Trim with …' },
+            ]}
+            value={motion.mode}
+            onChange={mode => saveTextMotionPrefs({ mode })}
+            columns={3}
+          />
+          {motion.mode === 'marquee' && (
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <span className="text-[11px] font-bold text-foreground/80">Slide speed</span>
+              <div className="flex gap-1.5">
+                {(['slow', 'normal', 'fast'] as TextMotionSpeed[]).map(spd => (
+                  <button
+                    key={spd}
+                    type="button"
+                    aria-pressed={motion.speed === spd}
+                    onClick={() => saveTextMotionPrefs({ speed: spd })}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold border capitalize transition-all ${
+                      motion.speed === spd
+                        ? 'bg-primary/15 border-primary/35 text-primary'
+                        : 'bg-card/40 border-border/20 text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {spd === 'normal' ? 'Balanced' : spd}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="rounded-xl border border-border/20 bg-background/60 px-3 py-2 flex items-center gap-2 max-w-[260px]">
+            <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
+            <OverflowText className="text-xs font-semibold text-foreground flex-1" text="Wounds: Types of wound dressings & nursing care — Unit 4">
+              Wounds: Types of wound dressings &amp; nursing care — Unit 4
+            </OverflowText>
+          </div>
+        </div>
+      </div>
+
+      <div>
         <GroupLabel>Live preview</GroupLabel>
         <div className={`rounded-2xl border border-border/20 bg-card/30 p-3.5 flex flex-col ${gap}`}>
           <div className={`rounded-[18px] border border-border/30 bg-card/50 px-4 ${pad}`}>
@@ -142,7 +192,8 @@ export default function TextLayoutSettings({ settings, onUpdate }: { settings: U
         <div className="flex justify-end">
           <ResetButton label="Reset text & layout" onClick={() => {
             onUpdate({ ...settings, textSizes: { ...TEXT_DEFAULTS }, density: 'comfortable', universalFontSizes: undefined });
-            toast.success('Text sizes and layout reset');
+            saveTextMotionPrefs({ mode: 'marquee', speed: 'normal' });
+            toast.success('Text sizes, motion and layout reset');
           }} />
         </div>
       )}

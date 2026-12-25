@@ -7,6 +7,7 @@ import { getAppName } from '../../lib/brandConfig';
 import ConnectionStatusPill from './ConnectionStatusPill';
 import { useSameImage } from '../../lib/imageSimilarity';
 import { useAntiGemTheme } from '../../lib/antigemThemeStore';
+import OverflowText from '../shared/OverflowText';
 
 interface Props {
   user: User;
@@ -64,8 +65,8 @@ function TopHeaderInner({ user, pct, onOpenProfile, themeMode: _themeMode, onTog
             <button onClick={onNavigateHome} className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl overflow-hidden bg-gradient-to-br from-primary via-primary/90 to-primary/80 flex items-center justify-center shadow-[0_8px_20px_-10px_hsl(var(--primary))] shrink-0 hover:scale-105 active:scale-95 transition-all border border-primary/20" aria-label="Go to Home">
               <AppIcon mode={studentMode} suppressCustom={Boolean(customIcon?.preset) && logoDuplicatesAvatar} />
             </button>
-            <button onClick={pageTitle ? (onTitleClick ?? onNavigateHome) : onNavigateHome} className="font-heading text-foreground text-[15px] sm:text-[16px] font-black tracking-tight hover:text-primary transition-colors truncate min-w-[2.75rem]" aria-label={pageTitle ? `${pageTitle} — tap to reload` : undefined}>
-              {pageTitle ?? appName}
+            <button onClick={pageTitle ? (onTitleClick ?? onNavigateHome) : onNavigateHome} className="font-heading text-foreground text-[15px] sm:text-[16px] font-black tracking-tight hover:text-primary transition-colors min-w-[2.75rem] max-w-full overflow-hidden text-left" aria-label={pageTitle ? `${pageTitle} — tap to reload` : undefined}>
+              <OverflowText text={pageTitle ?? appName}>{pageTitle ?? appName}</OverflowText>
             </button>
             {!pageTitle && <span className="hidden min-[430px]:inline-block text-[10px] px-1.5 py-0.5 rounded-md bg-primary/10 text-primary font-black leading-none border border-primary/15 shrink-0 tracking-widest uppercase">PRO</span>}
           </div>

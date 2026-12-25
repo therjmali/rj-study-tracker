@@ -6,6 +6,7 @@ import type { CalendarTopicInfo } from './DayDetailPanel';
 import { formatStudyTime, formatTime12h, getDayStudyBreakdown, readableInk } from '../../lib/utils';
 import { getDayIndex } from '../../lib/studySlices';
 import { activityLabel, stripActivityTag } from '../../lib/activities';
+import OverflowText from '../shared/OverflowText';
 
 /** A session row as the day card knows it. */
 export interface DaySession {
@@ -53,7 +54,9 @@ const TopicRow = memo(function TopicRow({ t, color, onOpen }: { t: CalendarTopic
     <button type="button" onClick={() => onOpen(t)}
       className={`flex items-center gap-2 w-full text-left py-2 px-2.5 rounded-xl transition-colors group active:scale-[0.99] ${t.revision ? 'bg-amber-500/[0.07] hover:bg-amber-500/12' : 'hover:bg-primary/5'}`}
       style={{ borderLeftWidth: 3, borderLeftColor: t.revision ? 'hsl(38 92% 50%)' : color }}>
-      <span className="text-xs flex-1 truncate font-medium text-foreground group-hover:text-primary transition-colors">{t.revision ? t.topicName.replace(` · ${t.revision}`, '') : t.topicName}</span>
+      <OverflowText text={t.revision ? t.topicName.replace(` · ${t.revision}`, '') : t.topicName} className="text-xs flex-1 min-w-0 font-medium text-foreground group-hover:text-primary transition-colors">
+        {t.revision ? t.topicName.replace(` · ${t.revision}`, '') : t.topicName}
+      </OverflowText>
       {t.revision ? (
         <span className="text-xs px-1.5 py-0.5 rounded-md bg-amber-500/18 text-amber-700 dark:text-amber-300 font-black shrink-0 flex items-center gap-0.5 border border-amber-500/25">
           <Repeat className="w-3 h-3" />{t.revision}
@@ -114,8 +117,8 @@ const SessionRow = memo(function SessionRow({ s, color, expanded, onToggle, onEd
       <button type="button" onClick={() => onToggle(s.id)} aria-expanded={expanded} aria-label={`${s.subjectName || 'Study'} session, ${formatStudyTime(s.durationMinutes)} — tap for actions`}
         className="w-full flex items-center gap-2 py-2 px-2.5 text-left active:scale-[0.99] transition-transform">
         <div className="flex-1 min-w-0">
-          <span className="text-xs font-medium text-foreground block truncate">{s.subjectName || 'Study'}</span>
-          {showNote && <span className="text-xs text-muted-foreground block truncate">{note}</span>}
+          <OverflowText text={s.subjectName || 'Study'} className="text-xs font-medium text-foreground block">{s.subjectName || 'Study'}</OverflowText>
+          {showNote && <OverflowText text={note} className="text-xs text-muted-foreground block">{note}</OverflowText>}
         </div>
         <span className="text-xs px-1.5 py-0.5 rounded bg-secondary/12 text-secondary font-bold shrink-0">{act}</span>
         <span className="text-xs font-mono font-bold text-secondary shrink-0">{formatStudyTime(s.durationMinutes)}</span>

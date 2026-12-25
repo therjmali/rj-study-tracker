@@ -8,6 +8,7 @@ import type { DailyLog, Subject, SubTopic, TopicNavRef } from '../../types';
 import { formatDate, formatStudyTime, readableInk } from '../../lib/utils';
 import { normalizeText, tokenizeQuery, scoreTitle, fuzzyIncludesAll, splitForHighlight } from '../../lib/searchUtils';
 import { SETTINGS_CATEGORIES } from '../../lib/settingsSearchCatalog';
+import OverflowText from './OverflowText';
 
 /** Persisted search state — lives outside the component so it survives unmount/remount */
 export interface SearchSnapshot {
@@ -604,7 +605,7 @@ export default function GlobalSearch({ open, onClose, subjects, dailyLogs = [], 
                           >
                             <span className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-base shrink-0">{sr.icon}</span>
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-bold text-foreground truncate">{highlightMatch(sr.title, query)}</p>
+                              <OverflowText as="p" text={sr.title} className="text-xs font-bold text-foreground">{highlightMatch(sr.title, query)}</OverflowText>
                               <p className="text-[10px] text-muted-foreground truncate">{highlightMatch(sr.description, query)}</p>
                               <span className="inline-block text-[9px] font-semibold text-primary mt-0.5">Settings › {sr.catTitle}</span>
                             </div>
@@ -630,7 +631,7 @@ export default function GlobalSearch({ open, onClose, subjects, dailyLogs = [], 
                           >
                             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: u.subject.color }} />
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-bold text-foreground truncate">{highlightMatch(u.unitName, query)}</p>
+                              <OverflowText as="p" text={u.unitName} className="text-xs font-bold text-foreground">{highlightMatch(u.unitName, query)}</OverflowText>
                               <p className="text-[10px] text-muted-foreground truncate">
                                 {highlightMatch(u.subject.name, query)} · {u.doneCount}/{u.topicCount} topics
                               </p>

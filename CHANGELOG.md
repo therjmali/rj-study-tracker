@@ -1,5 +1,17 @@
 # Changelog
 
+## 23.9.0 — Marquee/Swipe Long Title Motion & Streamlined Duration Input
+
+**✨ Full Long-Title Visibility (`OverflowText.tsx`, `textMotion.ts`, `TextLayoutSettings.tsx`)**
+- **Never cut off long topic, session, or header titles:** added GPU-accelerated `<OverflowText>` across the Daily Study Log (`StudyTimeSection`), Top Header, Global Search, Study Timer banner, Unit Time sheet, and Add Study Time topic picker.
+- **Auto Slide & Manual Swipe:** overflowing single-line titles smoothly glide right-to-left (and pause/scrub interactively when swiped horizontally by touch).
+- **Synchronized Settings:** added **Long title & name motion** (`Auto Slide`, `Manual Swipe`, `Static` + `Slow` / `Balanced` / `Fast` speed and live preview) under **Settings → Text Size, Motion & Layout**.
+
+**⏱️ Streamlined Duration Input (`DurationPicker.tsx`, `SessionEditSheet.tsx`)**
+- Removed the redundant `✏️ Custom` chip row and the duplicate `= ... min` line underneath the numeric duration input; tap the center duration clock directly to type minutes, while the bottom confirmation CTA reflects the exact formatted total live (including `Update … Session` in `SessionEditSheet`).
+
+**🧪 Tests:** updated `tests/duration-and-notif.test.mjs` and `tests/smoke/duration-icon.test.tsx` covering `textMotion` snapshot stability, removal of `Custom` / `= ... min` clutter, and instant duration typing flow.
+
 ## 23.8.0 — Redesigned Single-Logo Timer Notification, Custom Gallery App Icon & Instant Minute Input
 
 **🔔 Ultra-Premium Live Timer Notification & Single User Icon (`NativeNotifier.java`, `rj_notif_collapsed.xml`, `rj_notif_expanded.xml`, `MainActivity.java`)**

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import BottomSheet from '../shared/BottomSheet';
 import StudyTimeCard from './topicSheet/StudyTimeCard';
+import OverflowText from '../shared/OverflowText';
 import type { Subject, SubTopic, Unit } from '../../types';
 import type { UnitTimeActions } from '../../hooks/useUnitTimeActions';
 
@@ -35,7 +36,7 @@ export default function UnitTimeSheet({ open, onClose, subject, unit, actions, o
           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: subject.color }} />
           <p className="text-xs font-bold text-foreground truncate">{subject.shortName}</p>
           <span className="text-muted-foreground">·</span>
-          <p className="text-xs text-muted-foreground truncate">{draft.name}</p>
+          <OverflowText as="p" text={draft.name} className="text-xs text-muted-foreground flex-1 min-w-0">{draft.name}</OverflowText>
         </div>
         <StudyTimeCard
           unitLevel draft={draft} subjectId={sId} unitId={uId} subjectName={subject.shortName} onOpenFull={onOpenFull}

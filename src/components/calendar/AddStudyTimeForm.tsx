@@ -12,6 +12,7 @@ import StudyTimerPanel, { StudyTimeTabBar, useStudyTimeTab } from '../shared/Stu
 import SessionEditSheet from '../sessions/SessionEditSheet';
 import type { SessionChanges } from '../sessions/SessionEditSheet';
 import { ACTIVITY_CHOICES } from '../../lib/activities';
+import OverflowText from '../shared/OverflowText';
 
 interface Props {
   date: string;
@@ -361,7 +362,7 @@ export default function AddStudyTimeForm({ date, subjects, dailyLogs, onUpdateLo
                   <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-primary/5 border border-primary/20">
                     <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: selectedTopic.subjectColor }} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-foreground truncate">{selectedTopic.topicName}</p>
+                      <OverflowText as="p" text={selectedTopic.topicName} className="text-xs font-bold text-foreground">{selectedTopic.topicName}</OverflowText>
                       <p className="text-xs text-muted-foreground">{selectedTopic.subjectShortName} → {selectedTopic.unitName}</p>
                     </div>
                     <button onClick={handleClearTopic} aria-label="Clear selected topic" className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-destructive/10 transition-colors">
@@ -406,7 +407,7 @@ export default function AddStudyTimeForm({ date, subjects, dailyLogs, onUpdateLo
                                   className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-card/60 transition-colors text-left"
                                 >
                                   <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: t.subjectColor }} />
-                                  <span className="text-xs font-semibold text-foreground truncate flex-1">{t.topicName}</span>
+                                  <OverflowText text={t.topicName} className="text-xs font-semibold text-foreground flex-1 min-w-0">{t.topicName}</OverflowText>
                                   <span className="text-xs text-muted-foreground shrink-0">{t.subjectShortName}</span>
                                   {t.completed && <Check className="w-3 h-3 text-secondary shrink-0" />}
                                 </button>
