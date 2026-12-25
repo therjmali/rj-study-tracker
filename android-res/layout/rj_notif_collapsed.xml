@@ -1,22 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Compact timer notification: topic name, live time and the two actions you need without expanding. -->
+<!-- Compact timer card: clean topic, live timer, status label & rounded controls without duplicate app logo. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
-    <ImageView
-        android:id="@+id/rj_icon"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
-        android:layout_marginEnd="10dp"
-        android:scaleType="centerCrop" />
-
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:layout_marginEnd="8dp"
         android:orientation="vertical">
 
         <TextView
@@ -26,12 +20,13 @@
             android:ellipsize="end"
             android:singleLine="true"
             android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
-            android:textSize="14sp"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -40,8 +35,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:singleLine="true"
-                android:textAppearance="@android:style/TextAppearance.Material.Notification"
-                android:textSize="19sp"
+                android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -49,8 +44,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:singleLine="true"
-                android:textAppearance="@android:style/TextAppearance.Material.Notification"
-                android:textSize="19sp"
+                android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+                android:textSize="16sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
@@ -58,7 +53,7 @@
                 android:id="@+id/rj_state"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:ellipsize="end"
                 android:singleLine="true"
                 android:textAppearance="@android:style/TextAppearance.Material.Notification.Info"
@@ -76,7 +71,7 @@
         android:paddingEnd="12dp"
         android:singleLine="true"
         android:textAppearance="@android:style/TextAppearance.Material.Notification"
-        android:textSize="13sp"
+        android:textSize="12sp"
         android:textStyle="bold" />
 
     <TextView
@@ -90,6 +85,6 @@
         android:paddingEnd="12dp"
         android:singleLine="true"
         android:textColor="#FFFFFF"
-        android:textSize="13sp"
+        android:textSize="12sp"
         android:textStyle="bold" />
 </LinearLayout>

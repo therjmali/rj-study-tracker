@@ -47,6 +47,10 @@ final class NativeNotifier {
   private static final String KEY_PAYLOAD = "timer_payload";
   private static final String KEY_PENDING = "pending_actions";
   private static final String KEY_FGS_FAILED = "fgs_failed";
+  private static final String KEY_ICON_GALLERY = "icon_is_gallery";
+  private static final String KEY_ICON_PRESET = "icon_preset";
+  private static final String KEY_ICON_GLYPH = "icon_glyph";
+  private static final String KEY_ICON_BG = "icon_bg";
   private static final String ICON_FILE = "rj_custom_icon.png";
   private static final int ACCENT = 0xFFB4452B;
 
@@ -193,9 +197,50 @@ final class NativeNotifier {
     }
   }
 
-  private static void bindIcon(Context ctx, RemoteViews rv, Bitmap custom) {
-    if (custom != null) rv.setImageViewBitmap(R.id.rj_icon, custom);
-    else rv.setImageViewResource(R.id.rj_icon, R.mipmap.ic_launcher_round);
+  static void saveIconMeta(Context ctx, boolean isGallery, String presetId, String glyph, String bg) {
+    prefs(ctx).edit()
+        .putBoolean(KEY_ICON_GALLERY, isGallery)
+        .putString(KEY_ICON_PRESET, presetId == null ? "" : presetId)
+        .putString(KEY_ICON_GLYPH, glyph == null ? "" : glyph)
+        .putString(KEY_ICON_BG, bg == null ? "" : bg)
+        .apply();
+  }
+
+  static void clearIconMeta(Context ctx) {
+    prefs(ctx).edit()
+        .remove(KEY_ICON_GALLERY)
+        .remove(KEY_ICON_PRESET)
+        .remove(KEY_ICON_GLYPH)
+        .remove(KEY_ICON_BG)
+        .apply();
+  }
+
+  static boolean isCustomGalleryPhoto(Context ctx) {
+    return prefs(ctx).getBoolean(KEY_ICON_GALLERY, false) && iconFile(ctx).exists();
+  }
+
+  /** Uses the user's selected monochrome glyph drawable when available, else default app status icon. */
+  static int smallIconRes(Context ctx) {
+    try {
+      String glyph = prefs(ctx).getString(KEY_ICON_GLYPH, "");
+      if (glyph != null && !glyph.isEmpty() && glyph.matches("[a-z0-9_]+")) {
+        int id = ctx.getResources().getIdentifier("rj_glyph_" + glyph + "_mono", "drawable", ctx.getPackageName());
+        if (id != 0) return id;
+      }
+    } catch (Throwable ignored) {}
+    return R.drawable.ic_stat_rj;
+  }
+
+  /** User's chosen app-icon background tint or active subject tint. */
+  static int resolveAccent(Context ctx, String subjectColor) {
+    try {
+      String userBg = prefs(ctx).getString(KEY_ICON_BG, "");
+      if (userBg != null && !userBg.isEmpty()) return Color.parseColor(userBg);
+    } catch (Throwable ignored) {}
+    try {
+      if (subjectColor != null && !subjectColor.isEmpty()) return Color.parseColor(subjectColor);
+    } catch (Throwable ignored) {}
+    return ACCENT;
   }
 
   /** Live chronometer while running; a plain text time while paused (a frozen Chronometer would drift). */
@@ -253,46 +298,37 @@ final class NativeNotifier {
     String crumb;
     if (!subject.isEmpty() && !unit.isEmpty() && !topic.isEmpty()) crumb = subject + "  ›  " + unit;
     else if (!subject.isEmpty() && !topic.isEmpty()) crumb = subject;
-    else crumb = modeLabel;
-    crumb = modeLabel + "  •  " + crumb;
-    if (topic.isEmpty() && subject.isEmpty()) crumb = modeLabel + "  •  Free study";
+    else crumb = "Focus session";
+    if (!modeLabel.isEmpty()) crumb = crumb + "  •  " + modeLabel;
 
     String startedLine;
-    if (running && countDown) startedLine = "Ends at " + fmtTime(ctx, anchor) + "   •   Remaining time";
-    else if (running) startedLine = "Started at " + fmtTime(ctx, started > 0 ? started : anchor) + "   •   Elapsed time";
-    else startedLine = "Paused   •   Tap Resume to continue";
+    if (running && countDown) startedLine = "Ends at " + fmtTime(ctx, anchor) + "  •  Countdown active";
+    else if (running) startedLine = "Started " + fmtTime(ctx, started > 0 ? started : anchor) + "  •  Live stopwatch";
+    else startedLine = "Session paused  •  Tap Resume to continue";
 
-    Bitmap custom = loadCustomIcon(ctx, 96);
-    int chipTextColor = running ? 0xFF1E9E55 : 0xFFC77700;
-    int accent = ACCENT;
-    try {
-      String c = p.optString("color", "");
-      if (!c.isEmpty()) accent = Color.parseColor(c);
-    } catch (Throwable ignored) { /* keep brand colour */ }
+    int chipTextColor = running ? 0xFF10B981 : 0xFFF59E0B;
+    int accent = resolveAccent(ctx, p.optString("color", ""));
 
     PendingIntent openTopic = openTopicOrTimer(ctx, 4711, p);
-    String sId = p.optString("subjectId", ""), uId = p.optString("unitId", ""), tId = p.optString("topicId", "");
 
-    /* compact */
+    /* compact (zero duplicate inner icon — only single system header icon) */
     RemoteViews small = new RemoteViews(ctx.getPackageName(), R.layout.rj_notif_collapsed);
-    bindIcon(ctx, small, custom);
-    small.setTextViewText(R.id.rj_title, clip(title, 42));
+    small.setTextViewText(R.id.rj_title, clip(title, 44));
     bindTime(small, R.id.rj_time, R.id.rj_time_paused, running, countDown, anchor, value);
-    small.setTextViewText(R.id.rj_state, running ? (countDown ? "left" : "Running") : "Paused");
+    small.setTextViewText(R.id.rj_state, "• " + (running ? (countDown ? "Left" : "Running") : "Paused"));
     small.setTextViewText(R.id.rj_btn_toggle, running ? "Pause" : "Resume");
     small.setTextViewText(R.id.rj_btn_stop, "Save");
     small.setOnClickPendingIntent(R.id.rj_btn_toggle, actionBroadcast(ctx, "timer-toggle"));
     small.setOnClickPendingIntent(R.id.rj_btn_stop, openApp(ctx, 4730, "timer-stop"));
 
-    /* expanded */
+    /* expanded (editorial Live Activity card, single icon only) */
     RemoteViews big = new RemoteViews(ctx.getPackageName(), R.layout.rj_notif_expanded);
-    bindIcon(ctx, big, custom);
     bindTime(big, R.id.rj_time, R.id.rj_time_paused, running, countDown, anchor, value);
-    big.setTextViewText(R.id.rj_status_chip, (running ? "● " : "❚❚ ") + statusText);
+    big.setTextViewText(R.id.rj_status_chip, (running ? "● " : "❚❚ ") + statusText.toUpperCase());
     big.setTextColor(R.id.rj_status_chip, chipTextColor);
     big.setInt(R.id.rj_status_chip, "setBackgroundResource", running ? R.drawable.rj_bg_chip_running : R.drawable.rj_bg_chip_paused);
-    big.setTextViewText(R.id.rj_topic, "📖  " + clip(title, 60));
-    big.setTextViewText(R.id.rj_crumb, clip(crumb, 70));
+    big.setTextViewText(R.id.rj_topic, clip(title, 72));
+    big.setTextViewText(R.id.rj_crumb, clip(crumb, 76));
     big.setOnClickPendingIntent(R.id.rj_topic_row, openTopic);
     big.setTextViewText(R.id.rj_started, startedLine);
 
@@ -305,22 +341,23 @@ final class NativeNotifier {
       big.setViewVisibility(R.id.rj_progress, android.view.View.GONE);
     }
 
-    big.setTextViewText(R.id.rj_btn_toggle, running ? "⏸ Pause" : "▶ Resume");
-    big.setTextViewText(R.id.rj_btn_stop, "⏹ " + stopLabel);
+    big.setTextViewText(R.id.rj_btn_toggle, running ? "Pause" : "Resume");
+    big.setTextViewText(R.id.rj_btn_stop, stopLabel);
     big.setOnClickPendingIntent(R.id.rj_btn_toggle, actionBroadcast(ctx, "timer-toggle"));
     big.setOnClickPendingIntent(R.id.rj_btn_stop, openApp(ctx, 4730, "timer-stop"));
     big.setOnClickPendingIntent(R.id.rj_btn_notes, openApp(ctx, 4731, "timer-notes"));
 
-    big.setTextViewText(R.id.rj_d_start, "🕒 " + fmtTime(ctx, started > 0 ? started : (running && !countDown ? anchor : 0)));
+    big.setTextViewText(R.id.rj_d_start, fmtTime(ctx, started > 0 ? started : (running && !countDown ? anchor : 0)));
     bindTime(big, R.id.rj_d_time, R.id.rj_d_time_paused, running, countDown, anchor, value);
-    big.setTextViewText(R.id.rj_d_time_label, countDown ? "Remaining" : "Duration");
-    big.setTextViewText(R.id.rj_d_status, (running ? "🟢 " : "🟠 ") + statusText);
+    big.setTextViewText(R.id.rj_d_time_label, countDown ? "REMAINING" : "DURATION");
+    String modeShort = countDown && total > 0 ? (Math.max(1, total / 60000L) + "m Block") : clip(modeLabel, 14);
+    big.setTextViewText(R.id.rj_d_status, modeShort);
     big.setOnClickPendingIntent(R.id.rj_f_report, openApp(ctx, 4732, "open-report"));
     big.setOnClickPendingIntent(R.id.rj_f_history, openApp(ctx, 4733, "open-history"));
     big.setOnClickPendingIntent(R.id.rj_f_settings, openApp(ctx, 4734, "open-settings"));
 
     NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_TIMER)
-        .setSmallIcon(R.drawable.ic_stat_rj)
+        .setSmallIcon(smallIconRes(ctx))
         .setColor(accent)
         .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
         .setCustomContentView(small)
@@ -523,8 +560,8 @@ final class NativeNotifier {
   static void showDone(Context ctx, String title, String text, String nextAction, String nextLabel) {
     ensureChannels(ctx);
     NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_DONE)
-        .setSmallIcon(R.drawable.ic_stat_rj)
-        .setColor(ACCENT)
+        .setSmallIcon(smallIconRes(ctx))
+        .setColor(resolveAccent(ctx, null))
         .setContentTitle(title)
         .setContentText(text)
         .setAutoCancel(true)
@@ -532,8 +569,10 @@ final class NativeNotifier {
         .setDefaults(Notification.DEFAULT_ALL)
         .setCategory(NotificationCompat.CATEGORY_ALARM)
         .setContentIntent(openTopicOrTimer(ctx, 4712, storedJson(ctx)));
-    Bitmap custom = loadCustomIcon(ctx, 128);
-    if (custom != null) b.setLargeIcon(custom);
+    if (isCustomGalleryPhoto(ctx)) {
+      Bitmap custom = loadCustomIcon(ctx, 128);
+      if (custom != null) b.setLargeIcon(custom);
+    }
     if (nextAction != null && !nextAction.isEmpty()) {
       b.addAction(0, nextLabel == null || nextLabel.isEmpty() ? "Continue" : nextLabel, openApp(ctx, 4713, nextAction));
     }
@@ -549,8 +588,8 @@ final class NativeNotifier {
   static void showSaved(Context ctx, String title, String text) {
     ensureChannels(ctx);
     NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_SAVED)
-        .setSmallIcon(R.drawable.ic_stat_rj)
-        .setColor(ACCENT)
+        .setSmallIcon(smallIconRes(ctx))
+        .setColor(resolveAccent(ctx, null))
         .setContentTitle(title)
         .setContentText(text)
         .setAutoCancel(true)
@@ -558,8 +597,10 @@ final class NativeNotifier {
         .setPriority(NotificationCompat.PRIORITY_LOW)
         .setCategory(NotificationCompat.CATEGORY_STATUS)
         .setContentIntent(openApp(ctx, 4735, "open-history"));
-    Bitmap custom = loadCustomIcon(ctx, 128);
-    if (custom != null) b.setLargeIcon(custom);
+    if (isCustomGalleryPhoto(ctx)) {
+      Bitmap custom = loadCustomIcon(ctx, 128);
+      if (custom != null) b.setLargeIcon(custom);
+    }
     NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
     if (nm != null) nm.notify(SAVED_ID, b.build());
   }

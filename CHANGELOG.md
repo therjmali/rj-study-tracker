@@ -1,5 +1,21 @@
 # Changelog
 
+## 23.8.0 — Redesigned Single-Logo Timer Notification, Custom Gallery App Icon & Instant Minute Input
+
+**🔔 Ultra-Premium Live Timer Notification & Single User Icon (`NativeNotifier.java`, `rj_notif_collapsed.xml`, `rj_notif_expanded.xml`, `MainActivity.java`)**
+- **Eliminated duplicate logos:** removed the redundant inner `rj_icon` next to the timer clock so only the single app icon appears on timer notifications across HyperOS/MIUI and Stock Android, while tinting the notification header silhouette and accent dynamically from your chosen icon preset (`rj_glyph_*_mono` + `icon_bg`).
+- **Editorial Live-Activity redesign:** spacious tabular `34sp` hero clock, pill status chip (`RUNNING` / `PAUSED`), rounded frosted topic card, smooth emerald-to-blue gradient countdown progress capsule, clean tactile action pills (`Pause` / `Stop & Save` / `Notes`), minimalist 3-column telemetry strip (`Started` / `Duration` / `Mode`), and compact quick shortcuts (`Report` · `History` · `Settings`).
+
+**🖼️ Custom Gallery App Icon — First-Class Everywhere (`appIcon.ts`, `AppIconPanel.tsx`, `TopHeader.tsx`, `WidgetLivePreview.tsx`, `MainActivity.java`)**
+- **Gallery slot inside the Icon Gallery grid:** uploading your own photo now saves a reusable **My Photo** tile right inside the main App Icon grid (with active selection ring and checkmark) alongside the built-in designs and a dedicated **+ Gallery** tile.
+- **Broad photo support & instant everywhere:** supports photos up to 12 MB (`accept="image/*"` with `<img>` decoding fallback), updates the header logo, recent-apps task card, launch color, and Widget Studio live preview automatically, and adds an optional **Add photo icon to Home screen** shortcut pin on Android 8+.
+
+**⏱️ Instant Minute Entry — Zero `Set` Button (`DurationPicker.tsx`, `FocusTimer.tsx`, `useGlobalTimer.ts`)**
+- **Live auto-sync as you type:** removed the `Set` button across Topic Study Time, Revision Time, Unit Time, Add Study Time, Session Editor, and Focus Countdown — typing `30` or `90` updates the duration and `+ Add … study time` button live on every keystroke.
+- **Automatic human-friendly readout:** automatically converts minutes live as you type (`30` → `30 min`, `60` → `1 h`, `70` → `1 h 10 min`, `90` → `1 h 30 min`).
+
+**🧪 Tests:** added `tests/duration-and-notif.test.mjs` and `tests/smoke/duration-icon.test.tsx` verifying live minute conversion without a `Set` button, gallery icon selection & header display, notification RemoteViews view-allowlist safety, and zero duplicate notification icon bindings.
+
 ## 23.7.0 — Unit Mastery Engine, R1–R4 Revision Tracking, Smart Redirect & Smoother Motion
 
 **🔁 Unified Unit Study + R1–R4 Revision Mastery (`unitStats.ts`, `UnitMasteryBar.tsx`)**

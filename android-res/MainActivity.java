@@ -19,6 +19,7 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -595,15 +596,13 @@ public class MainActivity extends BridgeActivity {
       }
     }
 
-    /**
-     * Stores the universal app icon and applies it everywhere the app owns an icon: the recent-apps card,
-     * the running-timer notification and the widgets' "App logo" header. It never pins a home-screen
-     * shortcut — Android does not let an installed app replace its own launcher-drawer icon, and a second
-     * shortcut would only put a different picture next to the real app icon.
-     * Returns "applied" | "unsupported" | "error".
-     */
     @JavascriptInterface
     public String setCustomIcon(String base64Png, String label) {
+      return setCustomIconMeta(base64Png, label, false, "", "", "");
+    }
+
+    @JavascriptInterface
+    public String setCustomIconMeta(String base64Png, String label, boolean isGallery, String presetId, String glyph, String bg) {
       try {
         byte[] bytes = Base64.decode(base64Png, Base64.DEFAULT);
         Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
@@ -616,10 +615,10 @@ public class MainActivity extends BridgeActivity {
             fos.write(bytes);
           }
         }
+        NativeNotifier.saveIconMeta(MainActivity.this, isGallery, presetId, glyph, bg);
         applyTaskIcon(label, bmp);
+        refreshTimerCard();
         if (changed) {
-          // Only when the picture really changed: the app re-sends it on every start.
-          refreshTimerCard();
           WidgetEngine.updateAllAsync(MainActivity.this);
         }
         return "applied";
@@ -633,10 +632,47 @@ public class MainActivity extends BridgeActivity {
       try {
         File f = NativeNotifier.iconFile(MainActivity.this);
         if (f.exists()) f.delete();
+        NativeNotifier.clearIconMeta(MainActivity.this);
         applyTaskIcon("RJ Tracker", BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher));
         refreshTimerCard();
         WidgetEngine.updateAllAsync(MainActivity.this);
         return "cleared";
+      } catch (Throwable t) {
+        return "error";
+      }
+    }
+
+    @JavascriptInterface
+    public boolean canPinCustomShortcut() {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+      try {
+        ShortcutManager sm = getSystemService(ShortcutManager.class);
+        return sm != null && sm.isRequestPinShortcutSupported() && NativeNotifier.iconFile(MainActivity.this).exists();
+      } catch (Throwable t) {
+        return false;
+      }
+    }
+
+    @JavascriptInterface
+    public String pinCustomShortcut(String label) {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return "unsupported";
+      try {
+        ShortcutManager sm = getSystemService(ShortcutManager.class);
+        if (sm == null || !sm.isRequestPinShortcutSupported()) return "unsupported";
+        Bitmap bmp = NativeNotifier.loadCustomIcon(MainActivity.this, 192);
+        if (bmp == null) return "error";
+        Intent launch = new Intent(MainActivity.this, MainActivity.class)
+            .setAction(Intent.ACTION_VIEW)
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        String title = (label == null || label.trim().isEmpty()) ? "RJ Tracker" : label.trim();
+        ShortcutInfo info = new ShortcutInfo.Builder(MainActivity.this, "rj-user-gallery-shortcut")
+            .setShortLabel(title)
+            .setLongLabel(title)
+            .setIcon(Icon.createWithBitmap(bmp))
+            .setIntent(launch)
+            .build();
+        boolean okPin = sm.requestPinShortcut(info, null);
+        return okPin ? "pinned" : "error";
       } catch (Throwable t) {
         return "error";
       }

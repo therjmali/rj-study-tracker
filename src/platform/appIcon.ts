@@ -12,12 +12,16 @@
  */
 import { useSyncExternalStore } from 'react';
 import { applyNativeSplash, edgeColor, isHexColor } from './splashTheme';
+import launcherData from './launcherIcons.json';
 
-export const MAX_ICON_BYTES = 2 * 1024 * 1024;
-export const ACCEPTED_ICON_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const MAX_ICON_BYTES = 12 * 1024 * 1024;
+export const ACCEPTED_ICON_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/avif'];
 
 const KEY = 'rj-app-icon-v1';
+const CUSTOM_PHOTO_KEY = 'rj-app-custom-photo-v1';
 const EVENT = 'rj:app-icon-changed';
+
+export type LoadedIconImage = ImageBitmap | HTMLImageElement;
 
 export interface AppIconData {
   dataUrl: string;
@@ -35,6 +39,9 @@ export class IconError extends Error {}
 
 let cached: AppIconData | null | undefined;
 let raw: string | null = null;
+let cachedCustomPhoto: AppIconData | null | undefined;
+let rawCustomPhoto: string | null = null;
+let rawCustomFallbackKey: string | null = null;
 
 export function getAppIcon(): AppIconData | null {
   let now: string | null = null;
@@ -49,6 +56,42 @@ export function getAppIcon(): AppIconData | null {
   return cached ?? null;
 }
 
+export function getSavedCustomPhoto(): AppIconData | null {
+  let now: string | null = null;
+  try { now = localStorage.getItem(CUSTOM_PHOTO_KEY); } catch { /* ignore */ }
+  const active = getAppIcon();
+  const activeKeyNow = raw;
+  if (
+    cachedCustomPhoto !== undefined &&
+    now === rawCustomPhoto &&
+    (now !== null || activeKeyNow === rawCustomFallbackKey)
+  ) {
+    return cachedCustomPhoto ?? null;
+  }
+  rawCustomPhoto = now;
+  rawCustomFallbackKey = activeKeyNow;
+  let parsed: AppIconData | null = null;
+  try {
+    const p = now ? JSON.parse(now) : null;
+    parsed = p && typeof p.dataUrl === 'string' && p.dataUrl.startsWith('data:image/') ? p : null;
+    if (parsed && parsed.bg !== undefined && !isHexColor(parsed.bg)) parsed = { ...parsed, bg: undefined };
+  } catch { parsed = null; }
+  // Backfill if user currently uses a custom photo that wasn't stored in CUSTOM_PHOTO_KEY yet
+  if (!parsed && active && !active.preset) {
+    parsed = active;
+  }
+  cachedCustomPhoto = parsed;
+  return cachedCustomPhoto;
+}
+
+export function clearSavedCustomPhoto(): void {
+  try { localStorage.removeItem(CUSTOM_PHOTO_KEY); } catch { /* ignore */ }
+  cachedCustomPhoto = undefined;
+  rawCustomPhoto = null;
+  rawCustomFallbackKey = null;
+  window.dispatchEvent(new Event(EVENT));
+}
+
 export function useAppIcon(): AppIconData | null {
   return useSyncExternalStore(
     cb => { window.addEventListener(EVENT, cb); return () => window.removeEventListener(EVENT, cb); },
@@ -57,9 +100,24 @@ export function useAppIcon(): AppIconData | null {
   );
 }
 
+export function useSavedCustomPhoto(): AppIconData | null {
+  return useSyncExternalStore(
+    cb => { window.addEventListener(EVENT, cb); return () => window.removeEventListener(EVENT, cb); },
+    getSavedCustomPhoto,
+    () => null,
+  );
+}
+
 export function saveAppIcon(dataUrl: string, preset?: string, bg?: string): void {
   const data: AppIconData = { dataUrl, updatedAt: Date.now(), ...(preset ? { preset } : {}), ...(isHexColor(bg) ? { bg: bg.toUpperCase() } : {}) };
   localStorage.setItem(KEY, JSON.stringify(data));
+  if (!preset) {
+    try {
+      localStorage.setItem(CUSTOM_PHOTO_KEY, JSON.stringify(data));
+      cachedCustomPhoto = undefined;
+    } catch { /* ignore quota */ }
+  }
+  cached = undefined;
   window.dispatchEvent(new Event(EVENT));
   applyAppIcon();
   applyNativeSplash(data); // the launch screen follows the icon, always
@@ -67,6 +125,7 @@ export function saveAppIcon(dataUrl: string, preset?: string, bg?: string): void
 
 export function resetAppIcon(): void {
   try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+  cached = undefined;
   window.dispatchEvent(new Event(EVENT));
   applyAppIcon();
   applyNativeSplash(null);
@@ -75,24 +134,57 @@ export function resetAppIcon(): void {
 /* ───────────────────────────── image processing ───────────────────────────── */
 
 export function validateIconFile(file: File): void {
-  if (!ACCEPTED_ICON_TYPES.includes(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
-    throw new IconError('Please choose a JPG, PNG or WebP image.');
+  const isImgMime = file.type ? (file.type.startsWith('image/') || ACCEPTED_ICON_TYPES.includes(file.type)) : false;
+  if (!isImgMime && !/\.(jpe?g|png|webp|heic|heif|avif|bmp)$/i.test(file.name)) {
+    throw new IconError('Please choose a photo or image file (JPG, PNG, WebP).');
   }
   if (file.size > MAX_ICON_BYTES) {
-    throw new IconError(`That image is ${(file.size / 1024 / 1024).toFixed(1)} MB — the maximum is 2 MB.`);
+    throw new IconError(`That image is ${(file.size / 1024 / 1024).toFixed(1)} MB — the maximum is ${MAX_ICON_BYTES / 1024 / 1024} MB.`);
   }
   if (file.size === 0) throw new IconError('That file is empty.');
 }
 
-export async function loadBitmap(file: File): Promise<ImageBitmap> {
+function loadImageElement(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new IconError('This image could not be decoded. Try a JPG or PNG screenshot.')); };
+    img.src = url;
+  });
+}
+
+function imgDims(src: LoadedIconImage): { w: number; h: number } {
+  return 'naturalWidth' in src
+    ? { w: src.naturalWidth || src.width, h: src.naturalHeight || src.height }
+    : { w: src.width, h: src.height };
+}
+
+export function closeLoadedImage(src: LoadedIconImage | null): void {
+  if (src && 'close' in src && typeof src.close === 'function') {
+    try { src.close(); } catch { /* ignore */ }
+  }
+}
+
+export async function loadBitmap(file: File): Promise<LoadedIconImage> {
   validateIconFile(file);
   try {
-    const bmp = await createImageBitmap(file);
-    if (Math.min(bmp.width, bmp.height) < 96) {
-      bmp.close?.();
-      throw new IconError('The image is too small — use at least 96 × 96 pixels.');
+    let loaded: LoadedIconImage;
+    if (typeof createImageBitmap === 'function') {
+      try {
+        loaded = await createImageBitmap(file);
+      } catch {
+        loaded = await loadImageElement(file);
+      }
+    } else {
+      loaded = await loadImageElement(file);
     }
-    return bmp;
+    const { w, h } = imgDims(loaded);
+    if (Math.min(w, h) < 72) {
+      closeLoadedImage(loaded);
+      throw new IconError('The image is too small — use at least 72 × 72 pixels.');
+    }
+    return loaded;
   } catch (e) {
     if (e instanceof IconError) throw e;
     throw new IconError('This image could not be read. Try a different file.');
@@ -100,18 +192,19 @@ export async function loadBitmap(file: File): Promise<ImageBitmap> {
 }
 
 /** Draw the cropped square into a canvas of `size`. `rounded` adds a launcher-style mask. */
-export function renderIcon(bmp: ImageBitmap, crop: CropState, size: number, shape: 'square' | 'rounded' = 'square'): HTMLCanvasElement {
+export function renderIcon(bmp: LoadedIconImage, crop: CropState, size: number, shape: 'square' | 'rounded' = 'square'): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new IconError('Your browser cannot process images.');
 
-  const side = Math.min(bmp.width, bmp.height) / Math.max(1, crop.zoom);
-  const maxX = (bmp.width - side) / 2;
-  const maxY = (bmp.height - side) / 2;
-  const sx = bmp.width / 2 - side / 2 + Math.max(-1, Math.min(1, crop.x)) * maxX;
-  const sy = bmp.height / 2 - side / 2 + Math.max(-1, Math.min(1, crop.y)) * maxY;
+  const { w, h } = imgDims(bmp);
+  const side = Math.min(w, h) / Math.max(1, crop.zoom);
+  const maxX = (w - side) / 2;
+  const maxY = (h - side) / 2;
+  const sx = w / 2 - side / 2 + Math.max(-1, Math.min(1, crop.x)) * maxX;
+  const sy = h / 2 - side / 2 + Math.max(-1, Math.min(1, crop.y)) * maxY;
 
   if (shape === 'rounded') {
     const r = size * 0.22;
@@ -169,9 +262,19 @@ export function applyAppIcon(): void {
   if (link) link.href = manifestUrl;
 }
 
+export interface NativeIconMeta {
+  isGallery?: boolean;
+  presetId?: string;
+  glyph?: string;
+  bg?: string;
+}
+
 interface IconBridge {
   setCustomIcon?: (b64: string, label: string) => string;
+  setCustomIconMeta?: (b64: string, label: string, isGallery: boolean, presetId: string, glyph: string, bg: string) => string;
   clearCustomIcon?: () => string;
+  canPinCustomShortcut?: () => boolean;
+  pinCustomShortcut?: (label: string) => string;
 }
 const iconBridge = (): IconBridge | undefined => (window as unknown as { RJNative?: IconBridge }).RJNative;
 
@@ -199,19 +302,34 @@ export type NativeIconResult = 'unsupported' | 'applied' | 'cleared' | 'error';
 
 /**
  * Push the universal icon to the Android layer: it is stored for native surfaces (recent-apps card,
- * timer notification) and no home-screen shortcut is ever created. Android never lets an installed app
- * swap its own launcher-drawer icon for an arbitrary picture, so the picture is applied to everything
- * the app itself owns instead. Older APK builds answer 'updated' / 'needs-pin'; both mean "stored",
- * and 'needs-pin' is deliberately ignored — the app no longer asks Android to pin anything.
+ * notifications, widgets) and never pins a shortcut unasked.
  */
-export async function syncNativeIcon(dataUrl: string | null): Promise<NativeIconResult> {
+export async function syncNativeIcon(dataUrl: string | null, meta?: NativeIconMeta): Promise<NativeIconResult> {
   const b = iconBridge();
-  if (!b?.setCustomIcon) return 'unsupported';
+  if (!b?.setCustomIcon && !b?.setCustomIconMeta) return 'unsupported';
   try {
     if (!dataUrl) return b.clearCustomIcon?.() === 'error' ? 'error' : 'cleared';
     const png = await buildLauncherIcon(dataUrl);
-    const r = b.setCustomIcon(png.split(',')[1] ?? '', 'RJ Tracker');
+    const b64 = png.split(',')[1] ?? '';
+    const r = b.setCustomIconMeta
+      ? b.setCustomIconMeta(b64, 'RJ Tracker', Boolean(meta?.isGallery), meta?.presetId ?? '', meta?.glyph ?? '', meta?.bg ?? '')
+      : b.setCustomIcon!(b64, 'RJ Tracker');
     return r === 'error' || !r ? 'error' : r === 'unsupported' ? 'unsupported' : 'applied';
+  } catch {
+    return 'error';
+  }
+}
+
+export function canPinCustomShortcut(): boolean {
+  try { return Boolean(iconBridge()?.canPinCustomShortcut?.()); } catch { return false; }
+}
+
+export function pinCustomShortcut(label = 'RJ Tracker'): 'pinned' | 'unsupported' | 'error' {
+  const b = iconBridge();
+  if (!b?.pinCustomShortcut) return 'unsupported';
+  try {
+    const r = b.pinCustomShortcut(label);
+    return r === 'pinned' ? 'pinned' : r === 'unsupported' ? 'unsupported' : 'error';
   } catch {
     return 'error';
   }
@@ -238,7 +356,15 @@ function backfillIconBg(icon: AppIconData): void {
 export function syncNativeIconOnBoot(): void {
   const icon = getAppIcon();
   if (!icon) { applyNativeSplash(null); return; }
-  void syncNativeIcon(icon.dataUrl);
+  const presetEntry = icon.preset
+    ? (launcherData.icons as { id: string; glyph?: string; bg?: string }[]).find(x => x.id === icon.preset)
+    : undefined;
+  void syncNativeIcon(icon.dataUrl, {
+    isGallery: !icon.preset,
+    presetId: icon.preset,
+    glyph: presetEntry?.glyph,
+    bg: icon.bg ?? presetEntry?.bg,
+  });
   applyNativeSplash(icon);
   backfillIconBg(icon);
 }

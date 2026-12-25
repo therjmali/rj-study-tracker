@@ -62,7 +62,7 @@ function TopHeaderInner({ user, pct, onOpenProfile, themeMode: _themeMode, onTog
           {/* Left: App icon + name */}
           <div className="flex items-center gap-2.5 flex-1 min-w-0">
             <button onClick={onNavigateHome} className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl overflow-hidden bg-gradient-to-br from-primary via-primary/90 to-primary/80 flex items-center justify-center shadow-[0_8px_20px_-10px_hsl(var(--primary))] shrink-0 hover:scale-105 active:scale-95 transition-all border border-primary/20" aria-label="Go to Home">
-              <AppIcon mode={studentMode} suppressCustom={logoDuplicatesAvatar} />
+              <AppIcon mode={studentMode} suppressCustom={Boolean(customIcon?.preset) && logoDuplicatesAvatar} />
             </button>
             <button onClick={pageTitle ? (onTitleClick ?? onNavigateHome) : onNavigateHome} className="font-heading text-foreground text-[15px] sm:text-[16px] font-black tracking-tight hover:text-primary transition-colors truncate min-w-[2.75rem]" aria-label={pageTitle ? `${pageTitle} — tap to reload` : undefined}>
               {pageTitle ?? appName}

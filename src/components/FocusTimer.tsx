@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useTimer } from '../contexts/TimerContext';
 import { useTimerTick } from '../hooks/useGlobalTimer';
 import { useFocusLog } from '../platform/focusLog';
+import { formatAutoDuration } from './shared/DurationPicker';
 import type { PomodoroSettings, Subject } from '../types';
 import type { TimerAppMode, TimerPhase } from '../hooks/useGlobalTimer';
 
@@ -233,13 +234,13 @@ export default function FocusTimer({ settings, subjects = [], initialSubjectId, 
               {p >= 60 && p % 60 === 0 ? `${p / 60}h` : `${p}m`}
             </button>
           ))}
-          <div className="flex items-center gap-1">
-            <Input type="number" inputMode="numeric" min={1} max={480} value={timer.customMinutes || ''}
-              onChange={e => actions.setCustomMinutes(+e.target.value)}
+          <div className="flex items-center gap-1.5">
+            <Input type="text" inputMode="numeric" pattern="[0-9]*" value={timer.customMinutes || ''}
+              onChange={e => { const clean = e.target.value.replace(/[^0-9]/g, ''); actions.setCustomMinutes(clean === '' ? 0 : parseInt(clean, 10)); }}
               onBlur={() => actions.applyCustom()} onKeyDown={e => e.key === 'Enter' && actions.applyCustom()}
               aria-label="Custom minutes"
-              className="w-16 h-9 text-sm font-bold text-center bg-card/40 border-border/20" />
-            <span className="text-xs font-bold text-foreground/50">min</span>
+              className="w-16 h-9 text-sm font-bold text-center bg-card/40 border-border/20 font-mono tabular-nums" />
+            <span className="text-xs font-bold text-foreground/70">{formatAutoDuration(timer.customMinutes || timer.focusDuration)}</span>
           </div>
         </div>
       )}

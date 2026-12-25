@@ -12,6 +12,7 @@ import {
 } from '../../lib/widgetConfig';
 import { formatStudyTime } from '../../lib/utils';
 import { isImageAvatar } from '../../lib/avatar';
+import { useAppIcon } from '../../platform/appIcon';
 
 /* ── sizes ─────────────────────────────────────────────────────────────────────────────────── */
 
@@ -200,6 +201,7 @@ export default function WidgetLivePreview({ kind, config, sizeOption, appTheme, 
 /* ── web fallback (PWA / browser: widgets can only be added on Android anyway) ─────────────── */
 
 function HtmlFallback({ kind, config, appTheme, data, wDp, hDp }: { kind: WidgetType; config: WidgetCustomizationConfig; appTheme: 'light' | 'dark'; data: FallbackData; wDp: number; hDp: number }) {
+  const appIcon = useAppIcon();
   const t = resolveWidgetThemePreview(config, appTheme);
   const alpha = Math.round((config.bgOpacity / 100) * 255).toString(16).padStart(2, '0');
   const bg = `linear-gradient(${config.gradientDir === 'vertical' ? '180deg' : config.gradientDir === 'horizontal' ? '90deg' : '135deg'}, ${t.bgStart}${alpha}, ${t.bgEnd}${alpha})`;
@@ -219,7 +221,9 @@ function HtmlFallback({ kind, config, appTheme, data, wDp, hDp }: { kind: Widget
           <div className="flex items-center gap-2 min-w-0">
             {config.headerIdentity !== 'none' && (
               <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-[11px]" style={{ background: `linear-gradient(135deg, ${t.primaryStat}, ${t.goalStat})`, color: '#fff' }}>
-                {config.headerIdentity === 'app-logo' ? '🎓' : avatarIsImg ? <img src={data.userAvatar} alt="" className="w-full h-full object-cover" /> : (data.userAvatar || '🎓')}
+                {config.headerIdentity === 'app-logo'
+                  ? (appIcon?.dataUrl ? <img src={appIcon.dataUrl} alt="" className="w-full h-full object-cover" /> : '🎓')
+                  : avatarIsImg ? <img src={data.userAvatar} alt="" className="w-full h-full object-cover" /> : (data.userAvatar || '🎓')}
               </div>
             )}
             <span className="text-[11px] font-black uppercase tracking-wider truncate" style={{ color: t.titleText }}>{title || 'RJ TRACKER PRO'}</span>

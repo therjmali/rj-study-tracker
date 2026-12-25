@@ -521,7 +521,14 @@ export function useGlobalTimer(
       },
       setCustomMinutes: (v) => {
         const c = core();
-        c.customMinutes = Number.isFinite(v) ? Math.max(0, Math.min(999, Math.round(v))) : c.customMinutes;
+        const cleaned = Number.isFinite(v) ? Math.max(0, Math.min(480, Math.round(v))) : c.customMinutes;
+        c.customMinutes = cleaned;
+        if (cleaned >= 1 && c.appMode !== 'stopwatch' && !c.cdRunning && c.cdRemMs === phaseMs(c)) {
+          setLength(c, cleaned);
+          c.cdRemMs = phaseMs(c);
+          commit();
+          return;
+        }
         setStateFn?.(derive(c));
       },
       applyCustom: () => {
