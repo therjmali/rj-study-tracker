@@ -12,4 +12,6 @@
     <string name="rj_widget_subject_desc">Choose the subjects you want and see their progress at a glance — tap one to jump straight in.</string>
     <string name="rj_widget_exam_name">RJ Study Tracker - Exam Countdown &amp; Pace</string>
     <string name="rj_widget_exam_desc">Real-time exam countdown and required daily study pace.</string>
+    <string name="rj_widget_photo_name">RJ Study Tracker - Custom Photo App Icon</string>
+    <string name="rj_widget_photo_desc">Badge-free 1x1 home-screen app icon mirroring your uploaded gallery photo or icon style live.</string>
 </resources>

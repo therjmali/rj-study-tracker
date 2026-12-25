@@ -10,6 +10,7 @@ public class WidgetPinReceiver extends BroadcastReceiver {
   public void onReceive(Context context, Intent intent) {
     String kind = intent != null ? intent.getStringExtra("kind") : null;
     WidgetEngine.updateAllAsync(context);
+    WidgetPhotoProvider.updateAllAsync(context);
     MainActivity.notifyWidgetPinned(kind == null ? "" : kind);
   }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 25.0.0 — Live 1×1 Home-Screen Photo App Icon Widget
+
+**🖼️ Badge-Free 1×1 Home-Screen Photo App Icon (`WidgetPhotoProvider.java`, `rj_widget_photo_icon.xml`, `rj_photo_widget_info.xml`, `AppIconPanel.tsx`, `MainActivity.java`)**
+- **Instant Home-Screen Placement on Gallery Upload:** Uploading a custom photo in **Settings → App Icon & Appearance** (`Save & Use Icon` or tapping `My Photo`) now automatically updates the header, recent-apps task card, splash screen, timer notifications, and launches the native Android prompt to place a **badge-free 1×1 Photo App Icon** directly on your Home screen.
+- **Live Auto-Updates Without Re-Pinning:** Any future gallery photo change or icon style switch updates every placed 1×1 Home-Screen Photo App Icon immediately in place (`WidgetPhotoProvider.updateAllAsync`), with crisp rounded-squircle framing and zero corner shortcut badge.
+- **🧪 Tests:** extended `tests/duration-and-notif.test.mjs` and `scripts/check-widget-layouts.mjs` checks verifying `rj_widget_photo_icon.xml` RemoteViews safety, manifest provider registration, and native bridge hooks.
+
 ## 23.9.0 — Marquee/Swipe Long Title Motion & Streamlined Duration Input
 
 **✨ Full Long-Title Visibility (`OverflowText.tsx`, `textMotion.ts`, `TextLayoutSettings.tsx`)**

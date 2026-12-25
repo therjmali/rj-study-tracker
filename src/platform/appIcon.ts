@@ -275,6 +275,9 @@ interface IconBridge {
   clearCustomIcon?: () => string;
   canPinCustomShortcut?: () => boolean;
   pinCustomShortcut?: (label: string) => string;
+  isPinWidgetSupported?: () => boolean;
+  requestPinWidget?: (widgetType: string) => boolean;
+  getPhotoWidgetCount?: () => number;
 }
 const iconBridge = (): IconBridge | undefined => (window as unknown as { RJNative?: IconBridge }).RJNative;
 
@@ -332,6 +335,24 @@ export function pinCustomShortcut(label = 'RJ Tracker'): 'pinned' | 'unsupported
     return r === 'pinned' ? 'pinned' : r === 'unsupported' ? 'unsupported' : 'error';
   } catch {
     return 'error';
+  }
+}
+
+export function canPinPhotoWidget(): boolean {
+  try { return Boolean(iconBridge()?.isPinWidgetSupported?.()); } catch { return false; }
+}
+
+export function getPhotoWidgetCount(): number {
+  try { return Math.max(0, Number(iconBridge()?.getPhotoWidgetCount?.() ?? 0)); } catch { return 0; }
+}
+
+export function requestPinPhotoWidget(): boolean {
+  const b = iconBridge();
+  if (!b?.requestPinWidget) return false;
+  try {
+    return Boolean(b.requestPinWidget('photo'));
+  } catch {
+    return false;
   }
 }
 

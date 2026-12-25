@@ -3,9 +3,9 @@ import { Check, ImagePlus, Loader2, Pin, RotateCcw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner';
 import { Button } from '@project/components/ui/button';
 import {
-  IconError, MAX_ICON_BYTES, canPinCustomShortcut, clearSavedCustomPhoto, closeLoadedImage, loadBitmap,
-  pinCustomShortcut, renderIcon, saveAppIcon, syncNativeIcon, useAppIcon, useSavedCustomPhoto,
-  type CropState, type LoadedIconImage,
+  IconError, MAX_ICON_BYTES, canPinCustomShortcut, canPinPhotoWidget, clearSavedCustomPhoto, closeLoadedImage,
+  getPhotoWidgetCount, loadBitmap, pinCustomShortcut, renderIcon, requestPinPhotoWidget, saveAppIcon,
+  syncNativeIcon, useAppIcon, useSavedCustomPhoto, type CropState, type LoadedIconImage,
 } from '@/platform/appIcon';
 import { isNative } from '@/platform/native';
 import {
@@ -30,7 +30,15 @@ export default function AppIconPanel() {
   const [nativeId, setNativeId] = useState<string | null>(() => getNativeLauncherIcon());
   const [applying, setApplying] = useState<string | null>(null);
   const canSwitch = canSwitchLauncherIcon();
+  const canPinWidget = canPinPhotoWidget();
   const canPin = canPinCustomShortcut();
+  const [photoWidgetCount, setPhotoWidgetCount] = useState<number>(() => getPhotoWidgetCount());
+
+  useEffect(() => {
+    const onPinned = () => setPhotoWidgetCount(getPhotoWidgetCount());
+    window.addEventListener('rj:widget-pinned', onPinned);
+    return () => window.removeEventListener('rj:widget-pinned', onPinned);
+  }, []);
 
   const isCustomActive = Boolean(current && !current.preset);
   // If user uploaded or selected their own gallery picture, highlight it directly rather than a fallback preset.
@@ -81,13 +89,28 @@ export default function AppIconPanel() {
     }
   };
 
+  const notifyHomePhotoFlow = (wasAlreadyPlaced: boolean) => {
+    if (!isNative) return;
+    if (wasAlreadyPlaced) {
+      toast.success('Gallery photo updated live on your 1×1 Home Screen icon!');
+      return;
+    }
+    if (canPinPhotoWidget() && requestPinPhotoWidget()) {
+      toast.success('Confirm to place your badge-free 1×1 Photo Icon on Home screen');
+      return;
+    }
+    toast.success('Gallery photo applied as your app icon');
+  };
+
   const activateCustomPhoto = async (dataUrl: string, bg?: string) => {
     if (applying) return;
     setApplying('__custom__');
     try {
+      const placed = getPhotoWidgetCount() > 0;
       saveAppIcon(dataUrl, undefined, bg);
       await syncNativeIcon(dataUrl, { isGallery: true, bg });
-      toast.success('Custom photo applied as your app icon');
+      setPhotoWidgetCount(getPhotoWidgetCount());
+      notifyHomePhotoFlow(placed);
     } finally {
       setApplying(null);
     }
@@ -95,6 +118,7 @@ export default function AppIconPanel() {
 
   const apply = async () => {
     if (!bmp) return;
+    const placed = getPhotoWidgetCount() > 0;
     const canvas = renderIcon(bmp, crop, 512, 'square');
     const url = canvas.toDataURL('image/png');
     const bg = edgeColor(canvas);
@@ -103,13 +127,20 @@ export default function AppIconPanel() {
     setBmp(null);
     setFileName('');
     await syncNativeIcon(url, { isGallery: true, bg });
-    toast.success('Your gallery photo is now your app icon');
+    setPhotoWidgetCount(getPhotoWidgetCount());
+    notifyHomePhotoFlow(placed);
   };
 
-  const handlePinHomeShortcut = () => {
-    const r = pinCustomShortcut('RJ Tracker');
-    if (r === 'pinned') toast.success('Confirm on your phone to place your photo icon on the Home screen');
-    else toast.error('Could not create a home-screen shortcut on this launcher');
+  const handlePinPhotoWidget = () => {
+    if (requestPinPhotoWidget()) {
+      toast.success('Confirm on your phone to add the 1×1 Photo App Icon to Home screen');
+      return;
+    }
+    if (canPin && pinCustomShortcut('RJ Tracker') === 'pinned') {
+      toast.success('Confirm on your phone to place your photo icon on the Home screen');
+      return;
+    }
+    toast.error('Use your launcher widget picker ("RJ Study Tracker - Custom Photo App Icon") if auto-pin is blocked.');
   };
 
   const sliders = useMemo(() => ([
@@ -242,9 +273,10 @@ export default function AppIconPanel() {
         )}
 
         <div className="flex flex-wrap gap-2 pt-1">
-          {isNative && isCustomActive && canPin && !bmp && (
-            <Button variant="outline" size="sm" onClick={handlePinHomeShortcut} className="h-9 rounded-xl font-bold gap-1.5 text-xs border-primary/25 text-primary bg-primary/5">
-              <Pin className="w-3.5 h-3.5" /> Add photo icon to Home screen
+          {isNative && isCustomActive && (canPinWidget || canPin) && !bmp && (
+            <Button variant="outline" size="sm" onClick={handlePinPhotoWidget} className="h-9 rounded-xl font-bold gap-1.5 text-xs border-primary/25 text-primary bg-primary/5">
+              <Pin className="w-3.5 h-3.5" />
+              {photoWidgetCount > 0 ? 'Add another 1×1 Photo Icon' : 'Add 1×1 Photo Icon to Home Screen'}
             </Button>
           )}
           {savedPhoto && !bmp && (
@@ -266,8 +298,10 @@ export default function AppIconPanel() {
         <p className="text-[11px] text-muted-foreground leading-relaxed px-0.5">
           {isNative
             ? (canSwitch
-              ? 'Built-in icons swap the home-screen app icon natively; your gallery photo updates the header, recent apps, widgets and launch colour — or tap “Add photo icon to Home screen” to place it on your launcher too.'
-              : 'Install the latest APK update to switch home-screen icons and pin your gallery photo.')
+              ? (photoWidgetCount > 0
+                ? '1×1 badge-free Photo Icon is active on your Home screen and updates automatically whenever you upload a new gallery photo or pick a style. (Long-press the old default Home-screen icon once and tap Remove if you only want this photo icon.)'
+                : 'Built-in designs swap the App Drawer icon natively. Uploading a gallery photo prompts a badge-free 1×1 Photo Icon on your Home screen that auto-updates live on every new photo upload (long-press the old default Home-screen tile once and tap Remove).')
+              : 'Install the latest APK update to switch home-screen icons and place the live 1×1 Photo App Icon.')
             : `Upload any JPG, PNG or WebP photo (up to ${MAX_ICON_BYTES / 1024 / 1024} MB) to use across the app.`}
         </p>
       </div>

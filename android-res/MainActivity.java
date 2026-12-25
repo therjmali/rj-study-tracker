@@ -530,6 +530,8 @@ public class MainActivity extends BridgeActivity {
           providerClass = SubjectWidgetProvider.class;
         } else if ("exam".equalsIgnoreCase(widgetType)) {
           providerClass = ExamWidgetProvider.class;
+        } else if ("photo".equalsIgnoreCase(widgetType)) {
+          providerClass = WidgetPhotoProvider.class;
         } else {
           providerClass = StudyWidgetProvider.class;
         }
@@ -538,13 +540,20 @@ public class MainActivity extends BridgeActivity {
         if (providerClass == FocusWidgetProvider.class) kindName = "focus";
         else if (providerClass == SubjectWidgetProvider.class) kindName = "subject";
         else if (providerClass == ExamWidgetProvider.class) kindName = "exam";
+        else if (providerClass == WidgetPhotoProvider.class) kindName = "photo";
         PendingIntent success = null;
         try {
           Intent cb = new Intent(MainActivity.this, WidgetPinReceiver.class).putExtra("kind", kindName);
           success = PendingIntent.getBroadcast(MainActivity.this, 9100 + Math.abs(kindName.hashCode() % 50), cb,
               PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         } catch (Throwable ignored) {}
-        return mgr.requestPinAppWidget(provider, null, success);
+        Bundle extras = null;
+        if (providerClass == WidgetPhotoProvider.class) {
+          extras = new Bundle();
+          extras.putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+              WidgetPhotoProvider.buildRemoteViews(MainActivity.this, -1, null));
+        }
+        return mgr.requestPinAppWidget(provider, extras, success);
       } catch (Throwable t) {
         return false;
       }
@@ -621,6 +630,7 @@ public class MainActivity extends BridgeActivity {
         if (changed) {
           WidgetEngine.updateAllAsync(MainActivity.this);
         }
+        WidgetPhotoProvider.updateAllAsync(MainActivity.this);
         return "applied";
       } catch (Throwable t) {
         return "error";
@@ -636,10 +646,16 @@ public class MainActivity extends BridgeActivity {
         applyTaskIcon("RJ Tracker", BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher));
         refreshTimerCard();
         WidgetEngine.updateAllAsync(MainActivity.this);
+        WidgetPhotoProvider.updateAllAsync(MainActivity.this);
         return "cleared";
       } catch (Throwable t) {
         return "error";
       }
+    }
+
+    @JavascriptInterface
+    public int getPhotoWidgetCount() {
+      return WidgetPhotoProvider.countPlaced(MainActivity.this);
     }
 
     @JavascriptInterface
@@ -717,6 +733,7 @@ public class MainActivity extends BridgeActivity {
             }
           } catch (IllegalArgumentException missing) { /* design not in this build */ }
         }
+        WidgetPhotoProvider.updateAllAsync(MainActivity.this);
         return "applied";
       } catch (Throwable t) {
         return "error";

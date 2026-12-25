@@ -94,6 +94,7 @@ test('Custom gallery app icon works end-to-end across web settings, TopHeader, W
   for (const sym of [
     'rj-app-custom-photo-v1', '12 * 1024 * 1024', 'getSavedCustomPhoto',
     'clearSavedCustomPhoto', 'useSavedCustomPhoto', 'canPinCustomShortcut', 'pinCustomShortcut',
+    'canPinPhotoWidget', 'requestPinPhotoWidget', 'getPhotoWidgetCount',
   ]) {
     assert.ok(appIconTs.includes(sym), `appIcon.ts missing ${sym}`);
   }
@@ -102,6 +103,14 @@ test('Custom gallery app icon works end-to-end across web settings, TopHeader, W
   assert.match(panel, /__custom__/);
   assert.match(panel, /accept="image\/\*"/);
   assert.match(panel, /My Photo/);
+  assert.match(panel, /requestPinPhotoWidget/);
+
+  const photoLayout = read('android-res/layout/rj_widget_photo_icon.xml');
+  assertRemoteViewsSafe(photoLayout, 'rj_widget_photo_icon.xml');
+  assert.ok(photoLayout.includes('@+id/rjw_photo_img'));
+  assert.ok(fs.existsSync(path.join(root, 'android-res/xml/rj_photo_widget_info.xml')));
+  assert.ok(read('android-res/java/WidgetPhotoProvider.java').includes('shapeSquircleBitmap'));
+  assert.ok(read('scripts/android-prepare.sh').includes('WidgetPhotoProvider'));
 
   const topHeader = read('src/components/layout/TopHeader.tsx');
   assert.match(topHeader, /suppressCustom=\{Boolean\(customIcon\?\.preset\)\s*&&\s*logoDuplicatesAvatar\}/);
@@ -115,4 +124,6 @@ test('Custom gallery app icon works end-to-end across web settings, TopHeader, W
   assert.match(mainActivity, /setCustomIconMeta\(/);
   assert.match(mainActivity, /canPinCustomShortcut\(/);
   assert.match(mainActivity, /pinCustomShortcut\(/);
+  assert.match(mainActivity, /getPhotoWidgetCount\(/);
+  assert.match(mainActivity, /WidgetPhotoProvider\.updateAllAsync/);
 });
