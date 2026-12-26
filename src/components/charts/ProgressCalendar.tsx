@@ -632,7 +632,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                                       : 'text-[15px] sm:text-[17px] font-bold text-foreground/45'
                         }`}>{cd.day}</span>
                         {isToday && (
-                          <span className={`text-[7px] font-black uppercase tracking-wider leading-none mt-0.5 px-1 py-[1px] rounded-sm ${
+                          <span className={`text-[10px] font-bold leading-none mt-0.5 px-1 py-[1px] rounded-sm ${
                             isSelected ? 'bg-primary-foreground/22 text-primary-foreground' : 'bg-primary/15 text-primary'
                           }`}>
                             Today

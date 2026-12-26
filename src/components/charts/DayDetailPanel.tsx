@@ -288,7 +288,7 @@ export default function DayDetailPanel({
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <FitText as="h3" max={17} min={12} className="font-bold text-foreground tracking-tight leading-tight" title={dateLabel}>{dateLabel}</FitText>
-                <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full ${isToday ? 'bg-primary text-primary-foreground' : 'bg-primary/15 text-primary border border-primary/25'}`}>
+                <span className={`text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full ${isToday ? 'bg-primary text-primary-foreground' : 'bg-primary/15 text-primary border border-primary/25'}`}>
                   {isToday ? 'Today · Active' : 'Selected'}
                 </span>
               </div>

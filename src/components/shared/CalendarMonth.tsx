@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import type { DailyLog, Subject, StudyGoals, DbStudySession } from '../../types';
 import type { TodoItem } from '../../hooks/useTodos';
-import { formatCalendarRoundedHours, formatDate, formatStudyHours, formatStudyTime, getEffectiveDayMinutes, getLocalDateStr } from '../../lib/utils';
+import { formatDate, formatStudyHours, formatStudyTime, getEffectiveDayMinutes, getLocalDateStr } from '../../lib/utils';
 import { useStreak, getActiveDates } from '../../hooks/useStreak';
 import { forEachRevisionCompletion } from '../../lib/topicActivity';
 import AnimatedStreakNumber from './AnimatedStreakNumber';
@@ -286,26 +286,26 @@ function CalendarDateCell({ day, dateStr, activity, isToday, isSelected, isStrea
       {/* Stats row */}
       <div className="flex flex-col items-center gap-[1px] mt-0.5">
         {topics > 0 && (
-          <span className={`text-[8px] font-bold font-mono leading-none px-1 py-[1px] rounded-sm ${
+          <span className={`text-[10px] font-bold font-mono leading-none px-1 py-[1px] rounded-sm ${
             isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'text-primary bg-primary/10'
           }`}>
             {topics} ✓
           </span>
         )}
         {hours > 0 && (
-          <span className={`text-[10px] font-extrabold font-mono leading-none ${
+          <span className={`text-[10px] font-bold font-mono leading-none ${
             isSelected ? 'text-primary-foreground' : 'text-secondary'
           }`}>
-            {formatCalendarRoundedHours(Math.round(hours * 60))}
+            {formatStudyTime(Math.round(hours * 60))}
           </span>
         )}
       </div>
 
       {/* Mood or streak — only show mood if manually set */}
       {moodEmoji ? (
-        <span className="text-[9px] leading-none">{moodEmoji}</span>
+        <span className="text-[10px] leading-none">{moodEmoji}</span>
       ) : isStreak && topics > 0 ? (
-        <span className="text-[8px] leading-none">🔥</span>
+        <span className="text-[10px] leading-none">🔥</span>
       ) : null}
 
       {/* Today indicator */}
