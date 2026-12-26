@@ -1,7 +1,7 @@
 import StreakRulesSettings from './StreakRulesSettings';
 import { useState, useMemo, useRef, useEffect, useCallback, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, X, ChevronDown, ChevronRight, CornerDownLeft } from 'lucide-react';
+import { Search, X, ChevronDown, ChevronRight, ArrowLeft, CornerDownLeft } from 'lucide-react';
 import { Input } from '@project/components/ui/input';
 import type { Subject, DailyLog, User, AppState, UserSettings, HistoryEntry, ExamConfig, TrashItem, Reminder, DbStudySession } from '../../types';
 import { getStats } from '../../lib/gamification';
@@ -108,7 +108,8 @@ export default function SettingsHub(props: SettingsHubProps) {
   }))), [categories]);
 
   const initial = initialSection ? LEGACY_SECTION[initialSection] : undefined;
-  const [openCat, setOpenCat] = useState<string | null>(initial?.cat ?? null);
+  const [activeCat, setActiveCat] = useState<string | null>(initial?.cat ?? null);
+  const [highlightedId, setHighlightedId] = useState<ItemId | null>(initial?.item ?? null);
   const [openItems, setOpenItems] = useState<Set<ItemId>>(() => {
     if (!initial) return new Set();
     if (initial.item) return new Set([initial.item]);
@@ -142,9 +143,27 @@ export default function SettingsHub(props: SettingsHubProps) {
   useEffect(() => { setActiveIdx(0); }, [deferredQuery]);
 
   /* ── navigation ── */
-  const [scrollTarget, setScrollTarget] = useState<{ id: ItemId; query: string } | null>(null);
+  const [scrollTarget, setScrollTarget] = useState<{ id: ItemId; query: string; nonce: number } | null>(null);
   const [dataTab, setDataTab] = useState<{ tab: DataHubTab; n: number }>({ tab: 'download', n: 0 });
-  const toggleCat = useCallback((id: string) => setOpenCat(prev => (prev === id ? null : id)), []);
+  const highlightTimerRef = useRef<number | null>(null);
+  useEffect(() => () => { if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current); }, []);
+
+  const enterCategory = useCallback((catId: string) => {
+    const cat = categories.find(c => c.id === catId);
+    setActiveCat(catId);
+    setHighlightedId(null);
+    if (cat) {
+      setOpenItems(new Set(cat.items.length <= 3 ? cat.items.map(i => i.id) : [cat.items[0].id]));
+    }
+    requestAnimationFrame(() => rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [categories]);
+
+  const leaveCategory = useCallback(() => {
+    setActiveCat(null);
+    setHighlightedId(null);
+    requestAnimationFrame(() => rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, []);
+
   const toggleItem = useCallback((id: ItemId) => setOpenItems(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; }), []);
 
   const goTo = useCallback((it: { id: ItemId; catId: string }, explicitQuery?: string) => {
@@ -155,23 +174,26 @@ export default function SettingsHub(props: SettingsHubProps) {
       const tab: DataHubTab = /trash|bin|delet|recover|empty/.test(q) ? 'trash' : /restor|import|reset|clear|merge|upload|json|file/.test(q) ? 'restore' : 'download';
       setDataTab(d => ({ tab, n: d.n + 1 }));
     }
-    setOpenCat(it.catId);
-    setOpenItems(prev => new Set(prev).add(it.id));
+    setActiveCat(it.catId);
+    setOpenItems(new Set([it.id]));
+    setHighlightedId(it.id);
+    if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = window.setTimeout(() => setHighlightedId(prev => (prev === it.id ? null : prev)), 3000);
     setQuery('');
     inputRef.current?.blur();
-    setScrollTarget({ id: it.id, query: activeQ });
+    setScrollTarget({ id: it.id, query: activeQ, nonce: Date.now() });
   }, [query]);
 
-  // After the target has rendered, scroll it into view, pulse it, and highlight every matched word inside it
+  // After the category view & target have rendered, scroll it into view, pulse it, and highlight matched words
   useEffect(() => {
     if (!scrollTarget) return;
-    scrollAndHighlightMatches({
+    const cancel = scrollAndHighlightMatches({
       targetSelector: `#setting-${scrollTarget.id}`,
       query: scrollTarget.query,
       expandClosedAccordions: true,
     });
-    const t = window.setTimeout(() => setScrollTarget(null), 50);
-    return () => window.clearTimeout(t);
+    const t = window.setTimeout(() => setScrollTarget(null), 120);
+    return () => { window.clearTimeout(t); cancel(); };
   }, [scrollTarget]);
 
   // Status chips (and Global Search) can open any setting sub-section directly with highlight
@@ -188,7 +210,7 @@ export default function SettingsHub(props: SettingsHubProps) {
   }, [searching]);
 
   // Deep-link on first mount
-  useEffect(() => { if (initial?.item) setScrollTarget({ id: initial.item, query: '' }); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { if (initial?.item) setScrollTarget({ id: initial.item, query: '', nonce: 1 }); /* eslint-disable-next-line */ }, []);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, Math.max(results.length - 1, 0))); }
@@ -273,7 +295,7 @@ export default function SettingsHub(props: SettingsHubProps) {
           {searchSlot === undefined ? searchInput : searchSlot ? createPortal(searchInput, searchSlot) : null}
         </div>
 
-        {!searching && (focused || !openCat) && (
+        {!searching && (focused || !activeCat) && (
           <div className="flex gap-1.5 flex-wrap mt-1.5 animate-fade-in">
             {SUGGESTIONS.map(s => (
               <button key={s} onMouseDown={e => e.preventDefault()} onClick={() => { setQuery(s); inputRef.current?.focus(); }}
@@ -298,15 +320,15 @@ export default function SettingsHub(props: SettingsHubProps) {
                 return (
                   <button key={r.id} role="option" aria-selected={active} onClick={() => goTo(r)} onMouseEnter={() => setActiveIdx(i)}
                     className={`w-full flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-[background-color,border-color,transform] duration-100 active:scale-[0.99] ${
-                      active ? 'border-primary/45 bg-primary/8' : 'border-border/15 bg-card/25 hover:bg-card/50'
+                      active ? 'border-primary/45 bg-primary/8' : 'border-border/20 bg-card/55 hover:bg-card/80'
                     }`}>
-                    <span className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/15 flex items-center justify-center text-lg shrink-0">{r.icon}</span>
+                    <span className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/15 flex items-center justify-center text-lg shrink-0">{r.icon}</span>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[13px] font-bold text-foreground truncate"><HighlightText text={r.title} query={deferredQuery} /></span>
-                      <span className="block text-[10px] font-semibold text-primary/80 mt-0.5">{r.catTitle}</span>
-                      <span className="block text-[11px] text-muted-foreground mt-0.5 line-clamp-2"><HighlightText text={r.description} query={deferredQuery} /></span>
+                      <span className="block text-[13.5px] font-bold text-foreground truncate"><HighlightText text={r.title} query={deferredQuery} /></span>
+                      <span className="block text-[10px] font-bold text-primary mt-0.5">{r.catTitle}</span>
+                      <span className="block text-[11.5px] text-muted-foreground mt-0.5 line-clamp-2"><HighlightText text={r.description} query={deferredQuery} /></span>
                     </span>
-                    {active ? <CornerDownLeft className="w-4 h-4 text-primary shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground/50 shrink-0" />}
+                    {active ? <CornerDownLeft className="w-4 h-4 text-primary shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground/60 shrink-0" />}
                   </button>
                 );
               })}
@@ -321,8 +343,70 @@ export default function SettingsHub(props: SettingsHubProps) {
             )
           )}
         </div>
-      ) : (
-        /* ── Category browser ── */
+      ) : activeCat ? (() => {
+        const cat = categories.find(c => c.id === activeCat);
+        if (!cat) return null;
+        return (
+          <div className="space-y-3 animate-fade-in">
+            {/* ── Category Sub-View Back Header ── */}
+            <div className="flex items-center gap-3 rounded-2xl border border-primary/20 bg-card/75 px-3.5 py-3 shadow-sm">
+              <button
+                type="button"
+                onClick={leaveCategory}
+                aria-label="Back to all settings categories"
+                className="w-9 h-9 rounded-xl bg-background/80 border border-border/25 flex items-center justify-center text-foreground hover:bg-muted/30 active:scale-90 transition-all shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <span className="w-10 h-10 rounded-xl bg-primary/12 border border-primary/20 flex items-center justify-center text-xl shrink-0">{cat.icon}</span>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-[16px] font-black text-foreground tracking-tight truncate">{cat.title}</h2>
+                <p className="text-[11px] text-muted-foreground line-clamp-1">{cat.subtitle}</p>
+              </div>
+            </div>
+
+            {/* ── Settings items inside the active Category ── */}
+            <div className="space-y-2.5">
+              {cat.items.map(item => {
+                const itemOpen = openItems.has(item.id);
+                const isTarget = highlightedId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    id={`setting-${item.id}`}
+                    style={{ scrollMarginTop: 'calc(var(--settings-header-h, 56px) + 76px)' }}
+                    className={`rounded-2xl border overflow-hidden transition-all ${
+                      isTarget
+                        ? 'border-primary/60 bg-primary/[0.04] ring-2 ring-primary/30 shadow-md'
+                        : 'border-border/20 bg-card/65 shadow-sm'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleItem(item.id)}
+                      aria-expanded={itemOpen}
+                      className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-muted/10 active:bg-muted/15 transition-colors"
+                    >
+                      <span className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/15 flex items-center justify-center text-base shrink-0">{item.icon}</span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[14px] font-bold text-foreground leading-snug">{item.title}</span>
+                        <span className="block text-[11.5px] text-muted-foreground mt-0.5 line-clamp-2">{item.description}</span>
+                      </span>
+                      <ChevronDown className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200 ${itemOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {itemOpen && (
+                      <div className="px-4 pb-4 pt-3 border-t border-border/15 animate-fade-in">
+                        {renderItem(item.id)}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })() : (
+        /* ── Clean Single-Level Category List (Reference Layout) ── */
         <div className="space-y-4">
           {GROUPS.map(g => {
             const cats = categories.filter(c => c.group === g.id);
@@ -332,54 +416,30 @@ export default function SettingsHub(props: SettingsHubProps) {
                 <p className="flex items-center gap-2 px-1 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/70">
                   {g.label}<span className="h-px flex-1 bg-border/20" />
                 </p>
-                {cats.map(cat => {
-            const open = openCat === cat.id;
-            const badge = catBadge(cat.id);
-            return (
-              <section key={cat.id} className={`rounded-2xl border overflow-hidden transition-colors ${open ? 'border-primary/35 bg-card/55 shadow-sm' : 'border-border/20 bg-card/35'}`}>
-                <button onClick={() => toggleCat(cat.id)} aria-expanded={open}
-                  className="w-full flex items-center gap-3 p-3.5 text-left hover:bg-muted/5 active:bg-muted/10 transition-colors">
-                  <span className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary/15 to-accent/10 border border-primary/15 flex items-center justify-center text-[22px] shrink-0">{cat.icon}</span>
-                  <span className="flex-1 min-w-0">
-                    <span className="flex items-center gap-2">
-                      <span className="text-[15px] font-extrabold tracking-tight text-foreground truncate">{cat.title}</span>
-                      {badge && <span className="min-w-5 h-5 px-1 rounded-full bg-destructive text-[9px] text-destructive-foreground font-bold flex items-center justify-center">{badge}</span>}
-                    </span>
-                    <span className="block text-[11px] text-muted-foreground mt-0.5 truncate">{cat.subtitle}</span>
-                  </span>
-                  <span className="text-[10px] font-mono font-bold text-muted-foreground/70 px-1.5 py-0.5 rounded-md bg-muted/25 shrink-0" title={`${cat.items.length} settings`}>{cat.items.length}</span>
-                  <ChevronDown className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-                </button>
-
-                {open && (
-                  <div className="mx-3.5 mb-3 ml-[34px] pl-3 border-l-2 border-primary/25 space-y-1.5 animate-fade-in">
-                    {cat.items.map(item => {
-                      const itemOpen = openItems.has(item.id);
-                      return (
-                        <div key={item.id} id={`setting-${item.id}`} style={{ scrollMarginTop: 'calc(var(--settings-header-h, 56px) + 76px)' }}
-                          className="relative rounded-xl border border-border/10 bg-background/50 overflow-hidden before:absolute before:-left-3 before:top-6 before:w-3 before:h-0.5 before:bg-primary/25 before:content-['']">
-                          <button onClick={() => toggleItem(item.id)} aria-expanded={itemOpen}
-                            className="w-full flex items-center gap-2.5 px-2.5 py-2.5 text-left hover:bg-muted/5 active:bg-muted/10 transition-colors">
-                            <span className="text-base w-6 text-center shrink-0">{item.icon}</span>
-                            <span className="flex-1 min-w-0">
-                              <span className="block text-[12.5px] font-semibold text-foreground">{item.title}</span>
-                              <span className="block text-[10px] text-muted-foreground mt-0.5 line-clamp-1">{item.description}</span>
-                            </span>
-                            {itemOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
-                          </button>
-                          {itemOpen && (
-                            <div className="px-3.5 pb-4 pt-3 border-t border-border/10 animate-fade-in">
-                              {renderItem(item.id)}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            );
-                })}
+                <div className="space-y-2">
+                  {cats.map(cat => {
+                    const badge = catBadge(cat.id);
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => enterCategory(cat.id)}
+                        data-testid={`settings-cat-${cat.id}`}
+                        className="w-full flex items-center gap-3.5 rounded-2xl border border-border/20 bg-card/75 hover:bg-card hover:border-primary/30 p-3.5 text-left transition-all active:scale-[0.99] shadow-sm"
+                      >
+                        <span className="w-11 h-11 rounded-xl bg-primary/12 border border-primary/18 flex items-center justify-center text-[22px] shrink-0">{cat.icon}</span>
+                        <span className="flex-1 min-w-0">
+                          <span className="flex items-center gap-2">
+                            <span className="text-[15px] font-extrabold tracking-tight text-foreground truncate">{cat.title}</span>
+                            {badge && <span className="min-w-5 h-5 px-1.5 rounded-full bg-destructive text-[10px] text-destructive-foreground font-bold flex items-center justify-center">{badge}</span>}
+                          </span>
+                          <span className="block text-[12px] text-muted-foreground mt-0.5 line-clamp-2 leading-snug">{cat.subtitle}</span>
+                        </span>
+                        <ChevronRight className="w-4.5 h-4.5 text-muted-foreground/70 shrink-0" />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}

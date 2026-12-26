@@ -121,7 +121,11 @@ const Row = memo(function Row({ topic, index, total, isSelected, isMoveTarget, m
             )}
             <div className="flex items-center gap-1 mt-1 flex-wrap" onClick={e => e.stopPropagation()}>
               <button aria-label="Cycle status" className="w-6 h-6 -ml-1 flex items-center justify-center text-[11px] active:scale-75 transition-transform"
-                onClick={() => { const m: Record<string, TopicStatus> = { incomplete: 'in_process', in_process: 'complete', complete: 'incomplete' }; onUpdate(topic.id, { status: m[topic.status] || 'incomplete' }); navigator.vibrate?.(10); }}>
+                onClick={() => {
+                  const m: Record<string, TopicStatus> = { incomplete: 'in_process', in_process: 'complete', complete: 'incomplete' };
+                  onUpdate(topic.id, { status: m[topic.status] || 'incomplete' });
+                  navigator.vibrate?.(10);
+                }}>
                 {statusEmoji}
               </button>
               <button aria-label="Cycle difficulty" className="w-6 h-6 flex items-center justify-center active:scale-75 transition-transform"

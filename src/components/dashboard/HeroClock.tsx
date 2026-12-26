@@ -346,12 +346,7 @@ export default function HeroClock() {
         </AnimatePresence>
       </motion.div>
 
-      {/* Mode indicator */}
-      <div className="absolute bottom-2 right-3 z-20">
-        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-          {CLOCK_LABEL[style]} · tap to change
-        </span>
-      </div>
+      {/* Mode indicator omitted intentionally so date remains unobstructed */}
     </motion.div>
   );
 }

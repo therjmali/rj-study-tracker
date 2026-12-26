@@ -161,6 +161,15 @@ export function scrollAndHighlightMatches({
 
   let cancelled = false;
   let attempts = 0;
+  let settleTimer: number | null = null;
+
+  const centerTarget = (el: HTMLElement, behavior: ScrollBehavior) => {
+    try {
+      el.scrollIntoView({ behavior, block: 'center' });
+    } catch {
+      el.scrollIntoView();
+    }
+  };
 
   const run = () => {
     if (cancelled) return;
@@ -168,9 +177,9 @@ export function scrollAndHighlightMatches({
       ? (document.querySelector(targetSelector) as HTMLElement | null)
       : root;
 
-    if (!target) {
+    if (!target || target.getBoundingClientRect().height === 0) {
       attempts++;
-      if (attempts < 18) {
+      if (attempts < 24) {
         window.setTimeout(() => requestAnimationFrame(run), 45);
       }
       return;
@@ -182,17 +191,24 @@ export function scrollAndHighlightMatches({
 
     const firstMark = applyMarksInsideContainer(target, query);
     const scrollTarget = firstMark || target;
-    try {
-      scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch {
-      scrollTarget.scrollIntoView();
-    }
+    centerTarget(scrollTarget, 'smooth');
+
+    // Mobile virtual keyboard dismissal & lazy sub-panels shift height ~180–260ms after blur;
+    // re-center once if the target drifted out of the visible viewport band.
+    settleTimer = window.setTimeout(() => {
+      if (cancelled || !document.body.contains(scrollTarget)) return;
+      const rect = scrollTarget.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      if (rect.top < 80 || rect.bottom > vh - 72) {
+        centerTarget(scrollTarget, 'smooth');
+      }
+    }, 240);
 
     if (flashClass) {
       target.classList.remove(flashClass);
       void target.offsetWidth;
       target.classList.add(flashClass);
-      window.setTimeout(() => target.classList.remove(flashClass), 1800);
+      window.setTimeout(() => target.classList.remove(flashClass), 2000);
     }
 
     if (durationMs > 0) {
@@ -203,6 +219,7 @@ export function scrollAndHighlightMatches({
   requestAnimationFrame(() => requestAnimationFrame(run));
   return () => {
     cancelled = true;
+    if (settleTimer !== null) window.clearTimeout(settleTimer);
     clearDomSearchHighlights();
   };
 }

@@ -58,6 +58,23 @@ function ClockFace({ stopwatch, accent }: { stopwatch: boolean; accent: boolean 
   );
 }
 
+const fmtClockAt = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+function TimerStartStamp({ stopwatch, visible }: { stopwatch: boolean; visible: boolean }) {
+  const { timeLeft, swTime } = useTimerTick();
+  const { state: timer } = useTimer();
+  if (!visible) return null;
+  const elapsed = stopwatch ? swTime : Math.max(0, (!timer.cycle || timer.phase === 'focus' ? timer.focusDuration * 60 : 0) - timeLeft);
+  const startedMs = timer.sessionStartedAt || (elapsed > 0 ? Date.now() - elapsed * 1000 : 0);
+  if (!startedMs) return null;
+  return (
+    <p className="text-center text-xs font-semibold text-muted-foreground font-mono -mt-1">
+      Started at {fmtClockAt(startedMs)}
+      {!stopwatch && timer.active ? ` · Ends at ${fmtClockAt(Date.now() + timeLeft * 1000)}` : ''}
+    </p>
+  );
+}
+
 function SaveButton({ stopwatch, enabled, onSave }: { stopwatch: boolean; enabled: boolean; onSave: () => void }) {
   const { timeLeft, swTime } = useTimerTick();
   const { state: timer } = useTimer();
@@ -205,6 +222,7 @@ export default function StudyTimerPanel({ target, onBeforeSave, onOpenFull, hint
       )}
 
       <ClockFace stopwatch={stopwatch} accent={busy && isThis} />
+      <TimerStartStamp stopwatch={stopwatch} visible={busy && isThis && !isBreak} />
 
       {timer.cycle && !stopwatch && (
         <p className="text-center text-xs font-bold text-muted-foreground -mt-1">

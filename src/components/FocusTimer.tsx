@@ -113,11 +113,13 @@ export default function FocusTimer({ settings, subjects = [], initialSubjectId, 
   const canSave = !isBreak && elapsedSec >= 30 && locked;
   const saveMinutes = Math.max(1, Math.round(elapsedSec / 60));
 
+  const detectedStartMs = timer.sessionStartedAt || (elapsedSec > 0 ? Date.now() - elapsedSec * 1000 : 0);
+  const startLabel = detectedStartMs ? `Started at ${atClock(detectedStartMs)}` : '';
   const statusLine = timer.active
     ? (isStopwatch
-      ? (timer.sessionStartedAt ? `Started at ${atClock(timer.sessionStartedAt)}` : 'Running')
-      : `Ends at ${atClock(Date.now() + timeLeft * 1000)}`)
-    : timer.hasProgress ? 'Paused'
+      ? (startLabel || 'Running')
+      : `${startLabel ? `${startLabel} · ` : ''}Ends at ${atClock(Date.now() + timeLeft * 1000)}`)
+    : timer.hasProgress ? (startLabel ? `Paused · ${startLabel}` : 'Paused')
     : isCycle ? 'Focus blocks with automatic breaks'
     : TIMER_MODES.find(m => m.id === timer.appMode)?.hint ?? '';
 

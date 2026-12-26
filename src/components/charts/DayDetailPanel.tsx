@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import {
   BookOpen, ListChecks, Plus,
   Sparkles, SmilePlus, Save, StickyNote,
-  CalendarDays, X, Timer, Check, ChevronLeft, ChevronRight,
+  CalendarCheck, CalendarDays, X, Timer, Check, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { toast } from 'sonner';
@@ -243,12 +243,7 @@ export default function DayDetailPanel({
 
   const dateLabel = (() => {
     const d = new Date(selectedDate + 'T12:00:00');
-    const dayName = d.toLocaleDateString('en-GB', { weekday: 'long' });
-    const dateStr = formatDate(selectedDate);
-    const isToday = selectedDate === today;
-    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
-    const isYesterday = selectedDate === getLocalDateStr(yesterday);
-    return isToday ? 'Today' : isYesterday ? 'Yesterday' : `${dayName}, ${dateStr}`;
+    return d.toLocaleDateString('en-GB', { weekday: 'long' });
   })();
 
   const hasAnyData = topicCount > 0 || manualSessions.length > 0 || effMins > 0 || dateTodos.length > 0;
@@ -279,35 +274,32 @@ export default function DayDetailPanel({
                 <ChevronLeft className="w-4 h-4 text-muted-foreground" />
               </button>
             )}
-            <div className={`shrink-0 w-14 rounded-2xl overflow-hidden border text-center shadow-sm ${isToday ? 'border-primary/40 bg-primary text-primary-foreground' : 'border-primary/25 bg-card text-foreground'}`}>
-              <p className={`text-[10px] font-black uppercase tracking-wider py-0.5 ${isToday ? 'bg-black/15 text-primary-foreground' : 'bg-primary/12 text-primary'}`}>
+            <div className="shrink-0 w-14 rounded-2xl overflow-hidden border border-indigo-500/45 bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white text-center shadow-sm">
+              <p className="text-[10px] font-black uppercase tracking-wider py-0.5 bg-black/20 text-white/95">
                 {d.toLocaleDateString('en-GB', { month: 'short' })}
               </p>
               <p className="text-2xl font-black font-display-digit leading-none py-1.5">{d.getDate()}</p>
             </div>
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <FitText as="h3" max={17} min={12} className="font-bold text-foreground tracking-tight leading-tight" title={dateLabel}>{dateLabel}</FitText>
-                <span className={`text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full ${isToday ? 'bg-primary text-primary-foreground' : 'bg-primary/15 text-primary border border-primary/25'}`}>
-                  {isToday ? 'Today · Active' : 'Selected'}
-                </span>
-              </div>
+              <FitText as="h3" max={18} min={13} className="font-bold text-foreground tracking-tight leading-tight" title={dateLabel}>
+                {dateLabel}
+              </FitText>
               <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                <span className="text-xs font-mono font-bold text-primary/90 tabular-nums">{formatDate(selectedDate)}</span>
-                <span className="text-[11px] text-muted-foreground font-semibold truncate">
-                  {d.toLocaleDateString('en-GB', { weekday: 'long' })}{isFuture ? ' · upcoming' : ''}
-                </span>
-                {!isToday && onChangeDate && (
-                  <button
-                    type="button"
-                    onClick={() => { onChangeDate(today); navigator.vibrate?.(6); }}
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/12 text-primary border border-primary/25 hover:bg-primary/20 transition-colors"
-                  >
-                    Today
-                  </button>
-                )}
+                <span className="text-xs font-mono font-bold text-primary tabular-nums">{formatDate(selectedDate)}</span>
+                {isFuture && <span className="text-xs text-muted-foreground font-semibold">· upcoming</span>}
               </div>
             </div>
+            {!isToday && onChangeDate && (
+              <button
+                type="button"
+                onClick={() => { onChangeDate(today); navigator.vibrate?.(6); }}
+                aria-label="Jump to today"
+                title="Jump to today"
+                className="w-9 h-9 shrink-0 rounded-xl bg-indigo-500/12 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400 active:scale-90 transition-transform"
+              >
+                <CalendarCheck className="w-4 h-4" />
+              </button>
+            )}
             {onChangeDate && (
               <button type="button" onClick={() => shiftDay(1)} aria-label="Next day"
                 className="w-10 h-10 shrink-0 rounded-xl bg-background/60 border border-border/15 flex items-center justify-center active:scale-90 transition-transform">

@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.0.0 — Category Settings Navigation, Search Redirect Precision, Auto-Start Timer & Studying Auto-Date
+
+**⚙️ Single-Level Category Settings & Working Search Redirect (`SettingsHub.tsx`, `domHighlight.ts`)**
+- Redesigned **Profile & Settings** around a clean top-level category list (icon badge, title, description, chevron `>`) that drills cleanly into a dedicated Category Detail view with a Back button—eliminating cramped multi-level accordions.
+- Fixed Settings Search and Global Search redirection so tapping any result opens its category page, expands the target card, re-centers cleanly after mobile keyboard dismissal, pulses a focus ring, and highlights matched terms.
+
+**⏱️ Focus & Stopwatch Auto Start-Time Detection + Topic Studying Auto-Date (`useGlobalTimer.ts`, `App.tsx`, `FocusTimer.tsx`, `StudyTimerPanel.tsx`, `TopicDetailSheet.tsx`, `AddStudyTimeForm.tsx`, `BulkUnitEditor.tsx`, `ReorderPanel.tsx`)**
+- Focus Countdown and Stopwatch now record and display auto-detected session start times (`Started at …` live banner during active & paused sessions, plus `time` stamped directly onto topic `timeEntries`), and logging manual calendar time derives the start clock accurately.
+- Marking any topic **Studying** (`in_process`) — or completing a live timer session on an unstarted topic — now automatically stamps today's start date (`DD/MM/YYYY`) and updates the syllabus status row.
+
+**📅 Calendar Selection Contrast & Unobstructed Hero Clock (`ProgressCalendar.tsx`, `CalendarMonth.tsx`, `DayDetailPanel.tsx`, `HeroClock.tsx`)**
+- Removed `"Today"` / `"TODAY · ACTIVE"` / `"SELECTED"` text pill clutter and fixed duplicated weekday/date headers in Day Inspector.
+- Styled the selected date tile and mini-calendar date box with a distinct contrasting cobalt-indigo palette clearly differentiated from study heatmap tiles, and removed the floating `tap to change` overlay from `HeroClock` so the date remains completely clear.
+
 ## 25.2.0 — Landscape Split Calendar, Big Date Boxes, Rounded Calendar Hours & DD/MM/YYYY Consistency
 
 **📅 Responsive Landscape Calendar & Unmistakable Active Selection (`ProgressCalendar.tsx`, `DayDetailPanel.tsx`, `CalendarMonth.tsx`, `index.css`)**

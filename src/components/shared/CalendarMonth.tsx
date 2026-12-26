@@ -261,11 +261,13 @@ function CalendarDateCell({ day, dateStr, activity, isToday, isSelected, isStrea
   return (
     <button
       onClick={onClick}
+      aria-pressed={isSelected}
+      aria-label={`${formatDate(dateStr)}${isToday ? ', Today' : ''}${hours > 0 ? `, ${formatStudyTime(Math.round(hours * 60))}` : ''}`}
       className={`
         relative rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all duration-200
         rj-cal-day py-1.5
         ${isSelected
-          ? 'bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground shadow-lg shadow-primary/25 ring-[3px] ring-primary/45 ring-offset-2 ring-offset-card scale-[1.03] z-20'
+          ? 'bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 ring-[3px] ring-indigo-500/45 ring-offset-2 ring-offset-card scale-[1.03] z-20'
           : isToday
             ? 'ring-2 ring-primary bg-primary/12 shadow-sm z-10'
             : hasActivity ? intensityBg : 'hover:bg-muted/20'}
@@ -276,7 +278,7 @@ function CalendarDateCell({ day, dateStr, activity, isToday, isSelected, isStrea
     >
       {/* Day Number */}
       <span className={`cal-date-num text-[17px] leading-none font-black ${
-        isSelected ? 'text-primary-foreground' :
+        isSelected ? 'text-white' :
         isToday ? 'text-primary' :
         hasActivity ? 'text-foreground' : 'text-foreground/45'
       }`}>
@@ -287,14 +289,14 @@ function CalendarDateCell({ day, dateStr, activity, isToday, isSelected, isStrea
       <div className="flex flex-col items-center gap-[1px] mt-0.5">
         {topics > 0 && (
           <span className={`text-[10px] font-bold font-mono leading-none px-1 py-[1px] rounded-sm ${
-            isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'text-primary bg-primary/10'
+            isSelected ? 'bg-white/20 text-white' : 'text-primary bg-primary/10'
           }`}>
             {topics} ✓
           </span>
         )}
         {hours > 0 && (
           <span className={`text-[10px] font-bold font-mono leading-none ${
-            isSelected ? 'text-primary-foreground' : 'text-secondary'
+            isSelected ? 'text-white' : 'text-secondary'
           }`}>
             {formatStudyTime(Math.round(hours * 60))}
           </span>
@@ -309,8 +311,8 @@ function CalendarDateCell({ day, dateStr, activity, isToday, isSelected, isStrea
       ) : null}
 
       {/* Today indicator */}
-      {isToday && (
-        <div className={`w-3.5 h-[2px] rounded-full ${isSelected ? 'bg-primary-foreground/90' : 'bg-primary'}`} />
+      {(isToday || isSelected) && (
+        <div className={`w-3.5 h-[2px] rounded-full ${isSelected ? 'bg-white/90' : 'bg-primary'}`} />
       )}
     </button>
   );

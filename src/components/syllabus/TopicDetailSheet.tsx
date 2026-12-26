@@ -342,7 +342,7 @@ export default function TopicDetailSheet({ open, onClose, topic, onSave, onDelet
         const entrySum = prevEntries.reduce((a, e) => a + e.minutes, 0);
         const delta = d.timeSpent - entrySum;
         const newEntries = delta > 0 ? [...prevEntries, { date: todayStr, minutes: delta, status: 'in_process' as TopicStatus }] : prevEntries;
-        return { ...d, status, completed: false, completedTime: undefined, timeEntries: newEntries };
+        return { ...d, status, completed: false, completedDate: d.completedDate || todayStr, completedTime: undefined, timeEntries: newEntries };
       });
       setShowDatePicker(true);
     } else {

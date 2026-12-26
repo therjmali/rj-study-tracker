@@ -1387,16 +1387,22 @@ function AppInner() {
         const prevTopic = prev.subjects.find(s => s.id === subjectId)?.units.find(u => u.id === unitId)?.subTopics.find(t => t.id === topicId);
         const isRevision = prevTopic?.completed || prevTopic?.status === 'complete';
         const timerMode = modeTag;
+        const startTimeStr = hhmm(sessionStart);
+        const nextStatus = (isRevision ? 'complete' : (prevTopic?.status === 'incomplete' ? 'in_process' : (prevTopic?.status || 'in_process'))) as import('./types').TopicStatus;
+        const nextCompletedDate = prevTopic?.completedDate || (nextStatus === 'in_process' ? today : undefined);
         const newEntry = {
           date: today,
           minutes,
-          status: (isRevision ? 'complete' : (prevTopic?.status || 'in_process')) as import('./types').TopicStatus,
+          time: startTimeStr,
+          status: nextStatus,
           note: [isRevision ? `[Revision ${timerMode}] ${minutes}min` : `[${timerMode}] ${minutes}min`, data.note].filter(Boolean).join(' — '),
         };
         const subjects = prev.subjects.map(s => s.id !== subjectId ? s : {
           ...s, units: s.units.map(u => u.id !== unitId ? u : {
             ...u, subTopics: u.subTopics.map(t => t.id !== topicId ? t : {
               ...t,
+              status: nextStatus,
+              ...(nextCompletedDate ? { completedDate: nextCompletedDate } : {}),
               timeSpent: t.timeSpent + minutes,
               timeEntries: [...(t.timeEntries || []), newEntry],
             })
@@ -1404,6 +1410,8 @@ function AppInner() {
         });
         if (prevTopic) {
           saveTopicToCloud(topicId, {
+            ...(prevTopic.status !== nextStatus ? { status: nextStatus } : {}),
+            ...(nextCompletedDate && !prevTopic.completedDate ? { completedDate: nextCompletedDate } : {}),
             timeSpent: prevTopic.timeSpent + minutes,
             timeEntries: [...(prevTopic.timeEntries || []), newEntry],
           });

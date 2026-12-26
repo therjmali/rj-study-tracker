@@ -586,11 +586,12 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                       onClick={() => handleDateClick(cd)}
                       aria-current={isSelected ? 'date' : undefined}
                       aria-pressed={isSelected}
+                      aria-label={`${formatDate(dateStr)}${isToday ? ', Today' : ''}${isSelected ? ', Selected' : ''}${effectiveMins > 0 ? `, ${formatStudyTime(effectiveMins)}` : ''}`}
                       data-selected={isSelected ? 'true' : undefined}
                       title={`${formatDate(dateStr)}${effectiveMins > 0 ? ` · ${formatStudyTime(effectiveMins)}` : ''}`}
                       className={`rj-cal-day relative rounded-xl sm:rounded-2xl flex flex-col items-center justify-between py-1.5 px-0.5 transition-all duration-200 cursor-pointer active:scale-95 overflow-hidden
                         ${isSelected && !isRangeEdge
-                          ? 'bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground shadow-lg shadow-primary/25 ring-[3px] ring-primary/45 ring-offset-2 ring-offset-card scale-[1.03] z-20'
+                          ? 'bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 ring-[3px] ring-indigo-500/45 ring-offset-2 ring-offset-card scale-[1.03] z-20'
                           : isAdjacentMonth
                             ? (adjIntensity > 0 ? 'bg-primary/5 opacity-60' : 'bg-muted/5 opacity-55')
                             : (isExamDate ? '' : intensityColors[intensity])}
@@ -605,20 +606,20 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                       {examBg?.backgroundImage && (
                         <>
                           <img src={examBg.backgroundImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none" />
-                          <div className={`absolute inset-0 pointer-events-none ${isSelected ? 'bg-primary/70' : 'bg-background/40'}`} />
+                          <div className={`absolute inset-0 pointer-events-none ${isSelected ? 'bg-indigo-700/75' : 'bg-background/40'}`} />
                         </>
                       )}
                       {examBg?.iconUrl && !examBg.backgroundImage && (
                         <>
                           <img src={examBg.iconUrl} alt="" className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none" />
-                          <div className={`absolute inset-0 pointer-events-none ${isSelected ? 'bg-primary/70' : 'bg-background/50'}`} />
+                          <div className={`absolute inset-0 pointer-events-none ${isSelected ? 'bg-indigo-700/75' : 'bg-background/50'}`} />
                         </>
                       )}
 
                       <div className="relative z-10 flex flex-col items-center">
                         <span className={`font-display-digit leading-none ${
                           isSelected
-                            ? 'text-[17px] sm:text-[19px] font-black text-primary-foreground'
+                            ? 'text-[17px] sm:text-[19px] font-black text-white'
                             : isAdjacentMonth
                               ? 'text-xs sm:text-sm font-semibold text-foreground/25'
                               : isToday
@@ -631,19 +632,15 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                                       ? 'text-[16px] sm:text-[18px] font-extrabold text-foreground'
                                       : 'text-[15px] sm:text-[17px] font-bold text-foreground/45'
                         }`}>{cd.day}</span>
-                        {isToday && (
-                          <span className={`text-[10px] font-bold leading-none mt-0.5 px-1 py-[1px] rounded-sm ${
-                            isSelected ? 'bg-primary-foreground/22 text-primary-foreground' : 'bg-primary/15 text-primary'
-                          }`}>
-                            Today
-                          </span>
+                        {isToday && !isSelected && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary mt-1" aria-hidden="true" />
                         )}
                       </div>
 
                       {effectiveMins > 0 && (
                         <span className={`relative z-10 text-[10px] sm:text-[11px] font-extrabold font-mono leading-none mt-0.5 px-1.5 py-[2px] rounded-md ${
                           isSelected
-                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            ? 'bg-white/20 text-white'
                             : isAdjacentMonth
                               ? 'text-muted-foreground'
                               : intensity >= 3
@@ -663,7 +660,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                             {data.topics.slice(0, 5).map((t, i) => (
                               <div
                                 key={i}
-                                className={`w-[4px] h-[4px] rounded-full ${isSelected ? 'ring-1 ring-primary-foreground/60' : ''}`}
+                                className={`w-[4px] h-[4px] rounded-full ${isSelected ? 'ring-1 ring-white/60' : ''}`}
                                 style={{ backgroundColor: isSelected ? '#ffffff' : t.subjectColor }}
                               />
                             ))}
@@ -672,7 +669,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                       </div>
 
                       {isSelected && (
-                        <div className="relative z-10 w-4 h-[3px] rounded-full bg-primary-foreground/90 mt-0.5" />
+                        <div className="relative z-10 w-4 h-[3px] rounded-full bg-white/90 mt-0.5" />
                       )}
 
                       {/* Exam date highlight */}

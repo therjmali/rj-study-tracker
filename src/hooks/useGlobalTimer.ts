@@ -450,20 +450,23 @@ export function useGlobalTimer(
             c.swElapsedMs = Math.max(0, at - c.swStartAt);
             c.swRunning = false;
           } else {
+            const freshStart = c.swElapsedMs <= 0;
             c.swStartAt = at - c.swElapsedMs;
             c.swRunning = true;
-            if (!c.sessionStartedAt) c.sessionStartedAt = at - c.swElapsedMs;
+            if (freshStart || !c.sessionStartedAt) c.sessionStartedAt = at - c.swElapsedMs;
           }
         } else if (c.cdRunning) {
           if (c.cdEndAt <= at) { finishCountdown(); return; }
           c.cdRemMs = Math.max(0, c.cdEndAt - at);
           c.cdRunning = false;
         } else {
-          if (c.cdRemMs <= 0) c.cdRemMs = phaseMs(c);
+          const totalPhaseMs = phaseMs(c);
+          if (c.cdRemMs <= 0) c.cdRemMs = totalPhaseMs;
+          const freshFocusStart = c.cdRemMs >= totalPhaseMs;
           c.cdEndAt = at + c.cdRemMs;
           c.cdRunning = true;
-          if (!c.sessionStartedAt && (!isCycleCore(c) || c.phase === 'focus')) {
-            c.sessionStartedAt = at - (phaseMs(c) - c.cdRemMs);
+          if ((!isCycleCore(c) || c.phase === 'focus') && (freshFocusStart || !c.sessionStartedAt)) {
+            c.sessionStartedAt = at - (totalPhaseMs - c.cdRemMs);
           }
         }
         commit();

@@ -68,3 +68,33 @@ test('ProgressCalendar, Graphs, Date math, and BottomNav safe-area regressions s
   const css = read('src/index.css');
   assert.match(css, /\.udv-float-nav\s*\{[\s\S]*env\(safe-area-inset-bottom/, 'UnitDetailView float nav clears BottomNav safe area');
 });
+
+test('v26.0.0 Studying auto-date, timer start time, calendar selection contrast, HeroClock & category settings stay fixed', () => {
+  const tds = read('src/components/syllabus/TopicDetailSheet.tsx');
+  assert.match(tds, /completedDate:\s*d\.completedDate\s*\|\|\s*todayStr/, 'Setting topic status to Studying auto-populates completedDate');
+
+  const appTsx = read('src/App.tsx');
+  assert.match(appTsx, /time:\s*startTimeStr/, 'Topic Focus/Stopwatch completion stamps time onto topic timeEntries');
+  assert.match(appTsx, /prevTopic\?\.status === 'incomplete' \? 'in_process'/, 'Logging live timer promotes unstarted topic to Studying with start date');
+
+  const focusTimer = read('src/components/FocusTimer.tsx');
+  const timerPanel = read('src/components/shared/StudyTimerPanel.tsx');
+  assert.match(focusTimer, /Started at \$\{atClock\(detectedStartMs\)\}/, 'Focus & Stopwatch display auto-detected start time');
+  assert.match(timerPanel, /Started at \{fmtClockAt\(startedMs\)\}/, 'Unified StudyTimerPanel shows live auto-detected start time');
+
+  const hero = read('src/components/dashboard/HeroClock.tsx');
+  assert.doesNotMatch(hero, /tap to change/i, 'HeroClock does not render floating hint over date display');
+
+  const cal = read('src/components/charts/ProgressCalendar.tsx');
+  const calMonth = read('src/components/shared/CalendarMonth.tsx');
+  const dayPanel = read('src/components/charts/DayDetailPanel.tsx');
+  assert.match(cal, /from-indigo-600/, 'Selected calendar cell uses a distinct contrasting color');
+  assert.match(calMonth, /from-indigo-600/, 'Monthly calendar selected cell uses contrasting color');
+  assert.doesNotMatch(cal, /isToday[\s\S]{0,220}>\s*Today\s*<\/span>/, 'Calendar day cells avoid noisy Today text badges');
+  assert.doesNotMatch(dayPanel, /Today · Active|'Selected'/, 'DayDetailPanel avoids redundant Today/Selected pill text');
+
+  const settingsHub = read('src/components/settings/SettingsHub.tsx');
+  assert.match(settingsHub, /enterCategory/, 'SettingsHub uses single-level category navigation cards');
+  assert.match(settingsHub, /leaveCategory/, 'SettingsHub sub-view provides Back button to category list');
+  assert.match(settingsHub, /settings-cat-/, 'SettingsHub exposes stable category card test ids');
+});

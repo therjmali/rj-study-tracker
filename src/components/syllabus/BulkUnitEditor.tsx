@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import FullPageSheet from '../shared/FullPageSheet';
 import ReorderPanel from './ReorderPanel';
 import type { Unit, SubTopic, TopicStatus } from '../../types';
-import { readableInk } from '../../lib/utils';
+import { getLocalDateStr, readableInk } from '../../lib/utils';
 import { matchesFields } from '../../lib/searchUtils';
 
 interface Props {
@@ -200,6 +200,7 @@ export default function BulkUnitEditor({
         difficulty: edited.difficulty,
         completed: edited.status === 'complete',
         status: edited.status,
+        completedDate: edited.status === 'incomplete' ? undefined : (original.completedDate || getLocalDateStr()),
         important: edited.important,
         category: edited.category || undefined,
         tags: edited.tags,
@@ -207,6 +208,7 @@ export default function BulkUnitEditor({
     }).filter(Boolean) as SubTopic[];
 
     // Include new topics (ones not in original unit)
+    const todayStr = getLocalDateStr();
     const newTopics = topics.filter(t => !unit.subTopics.find(o => o.id === t.id)).map(t => ({
       id: t.id,
       name: t.name,
@@ -215,6 +217,7 @@ export default function BulkUnitEditor({
       difficulty: t.difficulty,
       completed: t.status === 'complete',
       status: t.status,
+      ...(t.status !== 'incomplete' ? { completedDate: todayStr } : {}),
       important: t.important,
       category: t.category || undefined,
       tags: t.tags,
@@ -833,8 +836,9 @@ function EditableTopicRow({
 
   const cycleStatus = () => {
     const map: Record<string, TopicStatus> = { incomplete: 'in_process', in_process: 'complete', complete: 'incomplete' };
+    const next = map[topic.status] || 'incomplete';
     navigator.vibrate?.(15);
-    onUpdate({ status: map[topic.status] || 'incomplete' });
+    onUpdate({ status: next });
   };
 
   const cycleDifficulty = () => {

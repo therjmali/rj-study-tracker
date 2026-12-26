@@ -5,7 +5,7 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { toast } from 'sonner';
 import type { DailyLog, Subject, StudySession, DbStudySession } from '../../types';
-import { formatStudyTime } from '../../lib/utils';
+import { formatStudyTime, getLocalDateStr } from '../../lib/utils';
 import DuplicateSessionDialog from '../shared/DuplicateSessionDialog';
 import DurationPicker from '../shared/DurationPicker';
 import StudyTimerPanel, { StudyTimeTabBar, useStudyTimeTab } from '../shared/StudyTimerPanel';
@@ -197,7 +197,12 @@ export default function AddStudyTimeForm({ date, subjects, dailyLogs, onUpdateLo
     const matchedSubject = subjects.find(s => s.id === subjectId);
     const subjectName = useCustomSubject ? (customSubject.trim() || 'Custom') : (matchedSubject?.shortName || 'Other');
     const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const isToday = date === getLocalDateStr(now);
+    const endMins = now.getHours() * 60 + now.getMinutes();
+    const startMins = isToday ? Math.max(0, endMins - totalMins) : endMins;
+    const fmtHM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const timeStr = fmtHM(startMins);
+    const endTimeStr = isToday ? fmtHM(endMins) : undefined;
     const description = `[${resolvedActivity}] ${note || (selectedTopic ? selectedTopic.topicName : subjectName)}`.trim();
 
     // Determine session type: Topic when linked to a specific topic, Other for all manual sessions
@@ -211,6 +216,7 @@ export default function AddStudyTimeForm({ date, subjects, dailyLogs, onUpdateLo
       subjectId: subjectId || '',
       subjectName,
       startTime: timeStr,
+      ...(endTimeStr ? { endTime: endTimeStr } : {}),
       note: note || undefined,
       topicId: selectedTopic?.topicId,
       unitId: selectedTopic?.unitId,
