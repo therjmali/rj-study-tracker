@@ -97,10 +97,10 @@ function getRelativeLabel(dateStr: string, today: string): { label: string; dayN
   if (dateStr === today) return { label: 'Today', dayName: '' };
   if (dateStr === yesterdayStr) return { label: 'Yesterday', dayName: '' };
   const d = new Date(dateStr + 'T12:00:00');
-  const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
-  const month = d.toLocaleDateString('en-US', { month: 'short' });
+  const dayName = d.toLocaleDateString('en-GB', { weekday: 'short' });
+  const month = d.toLocaleDateString('en-GB', { month: 'short' });
   const day = d.getDate();
-  return { label: `${dayName}, ${month} ${day}`, dayName };
+  return { label: `${dayName}, ${day} ${month}`, dayName };
 }
 
 /* ─── Inactive Day Row (compact) ─── */

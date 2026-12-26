@@ -11,7 +11,7 @@ import DayByDayTimeline from '../dashboard/DayByDayTimeline';
 import DayDetailPanel from './DayDetailPanel';
 import type { CalendarTopicInfo } from './DayDetailPanel';
 import type { Subject, SubTopic, DailyLog, DbStudySession, ExamConfig, RevisionKey } from '../../types';
-import { diffCalendarDays, formatCompactCalendarMinutes, formatDate, formatStudyTime, getEffectiveDayMinutes, getLocalDateStr, readableInk } from '../../lib/utils';
+import { diffCalendarDays, formatCalendarRoundedHours, formatDate, formatStudyTime, getEffectiveDayMinutes, getLocalDateStr, readableInk } from '../../lib/utils';
 import { useStreak } from '../../hooks/useStreak';
 import { useExcludedSubjects } from '../../hooks/useExcludedSubjects';
 import type { TodoItem } from '../../hooks/useTodos';
@@ -117,7 +117,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
   const viewDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
-  const monthName = viewDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+  const monthName = viewDate.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
 
   const logMap = useMemo(() => {
     const m: Record<string, DailyLog> = {};
@@ -368,8 +368,8 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
       setSelectedDate(dateStr);
       return;
     }
-    if (selectedDate === dateStr) setSelectedDate(null);
-    else setSelectedDate(dateStr);
+    // Selecting a date always highlights & inspects it cleanly (closing is via the Day Detail close button)
+    setSelectedDate(dateStr);
   };
 
   const dirRef = useRef(0);
@@ -401,7 +401,10 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
   const MOODS_MAP: Record<string, string> = { Sad: '😔', Tired: '😴', Okay: '😐', Happy: '😊', Motivated: '🔥', Neutral: '😐' };
 
   return (
-    <div className="space-y-0">
+    <div className="space-y-3">
+      {/* Responsive container: stacked in portrait, 2-column split with large date boxes in landscape */}
+      <div className="rj-cal-split">
+      <div className="rj-cal-grid-pane min-w-0">
       {/* ════════════════════════════════════════
           CALENDAR CARD
          ════════════════════════════════════════ */}
@@ -551,13 +554,13 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
 
         {/* ── CALENDAR GRID ── */}
         <div className="px-3 pb-3 overflow-hidden touch-pan-y" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-         <motion.div key={monthOffset} className="space-y-0.5"
+         <motion.div key={monthOffset} className="space-y-1"
            initial={{ opacity: 0, x: dirRef.current * 36 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', damping: 30, stiffness: 380 }}>
           {weeks.map((week, wi) => (
             <Fragment key={wi}>
-              <div className="grid grid-cols-7 gap-0.5">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {week.map((cd, di) => {
-                  if (!cd.dateStr) return <div key={`e-${wi}-${di}`} className="min-h-[52px]" />;
+                  if (!cd.dateStr) return <div key={`e-${wi}-${di}`} className="rj-cal-day" />;
                   const dateStr = cd.dateStr;
                   const isAdjacentMonth = !cd.isCurrentMonth;
                   const data = dateMap[dateStr];
@@ -574,70 +577,107 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                   const pendingTodos = getPendingCountForDate(dateStr);
                   const isExamDate = !!examDateMap[dateStr] && !isAdjacentMonth;
                   const examBg = isExamDate ? examDateMap[dateStr][0] : null;
+                  const roundedDuration = effectiveMins > 0 ? formatCalendarRoundedHours(effectiveMins) : '';
 
                   return (
                     <button
                       key={dateStr}
+                      type="button"
                       onClick={() => handleDateClick(cd)}
-                      className={`relative min-h-[52px] rounded-xl flex flex-col items-center justify-start py-1.5 transition-all duration-200 cursor-pointer active:scale-95 overflow-hidden
-                        ${isAdjacentMonth ? (adjIntensity > 0 ? 'bg-primary/5' : 'bg-muted/3') : (isExamDate ? '' : intensityColors[intensity])}
-                        ${isToday && !isSelected ? 'ring-2 ring-primary/45' : ''}
-                        ${isSelected ? 'ring-2 ring-primary shadow-lg shadow-primary/10 scale-[1.02]' : ''}
-                        ${inDateRange && !isSelected ? 'ring-1 ring-accent/20 bg-accent/5' : ''}
-                        ${inPendingRange && !isRangeEdge ? 'bg-accent/12 ring-1 ring-accent/20' : ''}
-                        ${isRangeEdge ? 'ring-2 ring-accent bg-accent/20 shadow-md' : ''}
-                        ${isExamDate && !isSelected ? 'ring-2 ring-destructive/30 shadow-sm' : ''}
+                      aria-current={isSelected ? 'date' : undefined}
+                      aria-pressed={isSelected}
+                      data-selected={isSelected ? 'true' : undefined}
+                      title={`${formatDate(dateStr)}${effectiveMins > 0 ? ` · ${formatStudyTime(effectiveMins)}` : ''}`}
+                      className={`rj-cal-day relative rounded-xl sm:rounded-2xl flex flex-col items-center justify-between py-1.5 px-0.5 transition-all duration-200 cursor-pointer active:scale-95 overflow-hidden
+                        ${isSelected && !isRangeEdge
+                          ? 'bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground shadow-lg shadow-primary/25 ring-[3px] ring-primary/45 ring-offset-2 ring-offset-card scale-[1.03] z-20'
+                          : isAdjacentMonth
+                            ? (adjIntensity > 0 ? 'bg-primary/5 opacity-60' : 'bg-muted/5 opacity-55')
+                            : (isExamDate ? '' : intensityColors[intensity])}
+                        ${isToday && !isSelected && !isRangeEdge ? 'ring-2 ring-primary bg-primary/12 shadow-sm z-10' : ''}
+                        ${inDateRange && !isSelected ? 'ring-1 ring-accent/25 bg-accent/8' : ''}
+                        ${inPendingRange && !isRangeEdge ? 'bg-accent/15 ring-1 ring-accent/25' : ''}
+                        ${isRangeEdge ? 'ring-2 ring-accent bg-accent/25 shadow-md z-20' : ''}
+                        ${isExamDate && !isSelected ? 'ring-2 ring-destructive/35 shadow-sm' : ''}
                       `}
                     >
                       {/* Exam background image on date cell */}
                       {examBg?.backgroundImage && (
                         <>
                           <img src={examBg.backgroundImage} alt="" className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none" />
-                          <div className="absolute inset-0 bg-background/40 pointer-events-none" />
+                          <div className={`absolute inset-0 pointer-events-none ${isSelected ? 'bg-primary/70' : 'bg-background/40'}`} />
                         </>
                       )}
                       {examBg?.iconUrl && !examBg.backgroundImage && (
                         <>
                           <img src={examBg.iconUrl} alt="" className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none" />
-                          <div className="absolute inset-0 bg-background/50 pointer-events-none" />
+                          <div className={`absolute inset-0 pointer-events-none ${isSelected ? 'bg-primary/70' : 'bg-background/50'}`} />
                         </>
                       )}
-                      <span className={`relative z-10 text-[15px] leading-none font-bold ${
-                        isAdjacentMonth
-                          ? (isSelected ? 'text-primary/60' : 'text-foreground/20')
-                          : isSelected ? 'text-primary' :
-                            isExamDate ? 'text-foreground font-extrabold drop-shadow-sm' :
-                            isToday ? 'text-primary' :
-                            intensity >= 3 ? 'text-primary-foreground' :
-                            effectiveMins > 0 ? 'text-foreground' : 'text-foreground/30'
-                      }`}>{cd.day}</span>
+
+                      <div className="relative z-10 flex flex-col items-center">
+                        <span className={`font-display-digit leading-none ${
+                          isSelected
+                            ? 'text-[17px] sm:text-[19px] font-black text-primary-foreground'
+                            : isAdjacentMonth
+                              ? 'text-xs sm:text-sm font-semibold text-foreground/25'
+                              : isToday
+                                ? 'text-[17px] sm:text-[19px] font-black text-primary'
+                                : isExamDate
+                                  ? 'text-[16px] sm:text-[18px] font-black text-foreground drop-shadow-sm'
+                                  : intensity >= 3
+                                    ? 'text-[16px] sm:text-[18px] font-black text-primary-foreground'
+                                    : effectiveMins > 0
+                                      ? 'text-[16px] sm:text-[18px] font-extrabold text-foreground'
+                                      : 'text-[15px] sm:text-[17px] font-bold text-foreground/45'
+                        }`}>{cd.day}</span>
+                        {isToday && (
+                          <span className={`text-[7px] font-black uppercase tracking-wider leading-none mt-0.5 px-1 py-[1px] rounded-sm ${
+                            isSelected ? 'bg-primary-foreground/22 text-primary-foreground' : 'bg-primary/15 text-primary'
+                          }`}>
+                            Today
+                          </span>
+                        )}
+                      </div>
 
                       {effectiveMins > 0 && (
-                        <span className={`relative z-10 text-[10px] font-bold font-mono leading-none mt-0.5 px-1 py-[1px] rounded ${
-                          isAdjacentMonth ? 'text-muted-foreground' :
-                          intensity >= 3 ? 'text-primary-foreground' : 'text-secondary'
+                        <span className={`relative z-10 text-[10px] sm:text-[11px] font-extrabold font-mono leading-none mt-0.5 px-1.5 py-[2px] rounded-md ${
+                          isSelected
+                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            : isAdjacentMonth
+                              ? 'text-muted-foreground'
+                              : intensity >= 3
+                                ? 'bg-black/15 text-primary-foreground'
+                                : 'text-secondary'
                         }`}>
-                          {formatCompactCalendarMinutes(effectiveMins)}
+                          {roundedDuration}
                         </span>
                       )}
 
-                      {moodEmoji && effectiveMins > 0 && !isAdjacentMonth && (
-                        <span className="relative z-10 text-[10px] leading-none mt-px">{moodEmoji}</span>
-                      )}
+                      <div className="relative z-10 flex items-center gap-[2px] flex-wrap justify-center max-w-[46px] mt-0.5">
+                        {moodEmoji && effectiveMins > 0 && !isAdjacentMonth && (
+                          <span className="text-[10px] leading-none">{moodEmoji}</span>
+                        )}
+                        {data && data.topics.length > 0 && (
+                          <div className={`flex items-center gap-[2px] flex-wrap justify-center ${isAdjacentMonth ? 'opacity-40' : ''}`}>
+                            {data.topics.slice(0, 5).map((t, i) => (
+                              <div
+                                key={i}
+                                className={`w-[4px] h-[4px] rounded-full ${isSelected ? 'ring-1 ring-primary-foreground/60' : ''}`}
+                                style={{ backgroundColor: isSelected ? '#ffffff' : t.subjectColor }}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
 
-                      {data && data.topics.length > 0 && (
-                        <div className={`relative z-10 flex items-center gap-[2px] mt-px flex-wrap justify-center max-w-[44px] ${isAdjacentMonth ? 'opacity-40' : ''}`}>
-                          {data.topics.slice(0, 5).map((t, i) => (
-                            <div key={i} className="w-[4px] h-[4px] rounded-full" style={{ backgroundColor: t.subjectColor }} />
-                          ))}
-                        </div>
+                      {isSelected && (
+                        <div className="relative z-10 w-4 h-[3px] rounded-full bg-primary-foreground/90 mt-0.5" />
                       )}
-
-                      {isToday && <div className="absolute bottom-[2px] w-1 h-1 rounded-full bg-primary" />}
 
                       {/* Exam date highlight */}
                       {examDateMap[dateStr] && !isAdjacentMonth && (
-                        <div className="absolute top-0 right-0 flex -space-x-1">
+                        <div className="absolute top-0.5 right-0.5 flex -space-x-1 z-10">
                           {examDateMap[dateStr].slice(0, 2).map(ex => (
                             <div key={ex.id} className="w-4 h-4 rounded-full border border-background shadow-sm overflow-hidden bg-primary/20 flex items-center justify-center">
                               {ex.iconUrl ? (
@@ -650,7 +690,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                         </div>
                       )}
                       {pendingTodos > 0 && !isAdjacentMonth && (
-                        <span className="absolute top-0 left-0 min-w-[14px] h-3.5 px-0.5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center border border-background">
+                        <span className="absolute top-0.5 left-0.5 z-10 min-w-[14px] h-3.5 px-0.5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center border border-background">
                           {pendingTodos}
                         </span>
                       )}
@@ -700,7 +740,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
               className="rounded-xl border border-chart-4/25 bg-chart-4/8 px-2.5 py-2 min-w-0 text-left active:scale-95 transition-transform disabled:opacity-60">
               <p className="text-xs font-black uppercase tracking-[0.08em] text-chart-4 flex items-center gap-1"><Trophy className="w-3 h-3" />Best day</p>
               <p className="text-sm font-black font-mono text-foreground leading-tight truncate mt-0.5">{insights.bestMins > 0 ? formatStudyTime(insights.bestMins) : '—'}</p>
-              <p className="text-xs font-semibold text-muted-foreground truncate">{insights.bestDate ? formatDate(insights.bestDate).replace(/,? \d{4}$/, '') : 'no data'}</p>
+              <p className="text-xs font-semibold font-mono tabular-nums text-muted-foreground whitespace-nowrap">{insights.bestDate ? formatDate(insights.bestDate) : 'no data'}</p>
             </button>
           </div>
         </div>
@@ -739,10 +779,15 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
         <CalendarAnalysis subjects={filteredSubjects} dailyLogs={dailyLogs} dbSessions={dbSessions} dateMap={dateMap as any}
           rangeFrom={rangeFrom} rangeTo={rangeTo} year={year} month={month} />
       )}
+      </div>
 
+      {/* ════════════════════════════════════════
+          DAY DETAIL PANE (Right column in Landscape, below Calendar in Portrait)
+         ════════════════════════════════════════ */}
+      <div className="rj-cal-detail-pane min-w-0">
       {/* ── EXAM POSTER for selected date ── */}
       {selectedDate && examDateMap[selectedDate] && (
-        <div className="mt-3 space-y-2">
+        <div className="mb-3 space-y-2">
           {examDateMap[selectedDate].map(exam => {
             const posterData = computeExamPosterData(exam, subjects, nowMs);
             return (
@@ -795,6 +840,8 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
           />
         )}
       </AnimatePresence>
+      </div>
+      </div>
       </div>
 
       {/* ── DAY-BY-DAY TIMELINE — sits below the day card (Today / To-do / Study time / Mood & Notes) ── */}

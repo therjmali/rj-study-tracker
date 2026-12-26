@@ -14,7 +14,7 @@ import {
   AlertDialogHeader, AlertDialogTitle
 } from '@project/components/ui/alert-dialog';
 import type { Subject, DbStudySession, DailyLog, StudySession } from '../../types';
-import { formatStudyTime, getLocalDateStr } from '../../lib/utils';
+import { formatDate, formatStudyTime, getLocalDateStr } from '../../lib/utils';
 import { getDayIndex } from '../../lib/studySlices';
 import BottomSheet from '../shared/BottomSheet';
 
@@ -38,7 +38,8 @@ function dateLbl(dateStr: string): string {
   if (dateStr === today) return 'Today';
   if (dateStr === getLocalDateStr(yd)) return 'Yesterday';
   const d = new Date(dateStr + 'T12:00:00');
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const wk = d.toLocaleDateString('en-GB', { weekday: 'short' });
+  return `${wk}, ${formatDate(dateStr)}`;
 }
 
 /* ─── types ─── */
@@ -659,8 +660,8 @@ function EditSheet({ session, subjects, onSave, onClose, isAdd }: {
         {isAdd && (
           <div>
             <p className="text-xs text-muted-foreground mb-1">Date</p>
-            <input type="date" value={date} onChange={e => setDate(e.target.value)}
-              className="w-full h-9 text-xs rounded-xl border border-border bg-card px-3" />
+            <Input type="date" value={date} onChange={e => setDate(e.target.value)}
+              className="w-full h-9 text-xs rounded-xl border-border bg-card px-3 font-mono" />
           </div>
         )}
         <div>

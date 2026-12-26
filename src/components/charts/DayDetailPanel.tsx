@@ -16,7 +16,7 @@ import type { DaySession } from './StudyTimeSection';
 import SessionEditSheet from '../sessions/SessionEditSheet';
 import type { SessionChanges } from '../sessions/SessionEditSheet';
 import type { Subject, SubTopic, DailyLog, DbStudySession, RevisionKey } from '../../types';
-import { formatStudyTime, getEffectiveDayMinutes, getLocalDateStr } from '../../lib/utils';
+import { formatDate, formatStudyTime, getEffectiveDayMinutes, getLocalDateStr } from '../../lib/utils';
 import type { TodoItem } from '../../hooks/useTodos';
 import BottomSheet from '../shared/BottomSheet';
 import {
@@ -243,8 +243,8 @@ export default function DayDetailPanel({
 
   const dateLabel = (() => {
     const d = new Date(selectedDate + 'T12:00:00');
-    const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
-    const dateStr = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const dayName = d.toLocaleDateString('en-GB', { weekday: 'long' });
+    const dateStr = formatDate(selectedDate);
     const isToday = selectedDate === today;
     const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
     const isYesterday = selectedDate === getLocalDateStr(yesterday);
@@ -260,9 +260,9 @@ export default function DayDetailPanel({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 20 }}
       transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-      className="mt-4 space-y-3"
+      className="mt-4 rj-cal-detail-card space-y-3"
     >
-      {/* ── DATE HEADER ── */}
+      {/* ── DATE HEADER (Editorial Day Hero) ── */}
       {(() => {
         const shiftDay = (n: number) => {
           const d = new Date(selectedDate + 'T12:00:00'); d.setDate(d.getDate() + n);
@@ -272,39 +272,55 @@ export default function DayDetailPanel({
         const isToday = selectedDate === today;
         const isFuture = selectedDate > today;
         return (
-          <div className="flex items-center gap-1.5 rounded-2xl border border-border/15 bg-gradient-to-r from-primary/8 via-card/40 to-card/20 p-2">
+          <div className="flex items-center gap-2 rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/12 via-card/70 to-card/40 p-2.5 shadow-sm">
             {onChangeDate && (
-              <button onClick={() => shiftDay(-1)} aria-label="Previous day"
-                className="w-10 h-10 shrink-0 rounded-xl bg-muted/25 flex items-center justify-center active:scale-90 transition-transform">
+              <button type="button" onClick={() => shiftDay(-1)} aria-label="Previous day"
+                className="w-10 h-10 shrink-0 rounded-xl bg-background/60 border border-border/15 flex items-center justify-center active:scale-90 transition-transform">
                 <ChevronLeft className="w-4 h-4 text-muted-foreground" />
               </button>
             )}
-            <div className="shrink-0 w-12 rounded-xl overflow-hidden border border-border/15 bg-card text-center">
-              <p className={`text-xs font-black uppercase tracking-wider py-0.5 ${isToday ? 'bg-primary text-primary-foreground' : 'bg-muted/40 text-muted-foreground'}`}>
-                {d.toLocaleDateString('en-US', { month: 'short' })}
+            <div className={`shrink-0 w-14 rounded-2xl overflow-hidden border text-center shadow-sm ${isToday ? 'border-primary/40 bg-primary text-primary-foreground' : 'border-primary/25 bg-card text-foreground'}`}>
+              <p className={`text-[10px] font-black uppercase tracking-wider py-0.5 ${isToday ? 'bg-black/15 text-primary-foreground' : 'bg-primary/12 text-primary'}`}>
+                {d.toLocaleDateString('en-GB', { month: 'short' })}
               </p>
-              <p className="text-[17px] font-black font-mono leading-tight py-0.5 text-foreground">{d.getDate()}</p>
+              <p className="text-2xl font-black font-display-digit leading-none py-1.5">{d.getDate()}</p>
             </div>
             <div className="flex-1 min-w-0">
-              {/* Shrinks to fit instead of "Thursday, Nove…" — the full date is always readable */}
-              <FitText as="h3" max={15} min={11} className="font-bold text-foreground tracking-tight leading-tight" title={dateLabel}>{dateLabel}</FitText>
-              <FitText max={12} min={10} className="text-muted-foreground font-semibold">
-                {d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}{isFuture ? ' · upcoming' : ''}
-              </FitText>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <FitText as="h3" max={17} min={12} className="font-bold text-foreground tracking-tight leading-tight" title={dateLabel}>{dateLabel}</FitText>
+                <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full ${isToday ? 'bg-primary text-primary-foreground' : 'bg-primary/15 text-primary border border-primary/25'}`}>
+                  {isToday ? 'Today · Active' : 'Selected'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                <span className="text-xs font-mono font-bold text-primary/90 tabular-nums">{formatDate(selectedDate)}</span>
+                <span className="text-[11px] text-muted-foreground font-semibold truncate">
+                  {d.toLocaleDateString('en-GB', { weekday: 'long' })}{isFuture ? ' · upcoming' : ''}
+                </span>
+                {!isToday && onChangeDate && (
+                  <button
+                    type="button"
+                    onClick={() => { onChangeDate(today); navigator.vibrate?.(6); }}
+                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/12 text-primary border border-primary/25 hover:bg-primary/20 transition-colors"
+                  >
+                    Today
+                  </button>
+                )}
+              </div>
             </div>
             {onChangeDate && (
-              <button onClick={() => shiftDay(1)} aria-label="Next day"
-                className="w-10 h-10 shrink-0 rounded-xl bg-muted/25 flex items-center justify-center active:scale-90 transition-transform">
+              <button type="button" onClick={() => shiftDay(1)} aria-label="Next day"
+                className="w-10 h-10 shrink-0 rounded-xl bg-background/60 border border-border/15 flex items-center justify-center active:scale-90 transition-transform">
                 <ChevronRight className="w-4 h-4 text-muted-foreground" />
               </button>
             )}
             {onNavigateToCalendar && (
-              <button onClick={() => onNavigateToCalendar(selectedDate)} aria-label="Open daily log"
+              <button type="button" onClick={() => onNavigateToCalendar(selectedDate)} aria-label="Open daily log"
                 className="w-9 h-9 shrink-0 rounded-xl bg-primary/10 border border-primary/15 flex items-center justify-center text-primary active:scale-90 transition-transform">
                 <CalendarDays className="w-4 h-4" />
               </button>
             )}
-            <button onClick={onClose} aria-label="Close day" className="w-9 h-9 shrink-0 rounded-xl hover:bg-muted/25 flex items-center justify-center active:scale-90 transition-transform">
+            <button type="button" onClick={onClose} aria-label="Close day" className="w-9 h-9 shrink-0 rounded-xl hover:bg-muted/25 flex items-center justify-center active:scale-90 transition-transform">
               <X className="w-4 h-4 text-muted-foreground/60" />
             </button>
           </div>

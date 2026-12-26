@@ -57,7 +57,7 @@ const fmtMins = formatStudyTime;
 
 function fmtDateShort(dateStr: string): string {
   const d = new Date(dateStr + 'T12:00:00');
-  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, difficultyFilter = 'all', onNavigate, onOpenTopicDetail, excludedSubjects, onToggleExclude, onSetAllExcluded, calendarLinked, onCalendarLinkedChange, dbSessions }: Props) {

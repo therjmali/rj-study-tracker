@@ -4,6 +4,7 @@ import {
   X, Pin, Clock, Check, CalendarDays, ChevronLeft, ChevronRight,
   ZoomIn, FileEdit, Repeat, Lock, ChevronDown, MoreHorizontal
 } from 'lucide-react';
+import { Input } from '@project/components/ui/input';
 import type { Reminder } from '../../types';
 import ImageLightbox from './ImageLightbox';
 
@@ -530,8 +531,8 @@ export default function ReminderPopup({ reminders, onDismiss, onSnooze, onToggle
                       >
                         <div className="space-y-2 p-3 rounded-xl border border-border/12 bg-card/30">
                           <div className="flex gap-2">
-                            <input type="date" value={customDate} onChange={e => setCustomDate(e.target.value)}
-                              className="flex-1 h-9 text-xs rounded-xl border border-border/20 bg-background/50 px-3 text-foreground" />
+                            <Input type="date" value={customDate} onChange={e => setCustomDate(e.target.value)}
+                              className="flex-1 h-9 text-xs font-mono rounded-xl border border-border/20 bg-background/50 px-3 text-foreground" />
                             {showDatePicker === 'datetime' && (
                               <input type="time" value={customTime} onChange={e => setCustomTime(e.target.value)}
                                 className="w-24 h-9 text-xs rounded-xl border border-border/20 bg-background/50 px-3 text-foreground" />

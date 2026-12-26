@@ -4,6 +4,7 @@ import { Flame, Share2, TrendingDown, TrendingUp, Trophy, Target, Sparkles, Cale
 import { toast } from 'sonner';
 import type { DailyLog, DbStudySession, StudyGoals, Subject } from '../../types';
 import { PERIODS, buildReport, deltaLabel, fmtMinutes, verdict, type PeriodId } from '../../lib/progressReport';
+import { Input } from '@project/components/ui/input';
 import { getLocalDateStr, formatStudyTime, getEffectiveDayMinutes } from '../../lib/utils';
 import { useCountUp } from '../../hooks/useCountUp';
 import { completionsOn } from '../../lib/topicActivity';
@@ -330,11 +331,11 @@ export default function ProgressCard({ subjects, dailyLogs, studyGoals, dbSessio
 
         {period === 'custom' && (
           <div className="relative flex items-center gap-2 mb-3">
-            <input type="date" aria-label="From date" value={from || report.from} max={to || today} onChange={e => setFrom(e.target.value)}
-              className="flex-1 min-w-0 h-9 rounded-xl bg-white/90 text-[#1d1d1f] text-[12px] font-semibold px-2.5 border-0" />
+            <Input type="date" aria-label="From date" value={from || report.from} max={to || today} onChange={e => setFrom(e.target.value)}
+              className="flex-1 min-w-0 h-9 rounded-xl bg-white/90 text-[#1d1d1f] text-[12px] font-semibold px-2.5 border-0 font-mono" />
             <span className="text-[11px] font-bold opacity-80">to</span>
-            <input type="date" aria-label="To date" value={to} min={from || undefined} max={today} onChange={e => setTo(e.target.value)}
-              className="flex-1 min-w-0 h-9 rounded-xl bg-white/90 text-[#1d1d1f] text-[12px] font-semibold px-2.5 border-0" />
+            <Input type="date" aria-label="To date" value={to} min={from || undefined} max={today} onChange={e => setTo(e.target.value)}
+              className="flex-1 min-w-0 h-9 rounded-xl bg-white/90 text-[#1d1d1f] text-[12px] font-semibold px-2.5 border-0 font-mono" />
           </div>
         )}
 

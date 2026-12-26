@@ -77,12 +77,12 @@ export function getLocalDateStr(date?: Date): string {
   return d.toLocaleDateString('en-CA'); // returns YYYY-MM-DD in local TZ
 }
 
-/** Convert YYYY-MM-DD to DD / MM / YYYY for display (styled format) */
+/** Convert YYYY-MM-DD to crisp DD/MM/YYYY for display without breakable spaces. */
 export function formatDate(dateStr: string): string {
   if (!dateStr) return '';
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
-  return `${parts[2]} / ${parts[1]} / ${parts[0]}`;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
 /** Format date with relative label (Today, Yesterday) or DD / MM / YYYY */
@@ -172,6 +172,17 @@ export function formatCompactCalendarMinutes(minutes: number): string {
   const h = Math.floor(rounded / 60);
   const m = rounded % 60;
   return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`;
+}
+
+/**
+ * Clean rounded-hour readout for calendar day boxes (e.g. 2h30m → "3h", 3h46m → "4h").
+ * Active sessions under 30m keep exact minutes (e.g. "20m") so short days stay visible.
+ */
+export function formatCalendarRoundedHours(minutes: number): string {
+  if (!minutes || minutes <= 0) return '0m';
+  const rounded = Math.round(minutes);
+  if (rounded < 30) return `${rounded}m`;
+  return `${Math.round(rounded / 60)}h`;
 }
 
 /** Exact whole-day difference between two YYYY-MM-DD strings without UTC/DST shift. */

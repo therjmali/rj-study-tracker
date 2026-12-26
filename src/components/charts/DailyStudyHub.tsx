@@ -8,6 +8,7 @@ import type { Subject, DailyLog, StudyGoals, DbStudySession } from '../../types'
 import { computeStreak, getActiveDates } from '../../hooks/useStreak';
 import { computeStudyRhythm } from '../../lib/studyRhythm';
 import { DAY_PERIOD_LABELS, type DayPeriod } from '../../lib/dayPeriods';
+import { Input } from '@project/components/ui/input';
 import { getLocalDateStr, formatStudyTime, getEffectiveStudyMinutes, getUnifiedTotalMinutes } from '../../lib/utils';
 import { completionsInRange } from '../../lib/topicActivity';
 import { computePeriodGoalTargets, getMonthlyTopicGoal } from '../../lib/goalTargets';
@@ -239,10 +240,10 @@ export default function DailyStudyHub({ subjects, dailyLogs, studyGoals, dbSessi
                       </div>
                       {filter === 'custom' && (
                         <div className="grid grid-cols-2 gap-2">
-                          <input type="date" aria-label="From" value={customFrom} max={customTo || today} onChange={e => setCustomFrom(e.target.value)}
-                            className="h-9 text-xs font-mono rounded-lg border border-border/25 bg-card px-2" />
-                          <input type="date" aria-label="To" value={customTo} min={customFrom || undefined} max={today} onChange={e => setCustomTo(e.target.value)}
-                            className="h-9 text-xs font-mono rounded-lg border border-border/25 bg-card px-2" />
+                          <Input type="date" aria-label="From" value={customFrom} max={customTo || today} onChange={e => setCustomFrom(e.target.value)}
+                            className="h-9 text-xs font-mono rounded-lg border-border/25 bg-card px-2" />
+                          <Input type="date" aria-label="To" value={customTo} min={customFrom || undefined} max={today} onChange={e => setCustomTo(e.target.value)}
+                            className="h-9 text-xs font-mono rounded-lg border-border/25 bg-card px-2" />
                         </div>
                       )}
                       <p className="text-xs text-muted-foreground font-semibold">{rangeText} · applies to consistency, targets, topics, study time & rhythm · streak is always overall</p>

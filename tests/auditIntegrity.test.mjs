@@ -11,14 +11,22 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const utilsMod = await loadTs('src/lib/utils.ts');
 after(closeLoader);
 
-test('formatCompactCalendarMinutes keeps partial hours intact instead of flooring', () => {
-  const { formatCompactCalendarMinutes } = utilsMod;
+test('formatCalendarRoundedHours & formatCompactCalendarMinutes format cleanly without silent zeroing', () => {
+  const { formatCalendarRoundedHours, formatCompactCalendarMinutes, formatDate } = utilsMod;
   assert.equal(formatCompactCalendarMinutes(0), '0m');
   assert.equal(formatCompactCalendarMinutes(45), '45m');
   assert.equal(formatCompactCalendarMinutes(60), '1h');
   assert.equal(formatCompactCalendarMinutes(90), '1h30');
   assert.equal(formatCompactCalendarMinutes(105), '1h45');
   assert.equal(formatCompactCalendarMinutes(120), '2h');
+
+  assert.equal(formatCalendarRoundedHours(0), '0m');
+  assert.equal(formatCalendarRoundedHours(20), '20m');
+  assert.equal(formatCalendarRoundedHours(45), '1h');
+  assert.equal(formatCalendarRoundedHours(90), '2h');
+  assert.equal(formatCalendarRoundedHours(150), '3h');
+  assert.equal(formatCalendarRoundedHours(226), '4h');
+  assert.equal(formatDate('2026-12-13'), '13/12/2026');
 });
 
 test('diffCalendarDays computes exact whole-day deltas without UTC shift', () => {
@@ -31,7 +39,11 @@ test('diffCalendarDays computes exact whole-day deltas without UTC shift', () =>
 test('ProgressCalendar, Graphs, Date math, and BottomNav safe-area regressions stay fixed', () => {
   const cal = read('src/components/charts/ProgressCalendar.tsx');
   assert.doesNotMatch(cal, /Math\.floor\(effectiveMins \/ 60\)/, 'Calendar cells must not silently drop 59 minutes');
-  assert.match(cal, /formatCompactCalendarMinutes/, 'Calendar cells use compact accurate duration format');
+  assert.match(cal, /formatCalendarRoundedHours/, 'Calendar cells use clean rounded hour format');
+  assert.doesNotMatch(cal, /formatDate\(insights\.bestDate\)\.replace\(/, 'Best day card must never strip year into trailing slash');
+  assert.match(cal, /rj-cal-split/, 'Calendar uses responsive landscape split pane layout');
+  assert.match(cal, /rj-cal-day/, 'Calendar uses larger current date boxes');
+  assert.match(cal, /aria-pressed=\{isSelected\}/, 'Selected date exposes clear active selection state');
   assert.match(cal, /Filter linked/, 'Calendar filter link badge stays distinct from Cloud Sync');
   assert.doesNotMatch(cal, />\s*Synced\s*</, 'ProgressCalendar badge must not impersonate Cloud Sync');
   assert.match(cal, /if \(!cd\.dateStr \|\| !cd\.isCurrentMonth\) return;/, 'Weekly summary rows sum only current month days to match Month Study total');

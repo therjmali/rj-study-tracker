@@ -1,5 +1,15 @@
 # Changelog
 
+## 25.2.0 — Landscape Split Calendar, Big Date Boxes, Rounded Calendar Hours & DD/MM/YYYY Consistency
+
+**📅 Responsive Landscape Calendar & Unmistakable Active Selection (`ProgressCalendar.tsx`, `DayDetailPanel.tsx`, `CalendarMonth.tsx`, `index.css`)**
+- **Tablet & Mobile Landscape Split Design:** Wide landscape viewports automatically switch Progress Calendar into a balanced 2-column split view (spacious calendar grid on the left, sticky editorial Day Inspector on the right), while preserving portrait orientation's single-column stacked layout.
+- **Big Current Date Boxes & Rounded Study Durations:** Enlarged calendar day tiles and current-month numerals, with clean rounded-hour badges (`3h`, `4h`, `<30m` exact) inside grid cells (`formatCalendarRoundedHours`) while keeping exact `h m` durations in weekly rows, summary tiles, and day logs.
+- **Clear Selected vs. Today State:** Active selection (defaulting to Today and updating on any manual tap) now uses a solid high-contrast `primary` fill with halo ring, active bar, `TODAY` micro-tag, and an editorial Day Hero header inside `DayDetailPanel`.
+
+**🇮🇳 Universal `DD/MM/YYYY` Date Format (`utils.ts`, `packages/components/ui/input.tsx`, `ProgressCalendar.tsx`, `DailyStudyHub.tsx`, `AllSessionsManager.tsx`, `ProgressCard.tsx`, `ReminderPopup.tsx`)**
+- Fixed the amputated `Best day` label (`13 / 12 /` missing year) so it always displays full `DD/MM/YYYY` (`13/12/2026`), formatted `formatDate()` cleanly without breakable spaces, normalized remaining day-first `en-GB` readouts, and rendered `<Input type="date" />` pickers cleanly in `DD/MM/YYYY` format across locales.
+
 ## 25.1.0 — Data Integrity, Calendar Parity, Timezone Safety & Chart Clarity
 
 **📅 Progress Calendar Precision & Unambiguous Labels (`ProgressCalendar.tsx`, `utils.ts`)**

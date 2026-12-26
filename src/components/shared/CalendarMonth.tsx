@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import type { DailyLog, Subject, StudyGoals, DbStudySession } from '../../types';
 import type { TodoItem } from '../../hooks/useTodos';
-import { getLocalDateStr, formatStudyTime, formatStudyHours, getEffectiveDayMinutes } from '../../lib/utils';
+import { formatCalendarRoundedHours, formatDate, formatStudyHours, formatStudyTime, getEffectiveDayMinutes, getLocalDateStr } from '../../lib/utils';
 import { useStreak, getActiveDates } from '../../hooks/useStreak';
 import { forEachRevisionCompletion } from '../../lib/topicActivity';
 import AnimatedStreakNumber from './AnimatedStreakNumber';
@@ -262,19 +262,23 @@ function CalendarDateCell({ day, dateStr, activity, isToday, isSelected, isStrea
     <button
       onClick={onClick}
       className={`
-        relative rounded-xl flex flex-col items-center justify-start gap-0 transition-all duration-200
-        min-h-[52px] py-1
-        ${isSelected ? 'ring-2 ring-primary shadow-md bg-primary/10 scale-[1.03]' : ''}
-        ${isToday && !isSelected ? 'ring-1 ring-primary/40' : ''}
-        ${hasActivity ? intensityBg : 'hover:bg-muted/20'}
+        relative rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all duration-200
+        rj-cal-day py-1.5
+        ${isSelected
+          ? 'bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground shadow-lg shadow-primary/25 ring-[3px] ring-primary/45 ring-offset-2 ring-offset-card scale-[1.03] z-20'
+          : isToday
+            ? 'ring-2 ring-primary bg-primary/12 shadow-sm z-10'
+            : hasActivity ? intensityBg : 'hover:bg-muted/20'}
         ${goalMet && !isSelected ? 'border border-secondary/30' : 'border border-transparent'}
-        ${isStreak ? 'bg-orange-500/6' : ''}
+        ${isStreak && !isSelected ? 'bg-orange-500/6' : ''}
       `}
+      title={`${formatDate(dateStr)}${hours > 0 ? ` · ${formatStudyTime(Math.round(hours * 60))}` : ''}`}
     >
-      {/* Day Number — premium serif */}
-      <span className={`cal-date-num text-[16px] leading-none ${
-        isToday ? 'text-primary' : 
-        hasActivity ? 'text-foreground' : 'text-foreground/40'
+      {/* Day Number */}
+      <span className={`cal-date-num text-[17px] leading-none font-black ${
+        isSelected ? 'text-primary-foreground' :
+        isToday ? 'text-primary' :
+        hasActivity ? 'text-foreground' : 'text-foreground/45'
       }`}>
         {day}
       </span>
@@ -282,27 +286,31 @@ function CalendarDateCell({ day, dateStr, activity, isToday, isSelected, isStrea
       {/* Stats row */}
       <div className="flex flex-col items-center gap-[1px] mt-0.5">
         {topics > 0 && (
-          <span className="text-[7px] font-bold text-primary font-mono leading-none px-1 py-[1px] rounded-sm bg-primary/10">
+          <span className={`text-[8px] font-bold font-mono leading-none px-1 py-[1px] rounded-sm ${
+            isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'text-primary bg-primary/10'
+          }`}>
             {topics} ✓
           </span>
         )}
         {hours > 0 && (
-          <span className="text-[6px] font-bold text-secondary font-mono leading-none">
-            {formatStudyTime(Math.round(hours * 60))}
+          <span className={`text-[10px] font-extrabold font-mono leading-none ${
+            isSelected ? 'text-primary-foreground' : 'text-secondary'
+          }`}>
+            {formatCalendarRoundedHours(Math.round(hours * 60))}
           </span>
         )}
       </div>
 
       {/* Mood or streak — only show mood if manually set */}
       {moodEmoji ? (
-        <span className="text-[8px] leading-none">{moodEmoji}</span>
+        <span className="text-[9px] leading-none">{moodEmoji}</span>
       ) : isStreak && topics > 0 ? (
-        <span className="text-[6px] leading-none">🔥</span>
+        <span className="text-[8px] leading-none">🔥</span>
       ) : null}
 
-      {/* Today dot */}
+      {/* Today indicator */}
       {isToday && (
-        <div className="absolute bottom-[2px] w-1 h-1 rounded-full bg-primary" />
+        <div className={`w-3.5 h-[2px] rounded-full ${isSelected ? 'bg-primary-foreground/90' : 'bg-primary'}`} />
       )}
     </button>
   );

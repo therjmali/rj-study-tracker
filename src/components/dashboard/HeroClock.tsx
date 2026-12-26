@@ -48,7 +48,7 @@ function AnalogWatch({ now }: { now: Date }) {
   }, []);
 
   const dayNum = now.getDate();
-  const dayShort = now.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+  const dayShort = now.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase();
 
   // Roman numerals
   const romans = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
@@ -215,9 +215,9 @@ function DigitalClock({ now }: { now: Date }) {
   const mStr = String(m).padStart(2, '0');
   const sStr = String(s).padStart(2, '0');
 
-  const dayFull = now.toLocaleDateString('en-US', { weekday: 'long' });
+  const dayFull = now.toLocaleDateString('en-GB', { weekday: 'long' });
   const dayNum = now.getDate();
-  const monthFull = now.toLocaleDateString('en-US', { month: 'long' });
+  const monthFull = now.toLocaleDateString('en-GB', { month: 'long' });
   const year = now.getFullYear();
 
   return (
@@ -264,7 +264,7 @@ function DigitalClock({ now }: { now: Date }) {
 function FlipClock({ now }: { now: Date }) {
   const h = now.getHours();
   const h12 = h % 12 || 12;
-  const dayFull = now.toLocaleDateString('en-US', { weekday: 'long' });
+  const dayFull = now.toLocaleDateString('en-GB', { weekday: 'long' });
   const dateStr = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const pad = (n: number) => String(n).padStart(2, '0');
   const dot = <span className="flex flex-col gap-2 self-center pb-5" aria-hidden><i className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" /><i className="w-1.5 h-1.5 rounded-full bg-muted-foreground/50" /></span>;

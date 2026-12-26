@@ -1013,6 +1013,67 @@ main {
   min-height: 50dvh;
   contain: layout style;
 }
+
+/* Native <input type="date"> mask so DD/MM/YYYY displays uniformly across locales */
+.dmy-date-native {
+  color: transparent !important;
+  caret-color: transparent;
+}
+.dmy-date-native::-webkit-datetime-edit,
+.dmy-date-native::-webkit-datetime-edit-fields-wrapper,
+.dmy-date-native::-webkit-datetime-edit-text,
+.dmy-date-native::-webkit-datetime-edit-month-field,
+.dmy-date-native::-webkit-datetime-edit-day-field,
+.dmy-date-native::-webkit-datetime-edit-year-field {
+  color: transparent !important;
+}
+.dmy-date-native::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.78;
+  position: relative;
+  z-index: 2;
+}
+
+/* Responsive Calendar Split Layout: stacked in Portrait, split 2-pane in Tablet/Mobile Landscape */
+.rj-cal-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.rj-cal-day {
+  min-height: 60px;
+}
+@media (min-width: 640px) {
+  .rj-cal-day {
+    min-height: 68px;
+  }
+}
+@media (orientation: landscape) and (min-width: 640px) {
+  .rj-cal-split {
+    grid-template-columns: minmax(0, 1.48fr) minmax(290px, 1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  .rj-cal-day {
+    min-height: 70px;
+  }
+  .rj-cal-detail-card {
+    margin-top: 0 !important;
+  }
+}
+@media (orientation: landscape) and (min-width: 900px) and (min-height: 540px) {
+  .rj-cal-split {
+    grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
+    gap: 1.25rem;
+  }
+  .rj-cal-day {
+    min-height: 86px;
+  }
+  .rj-cal-detail-pane {
+    position: sticky;
+    top: 0.75rem;
+  }
+}
 /* Prevent blank flash during lazy-load Suspense fallback swap */
 main > * {
   min-height: 0;
