@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, TrendingUp, TrendingDown, Minus, Flame, Target, BarChart3 } from 'lucide-react';
 import type { Subject, DailyLog, DbStudySession } from '../../types';
-import { formatStudyTime, getEffectiveDayMinutes, getLocalDateStr } from '../../lib/utils';
+import { diffCalendarDays, formatStudyTime, getEffectiveDayMinutes, getLocalDateStr } from '../../lib/utils';
 
 interface CalendarTopicInfo {
   subjectName: string;
@@ -39,7 +39,7 @@ export default function CalendarAnalysis({ subjects, dailyLogs, dbSessions, date
     const activeDatesSet = new Set<string>();
 
     // Range days
-    const rangeDays = Math.max(1, Math.round((new Date(rangeTo).getTime() - new Date(rangeFrom).getTime()) / 86400000) + 1);
+    const rangeDays = Math.max(1, diffCalendarDays(rangeFrom, rangeTo) + 1);
 
     // Iterate every day in range for accurate effective time
     const fromD = new Date(rangeFrom + 'T12:00:00');
@@ -88,7 +88,7 @@ export default function CalendarAnalysis({ subjects, dailyLogs, dbSessions, date
     let maxStreak = 0, currentStreak = 0, prevDate = '';
     for (const dd of sortedDates) {
       if (prevDate) {
-        const diff = (new Date(dd).getTime() - new Date(prevDate).getTime()) / 86400000;
+        const diff = diffCalendarDays(prevDate, dd);
         if (diff === 1) currentStreak++;
         else currentStreak = 1;
       } else currentStreak = 1;
@@ -102,7 +102,7 @@ export default function CalendarAnalysis({ subjects, dailyLogs, dbSessions, date
     const consistency = Math.round((activeDays / rangeDays) * 100);
 
     // Previous period comparison using effective minutes
-    const prevFrom = new Date(rangeFrom);
+    const prevFrom = new Date(`${rangeFrom}T12:00:00`);
     prevFrom.setDate(prevFrom.getDate() - rangeDays);
     const prevFromStr = getLocalDateStr(prevFrom);
     let prevTopics = 0, prevMins = 0;

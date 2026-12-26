@@ -11,7 +11,7 @@ import DayByDayTimeline from '../dashboard/DayByDayTimeline';
 import DayDetailPanel from './DayDetailPanel';
 import type { CalendarTopicInfo } from './DayDetailPanel';
 import type { Subject, SubTopic, DailyLog, DbStudySession, ExamConfig, RevisionKey } from '../../types';
-import { formatDate, formatStudyTime, getEffectiveDayMinutes, getLocalDateStr, readableInk } from '../../lib/utils';
+import { diffCalendarDays, formatCompactCalendarMinutes, formatDate, formatStudyTime, getEffectiveDayMinutes, getLocalDateStr, readableInk } from '../../lib/utils';
 import { useStreak } from '../../hooks/useStreak';
 import { useExcludedSubjects } from '../../hooks/useExcludedSubjects';
 import type { TodoItem } from '../../hooks/useTodos';
@@ -110,7 +110,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
 
   const rangeDays = useMemo(() => {
     if (!hasRange) return 0;
-    return Math.round((new Date(rangeTo).getTime() - new Date(rangeFrom).getTime()) / 86400000) + 1;
+    return Math.max(1, diffCalendarDays(rangeFrom, rangeTo) + 1);
   }, [rangeFrom, rangeTo, hasRange]);
 
   const now = new Date();
@@ -264,15 +264,14 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
     return weeks.map(week => {
       let topics = 0, mins = 0;
       week.forEach(cd => {
-        if (!cd.dateStr) return;
-        // When completeWeek is off, only count current month
-        if (!completeWeek && !cd.isCurrentMonth) return;
+        if (!cd.dateStr || !cd.isCurrentMonth) return;
+        if (rangeApplied && hasRange && (cd.dateStr < rangeFrom || cd.dateStr > rangeTo)) return;
         topics += dateMap[cd.dateStr]?.done || 0;
         mins += dayMins[cd.dateStr] || 0;
       });
       return { topics, mins };
     });
-  }, [weeks, dateMap, dayMins, completeWeek]);
+  }, [weeks, dateMap, dayMins, rangeApplied, hasRange, rangeFrom, rangeTo]);
 
   const today = getLocalDateStr();
   const streakData = useStreak(subjects, dailyLogs || [], dbSessions);
@@ -417,10 +416,16 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                 <div className="flex items-center gap-2 mt-0.5">
                   {calendarSync && (
                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-primary/8 border border-primary/15 text-xs font-bold text-primary">
-                      <Link2 className="w-3 h-3" /> Synced
+                      <Link2 className="w-3 h-3" /> Filter linked
                     </span>
                   )}
-                  <span className="text-xs text-muted-foreground font-medium">{includedCount}/{totalSubjectCount} subjects</span>
+                  <span className="text-xs text-muted-foreground font-medium">
+                    {totalSubjectCount === 0
+                      ? 'No subjects yet'
+                      : includedCount === totalSubjectCount
+                        ? `${totalSubjectCount} subject${totalSubjectCount === 1 ? '' : 's'}`
+                        : `${includedCount}/${totalSubjectCount} subjects`}
+                  </span>
                 </div>
               </div>
             </div>
@@ -612,7 +617,7 @@ export default function ProgressCalendar({ subjects, dailyLogs, onUpdateMood, on
                           isAdjacentMonth ? 'text-muted-foreground' :
                           intensity >= 3 ? 'text-primary-foreground' : 'text-secondary'
                         }`}>
-                          {effectiveMins >= 60 ? `${Math.floor(effectiveMins / 60)}h` : `${effectiveMins}m`}
+                          {formatCompactCalendarMinutes(effectiveMins)}
                         </span>
                       )}
 
@@ -833,11 +838,11 @@ function SubjectSettings({ subjects, excludedSubjects, toggleExclude, setExclude
           <div className="flex items-center gap-2">
             {calendarSync ? <Link2 className="w-3.5 h-3.5 text-primary" /> : <Unlink2 className="w-3.5 h-3.5 text-muted-foreground" />}
             <div>
-              <span className="text-xs font-bold text-foreground">Analytics Sync</span>
-              <span className="text-xs text-muted-foreground block">{calendarSync ? 'Linked' : 'Independent'}</span>
+              <span className="text-xs font-bold text-foreground">Calendar Period Link</span>
+              <span className="text-xs text-muted-foreground block">{calendarSync ? 'Linked to dashboard filters' : 'Independent month view'}</span>
             </div>
           </div>
-          <motion.button whileTap={{ scale: 0.92 }} role="switch" aria-checked={calendarSync} aria-label="Toggle Analytics Sync"
+          <motion.button whileTap={{ scale: 0.92 }} role="switch" aria-checked={calendarSync} aria-label="Toggle Calendar Period Link"
             onClick={() => {
               const newVal = !calendarSync;
               setCalendarSync(newVal);

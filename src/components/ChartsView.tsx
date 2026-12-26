@@ -15,7 +15,7 @@ import SubjectLink from './shared/SubjectLink';
 import TrendAnalysis from './dashboard/TrendAnalysis';
 import GrowthComparison from './shared/GrowthComparison';
 import GrowthToggle from './shared/GrowthToggle';
-import { formatDate, getLocalDateStr, formatStudyHours, getEffectiveStudyMinutes, getUnifiedTotalMinutes } from '../lib/utils';
+import { diffCalendarDays, formatDate, getLocalDateStr, formatStudyHours, getEffectiveStudyMinutes, getUnifiedTotalMinutes } from '../lib/utils';
 import SubjectReport from './charts/SubjectReport';
 import DailyStudyHub from './charts/DailyStudyHub';
 import TimeFilterPills from './shared/TimeFilterPills';
@@ -628,7 +628,7 @@ function MyReportSection({ subjects, dailyLogs, range, mounted, allSubjects, onN
     const bestDay = bestDayEntry ? { date: bestDayEntry[0], count: bestDayEntry[1].topics } : null;
 
     const daysInRange = range
-      ? Math.max(1, Math.ceil((new Date(range.to).getTime() - new Date(range.from).getTime()) / 86400000) + 1)
+      ? Math.max(1, diffCalendarDays(range.from, range.to) + 1)
       : 14;
     const avgPerDay = daysInRange > 0 ? (totalDone / daysInRange) : 0;
     const totalHours = range

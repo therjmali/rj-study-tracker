@@ -63,21 +63,29 @@ export function DifficultyTimePieGrid({
               nameKey="name"
               cx="50%"
               cy="50%"
-              outerRadius={65}
-              innerRadius={30}
+              outerRadius={56}
+              innerRadius={28}
               onClick={pinDiff.onItemClick}
               style={{ cursor: 'pointer' }}
               isAnimationActive={mounted}
               animationBegin={0}
               animationDuration={600}
-              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-              labelLine={{ stroke: 'hsl(var(--muted-foreground))' }}
+              label={({ percent }) => (percent > 0.04 ? `${(percent * 100).toFixed(0)}%` : '')}
+              labelLine={false}
             >
               {diffDist.map((d, i) => <Cell key={i} fill={d.color} />)}
             </Pie>
             <Tooltip {...TT} />
           </PieChart>
         </ResponsiveContainer>
+        <div className="flex flex-wrap justify-center gap-2 mt-2">
+          {diffDist.map(d => (
+            <span key={d.name} className="flex items-center gap-1 text-xs font-bold">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: d.color }} />
+              {d.name}: {d.value} ({diffTotal > 0 ? Math.round((d.value / diffTotal) * 100) : 0}%)
+            </span>
+          ))}
+        </div>
       </GlowCard>
 
       {/* Time Distribution */}
@@ -104,19 +112,19 @@ export function DifficultyTimePieGrid({
                 nameKey="name"
                 cx="50%"
                 cy="50%"
-                outerRadius={65}
-                innerRadius={30}
+                outerRadius={56}
+                innerRadius={28}
                 onClick={pinTime.onItemClick}
                 style={{ cursor: 'pointer' }}
                 isAnimationActive={mounted}
                 animationBegin={0}
                 animationDuration={600}
-                label={({ name, value }) => `${name} ${formatStudyHours(value)}`}
-                labelLine={{ stroke: 'hsl(var(--muted-foreground))' }}
+                label={({ percent }) => (percent > 0.06 ? `${(percent * 100).toFixed(0)}%` : '')}
+                labelLine={false}
               >
                 {timeDistData.map((d, i) => <Cell key={i} fill={d.color} />)}
               </Pie>
-              <Tooltip {...TT} />
+              <Tooltip {...TT} formatter={(value: any) => [formatStudyHours(Number(value) || 0), 'Study time']} />
             </PieChart>
           </ResponsiveContainer>
           <div className="flex flex-wrap justify-center gap-2 mt-2">
@@ -156,10 +164,10 @@ export function SubjectComparisonBarChart({
         })}
       />
       <ResponsiveContainer width="100%" height={Math.max(160, data.length * 34)}>
-        <BarChart data={data} layout="vertical" margin={{ left: 0, right: 8 }} onClick={pinSubj.onChartClick} style={{ cursor: 'pointer' }}>
+        <BarChart data={data} layout="vertical" margin={{ left: 4, right: 10 }} onClick={pinSubj.onChartClick} style={{ cursor: 'pointer' }}>
           <XAxis type="number" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
-          <YAxis type="category" dataKey="name" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} width={48} />
-          <Tooltip {...TT} />
+          <YAxis type="category" dataKey="name" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} width={68} />
+          <Tooltip {...TT} formatter={(value: any, name: any) => [name === 'Hours' ? formatStudyHours(Number(value) || 0) : `${value} topics`, name]} />
           <Legend iconSize={10} wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="Topics" fill="hsl(var(--secondary))" radius={[0, 4, 4, 0]} barSize={10} />
           <Bar dataKey="Hours" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} barSize={10} />

@@ -986,8 +986,9 @@ html.ancient-mode h4 em {
    Gap: 12px above that → 88px total. Pure px avoids rem-scaling surprises.
    NO safe-area-inset-bottom added here because BottomNav itself doesn't use it;
    adding it only to this element caused a compounding gap on notched devices. */
+/* UnitDetailView floating navigation — positioned strictly above BottomNav + safe area. */
 .udv-float-nav {
-  bottom: 78px;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Breathing animation */

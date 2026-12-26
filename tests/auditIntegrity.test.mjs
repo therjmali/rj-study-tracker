@@ -1,0 +1,58 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadTs, closeLoader } from './_load.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+const utilsMod = await loadTs('src/lib/utils.ts');
+after(closeLoader);
+
+test('formatCompactCalendarMinutes keeps partial hours intact instead of flooring', () => {
+  const { formatCompactCalendarMinutes } = utilsMod;
+  assert.equal(formatCompactCalendarMinutes(0), '0m');
+  assert.equal(formatCompactCalendarMinutes(45), '45m');
+  assert.equal(formatCompactCalendarMinutes(60), '1h');
+  assert.equal(formatCompactCalendarMinutes(90), '1h30');
+  assert.equal(formatCompactCalendarMinutes(105), '1h45');
+  assert.equal(formatCompactCalendarMinutes(120), '2h');
+});
+
+test('diffCalendarDays computes exact whole-day deltas without UTC shift', () => {
+  const { diffCalendarDays } = utilsMod;
+  assert.equal(diffCalendarDays('2026-12-25', '2026-12-25'), 0);
+  assert.equal(diffCalendarDays('2026-12-01', '2026-12-31'), 30);
+  assert.equal(diffCalendarDays('2024-02-28', '2024-03-01'), 2);
+});
+
+test('ProgressCalendar, Graphs, Date math, and BottomNav safe-area regressions stay fixed', () => {
+  const cal = read('src/components/charts/ProgressCalendar.tsx');
+  assert.doesNotMatch(cal, /Math\.floor\(effectiveMins \/ 60\)/, 'Calendar cells must not silently drop 59 minutes');
+  assert.match(cal, /formatCompactCalendarMinutes/, 'Calendar cells use compact accurate duration format');
+  assert.match(cal, /Filter linked/, 'Calendar filter link badge stays distinct from Cloud Sync');
+  assert.doesNotMatch(cal, />\s*Synced\s*</, 'ProgressCalendar badge must not impersonate Cloud Sync');
+  assert.match(cal, /if \(!cd\.dateStr \|\| !cd\.isCurrentMonth\) return;/, 'Weekly summary rows sum only current month days to match Month Study total');
+
+  const analysis = read('src/components/charts/CalendarAnalysis.tsx');
+  assert.doesNotMatch(analysis, /new Date\(rangeFrom\)\.getTime\(\)/, 'CalendarAnalysis must avoid UTC-midnight string Date parsing');
+  assert.match(analysis, /diffCalendarDays/, 'CalendarAnalysis uses diffCalendarDays');
+
+  const charts = read('src/components/ChartsView.tsx');
+  assert.doesNotMatch(charts, /new Date\(range\.to\)\.getTime\(\)/, 'ChartsView uses diffCalendarDays instead of UTC string parsing');
+
+  const dash = read('src/components/Dashboard.tsx');
+  assert.doesNotMatch(dash, /new Date\(range\.to\)\.getTime\(\)/, 'Dashboard uses diffCalendarDays instead of UTC string parsing');
+
+  const appTsx = read('src/App.tsx');
+  assert.doesNotMatch(appTsx, /new Date\(today\)\.getTime\(\)/, 'Exam countdown uses diffCalendarDays');
+
+  const graphs = read('src/components/charts/ChartsGraphs.tsx');
+  assert.match(graphs, /width=\{68\}/, 'SubjectComparisonBarChart YAxis is wide enough for subject short names');
+  assert.match(graphs, /diffDist\.map\(d =>/, 'Difficulty donut chart renders an explicit legend below the chart');
+
+  const css = read('src/index.css');
+  assert.match(css, /\.udv-float-nav\s*\{[\s\S]*env\(safe-area-inset-bottom/, 'UnitDetailView float nav clears BottomNav safe area');
+});

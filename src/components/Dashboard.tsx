@@ -7,7 +7,7 @@ import { Input } from '@project/components/ui/input';
 import type { Subject, DailyLog, StudyGoals, TrackingMode, SemesterConfig, UserSettings, SubTopic, DbStudySession } from '../types';
 import type { DifficultyFilter } from '../lib/studySuggestion';
 import TodaySessions from './dashboard/TodaySessions';
-import { getLocalDateStr, formatStudyHours, formatStudyTime, getEffectiveStudyMinutes, getUnifiedTotalMinutes, getSubjectMinutesMap } from '../lib/utils';
+import { diffCalendarDays, getLocalDateStr, formatStudyHours, formatStudyTime, getEffectiveStudyMinutes, getUnifiedTotalMinutes, getSubjectMinutesMap } from '../lib/utils';
 import EmptyState from './shared/EmptyState';
 import DashboardHeader from './dashboard/DashboardHeader';
 import StatCardsGrid from './dashboard/StatCardsGrid';
@@ -181,7 +181,7 @@ export default function Dashboard({
     const hours = timeFilter === 'all'
       ? getUnifiedTotalMinutes(filteredSubs, dbSessions, dailyLogs) / 60
       : getEffectiveStudyMinutes(filteredSubs, dailyLogs, range.from, range.to, dbSessions) / 60;
-    const totalDays = Math.max(1, Math.round((new Date(range.to).getTime() - new Date(range.from).getTime()) / 86400000) + 1);
+    const totalDays = Math.max(1, diffCalendarDays(range.from, range.to) + 1);
 
     // Count active days from BOTH dailyLogs AND topic completions
     const logActiveDates = new Set<string>();

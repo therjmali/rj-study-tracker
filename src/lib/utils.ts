@@ -161,6 +161,28 @@ export function formatStudyHours(hours: number): string {
   return formatStudyTime(Math.round((hours || 0) * 60));
 }
 
+/**
+ * Compact duration badge for calendar day cells (e.g. 45m, 2h, 1h45) so 60–119m days
+ * never silently truncate to "1h" via Math.floor while still fitting tight tiles.
+ */
+export function formatCompactCalendarMinutes(minutes: number): string {
+  if (!minutes || minutes <= 0) return '0m';
+  const rounded = Math.round(minutes);
+  if (rounded < 60) return `${rounded}m`;
+  const h = Math.floor(rounded / 60);
+  const m = rounded % 60;
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`;
+}
+
+/** Exact whole-day difference between two YYYY-MM-DD strings without UTC/DST shift. */
+export function diffCalendarDays(fromIso: string, toIso: string): number {
+  const parse = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return Date.UTC(y, (m || 1) - 1, d || 1);
+  };
+  return Math.round((parse(toIso) - parse(fromIso)) / 86400000);
+}
+
 /*
  * ═══════════════════════════════════════════════════════════════════
  * UNIFIED STUDY-TIME CALCULATION — SINGLE SOURCE OF TRUTH

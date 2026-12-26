@@ -31,7 +31,7 @@ import { getStats, getLevel, getLevelProgress } from './lib/gamification';
 import { countDueTopics } from './lib/srs';
 import { useAppIcon } from './platform/appIcon';
 import type { AppTab, Subject, DailyLog, AppState, HistoryEntry, UserSettings, ExamConfig, TrashItem, StoreState, Folder, Reminder, StudentMode, DbStudySession } from './types';
-import { getLocalDateStr, normalizeSubjectId, getLastActiveUnit, getEffectiveDayMinutes, getUnifiedTotalMinutes, getSubjectMinutesMap } from './lib/utils';
+import { diffCalendarDays, getLocalDateStr, normalizeSubjectId, getLastActiveUnit, getEffectiveDayMinutes, getUnifiedTotalMinutes, getSubjectMinutesMap } from './lib/utils';
 import { isImageAvatar } from './lib/avatar';
 import { useWidgetStore, buildNativeWidgetConfigs, prepareWidgetImageDataUrl, prepareWidgetLogo } from './lib/widgetConfig';
 import { DEFAULT_SETTINGS } from './types';
@@ -1464,19 +1464,18 @@ function AppInner() {
     let upcomingExams: import('./platform/widgetSync').ExamListItem[] = [];
     const exams = appState.semesterConfig?.exams || [];
     if (exams.length > 0) {
-      const now = new Date(today).getTime();
       const upcoming = exams
-        .map(x => ({ ...x, time: new Date(x.date).getTime() }))
-        .filter(x => !isNaN(x.time) && x.time >= now)
-        .sort((a, b) => a.time - b.time)[0];
+        .map(x => ({ ...x, diffDays: diffCalendarDays(today, x.date) }))
+        .filter(x => Number.isFinite(x.diffDays) && x.diffDays >= 0)
+        .sort((a, b) => a.diffDays - b.diffDays)[0];
       upcomingExams = exams
-        .map(x => ({ id: x.id, title: x.label, date: x.date, time: new Date(x.date).getTime() }))
-        .filter(x => !isNaN(x.time) && x.time >= now)
-        .sort((a, b) => a.time - b.time)
+        .map(x => ({ id: x.id, title: x.label, date: x.date, diffDays: diffCalendarDays(today, x.date) }))
+        .filter(x => Number.isFinite(x.diffDays) && x.diffDays >= 0)
+        .sort((a, b) => a.diffDays - b.diffDays)
         .slice(0, 12)
         .map(({ id, title, date }) => ({ id, title, date }));
       if (upcoming) {
-        const diffDays = Math.ceil((upcoming.time - now) / (1000 * 60 * 60 * 24));
+        const diffDays = upcoming.diffDays;
         examData = {
           title: upcoming.label,
           date: upcoming.date,

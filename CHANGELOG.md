@@ -1,5 +1,19 @@
 # Changelog
 
+## 25.1.0 — Data Integrity, Calendar Parity, Timezone Safety & Chart Clarity
+
+**📅 Progress Calendar Precision & Unambiguous Labels (`ProgressCalendar.tsx`, `utils.ts`)**
+- **No more silent 59-minute truncation:** Calendar day cells now display compact `h m` durations (`1h30`, `1h45`, `2h`) via `formatCompactCalendarMinutes` instead of flooring hours with `Math.floor(mins / 60)`.
+- **Weekly vs. Monthly reconciliation:** Weekly summary rows (`W1`–`W5`) count strictly current-month days (and active range filter bounds) so week rows reconcile directly with the month `Study` total tile.
+- **Clear filter link & subject labels:** Renamed the calendar period link badge/toggle from `Synced` (`Analytics Sync`) to `Filter linked` (`Calendar Period Link`) so it never conflicts with the header Cloud Sync indicator, and fixed empty/full subject count formatting.
+
+**🕒 Timezone-Safe Date Math, Readable Charts & Safe-Area Polish (`CalendarAnalysis.tsx`, `ChartsView.tsx`, `Dashboard.tsx`, `App.tsx`, `ChartsGraphs.tsx`, `index.css`)**
+- **Zero UTC midnight off-by-one drift:** Replaced raw `new Date('YYYY-MM-DD').getTime()` comparisons across `CalendarAnalysis`, `ProgressCalendar`, `ChartsView`, `Dashboard`, and exam countdown math with calendar-exact `diffCalendarDays` and local-noon dates.
+- **Cleaner Chart Legends & Labels:** Widened `SubjectComparisonBarChart` Y-axis labels to prevent short-name clipping, formatted Hours tooltips with `formatStudyHours`, and added a matching color-coded legend beneath the Difficulty Donut chart.
+- **Bottom-Nav Safe-Area Clearance:** Updated `.udv-float-nav` bottom positioning to clear `env(safe-area-inset-bottom)` reliably on gesture-nav Android devices.
+
+**🧪 Tests:** Added `tests/auditIntegrity.test.mjs` covering `formatCompactCalendarMinutes`, `diffCalendarDays`, calendar weekly reconciliation, UTC date-math guards, chart legends, and safe-area regressions.
+
 ## 25.0.0 — Live 1×1 Home-Screen Photo App Icon Widget
 
 **🖼️ Badge-Free 1×1 Home-Screen Photo App Icon (`WidgetPhotoProvider.java`, `rj_widget_photo_icon.xml`, `rj_photo_widget_info.xml`, `AppIconPanel.tsx`, `MainActivity.java`)**
