@@ -1,5 +1,20 @@
 # Changelog
 
+## 27.0.0 — Smart Resource Categories, Live Category Icons, Ultra-Premium Status & HeroClock Telemetry
+
+**🔗 Resource Categories & Title Auto-Recognition (`resourceCategories.ts`, `ResourceManager.tsx`, `ResourceCategoryIcon.tsx`, `GlobalSearch.tsx`, `syllabusFilter.ts`)**
+- Added 5 clean study resource categories: **Video**, **Audio**, **PDF (Notes)**, **Test**, and **Other** with minimalist text-only category picker & filter pills.
+- Replaced the left-end Telegram icon slot (`w-9 h-9`, taking zero extra space) with refined, theme-harmonized transparent SVG icons with GPU-composited live micro-animations (Clapperboard for Video, live equalizer bars for Audio, Spiral Notepad & Pencil for PDF Notes, Assessment Badge for Test, and Book Stack for Other).
+- Added weighted title + URL auto-recognition (`autoDetectResourceCategory`) so `t.me/...` and pasted links automatically classify by title live while preserving manual category overrides and auto-upgrading legacy links.
+- Added a compact tap-to-toggle **Done / Pending** status button and progress summary (`done/total`) on every resource link.
+
+**✨ Ultra-Premium Status UI (`TopicStatusBadge.tsx`, `CompactParts.tsx`, `TopicRow.tsx`, `UnitDetailView.tsx`, `UnitListView.tsx`)**
+- Replaced raw status emojis across Topic Status cards and syllabus rows with live orbital progress spinners (`Studying`), luminous double-ring check crests with subtle highlight sheen (`Done` / `Completed`), and clean neutral rings (`To do`).
+
+**⌚ HeroClock Left-Side Telemetry & Style Popup (`HeroClock.tsx`, `DashboardHeader.tsx`, `Dashboard.tsx`, `index.css`)**
+- Added 3 interactive status tiles on the left side of the Watch (**Streak** with live flickering fire 🔥, **Today** study time, and **Progress** %): stacked vertically in portrait and switching automatically to a 3-column horizontal strip in phone landscape & tablets without shrinking the Watch.
+- Tapping the Watch now opens a clean **Clock Style** popup (`Digital`, `Flip`, `Analog`) with all `"tap to change"` hint text removed.
+
 ## 26.0.0 — Category Settings Navigation, Search Redirect Precision, Auto-Start Timer & Studying Auto-Date
 
 **⚙️ Single-Level Category Settings & Working Search Redirect (`SettingsHub.tsx`, `domHighlight.ts`)**

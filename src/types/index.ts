@@ -11,11 +11,18 @@ export interface QuickMCQ {
   createdAt: string;
 }
 
+export type ResourceCategory = 'video' | 'audio' | 'pdf' | 'test' | 'other';
+export type ResourceStatus = 'pending' | 'done';
+
 export interface ResourceLink {
   id: string;
   url: string;
   title: string;
-  type: 'youtube' | 'article' | 'pdf' | 'other';
+  type: ResourceCategory | 'youtube' | 'article';
+  /** Set when the user picks a category manually so title auto-recognition keeps their choice. */
+  categoryLocked?: boolean;
+  /** Compact completion status for this resource link. */
+  status?: ResourceStatus;
 }
 
 export interface TopicAttachment {

@@ -26,6 +26,7 @@ import StudyTimeCard from './topicSheet/StudyTimeCard';
 import ResourceManager from './topicSheet/ResourceManager';
 import { scrollAndHighlightMatches } from '../../lib/domHighlight';
 import { normalizeText, tokenizeQuery } from '../../lib/searchUtils';
+import { resolveResourceCategory } from '../../lib/resourceCategories';
 
 interface Props {
   open: boolean;
@@ -297,7 +298,7 @@ export default function TopicDetailSheet({ open, onClose, topic, onSave, onDelet
     const tokens = tokenizeQuery(searchHighlightQuery);
     if (!tokens.length) return;
     const notesHit = draft.notes && tokens.some(t => normalizeText(draft.notes!).includes(t));
-    const resHit = (draft.resourceLinks || []).some(r => tokens.some(t => normalizeText(`${r.title} ${r.url}`).includes(t)));
+    const resHit = (draft.resourceLinks || []).some(r => tokens.some(t => normalizeText(`${r.title} ${r.url} ${resolveResourceCategory(r)}`).includes(t)));
     if (notesHit || resHit) {
       setOpenSections(prev => {
         const next = new Set(prev);
@@ -645,8 +646,12 @@ export default function TopicDetailSheet({ open, onClose, topic, onSave, onDelet
 
         {/* ═══ RESOURCES — expandable ═══ */}
         <div className="rounded-2xl bg-card/80 border border-border/12 overflow-hidden" style={{ boxShadow: '0 2px 12px hsl(var(--foreground) / 0.03)' }}>
-          <SectionRow id="resources" icon="🔗" title="Resources" hint={(draft.resourceLinks || [])[0]?.title || 'Links, videos, PDFs'}
-            badge={(draft.resourceLinks || []).length ? String((draft.resourceLinks || []).length) : undefined}
+          <SectionRow id="resources" icon="🔗" title="Resources" hint={(draft.resourceLinks || [])[0]?.title || 'Video, audio, PDF notes, test links'}
+            badge={(draft.resourceLinks || []).length ? (() => {
+              const list = draft.resourceLinks || [];
+              const done = list.filter(r => r.status === 'done').length;
+              return done > 0 ? `${done}/${list.length}` : String(list.length);
+            })() : undefined}
             open={openSections.includes('resources')} onToggle={toggleSection}>
             <ResourceManager resources={draft.resourceLinks || []} onChange={(links) => setDraft(d => d ? { ...d, resourceLinks: links } : d)} />
           </SectionRow>

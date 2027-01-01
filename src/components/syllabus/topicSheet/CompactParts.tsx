@@ -4,6 +4,7 @@ import { Input } from '@project/components/ui/input';
 import { Button } from '@project/components/ui/button';
 import type { SubTopic, TopicStatus } from '../../../types';
 import { getLocalDateStr } from '../../../lib/utils';
+import { StatusOptionGlyph } from '../../shared/TopicStatusBadge';
 
 /* ─────────────────────────────────────────────────────────────────────────
    Small, reusable pieces of the compact topic sheet
@@ -67,10 +68,10 @@ export function SectionRow({ id, icon, title, hint, badge, open, onToggle, child
   );
 }
 
-const STATUS_OPTS: { value: TopicStatus; label: string; emoji: string; on: string }[] = [
-  { value: 'incomplete', label: 'To do', emoji: '📋', on: 'bg-muted/50 border-foreground/20 text-foreground' },
-  { value: 'in_process', label: 'Studying', emoji: '🔄', on: 'bg-chart-4/15 border-chart-4/40 text-chart-4' },
-  { value: 'complete', label: 'Done', emoji: '✅', on: 'bg-secondary/15 border-secondary/40 text-secondary' },
+const STATUS_OPTS: { value: TopicStatus; label: string; on: string }[] = [
+  { value: 'incomplete', label: 'To do', on: 'bg-muted/55 border-foreground/25 text-foreground shadow-sm' },
+  { value: 'in_process', label: 'Studying', on: 'bg-chart-4/15 border-chart-4/45 text-chart-4 shadow-[0_2px_12px_hsl(var(--chart-4)/0.22)]' },
+  { value: 'complete', label: 'Done', on: 'bg-secondary/15 border-secondary/45 text-secondary shadow-[0_2px_12px_hsl(var(--secondary)/0.22)] rj-status-done-pill' },
 ];
 
 /** Status + dates + unit progress + "complete & next", in one compact card. `footer` holds the time / revision bar. */
@@ -109,10 +110,11 @@ export function CompactStatus({
           return (
             <motion.button key={o.value} type="button" role="radio" aria-checked={active} whileTap={{ scale: 0.95 }}
               onClick={() => { setStatus(o.value); navigator.vibrate?.(10); }}
-              className={`h-11 rounded-xl border flex items-center justify-center gap-1.5 text-[12px] font-bold transition-[background-color,border-color,color] duration-150 ${
-                active ? `${o.on} shadow-sm` : 'bg-card/30 border-border/12 text-muted-foreground/70 hover:bg-card/60'
+              className={`relative overflow-hidden h-11 rounded-xl border flex items-center justify-center gap-1.5 text-[12px] font-bold transition-[background-color,border-color,color,box-shadow] duration-150 ${
+                active ? o.on : 'bg-card/30 border-border/12 text-muted-foreground/70 hover:bg-card/60'
               }`}>
-              <span className="text-base leading-none">{o.emoji}</span>{o.label}
+              <StatusOptionGlyph status={o.value} active={active} />
+              <span>{o.label}</span>
             </motion.button>
           );
         })}

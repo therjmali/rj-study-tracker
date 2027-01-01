@@ -233,7 +233,13 @@ export default function Dashboard({
       {show('header') && (
       <>
       {/* ═══ 2. HEADER (greeting + quote merged shelf) ═══ */}
-      <DashboardHeader subjects={subjects} dailyLogs={dailyLogs} dbSessions={dbSessions} />
+      <DashboardHeader
+        subjects={subjects}
+        dailyLogs={dailyLogs}
+        dbSessions={dbSessions}
+        onOpenStats={() => onNavigate('charts')}
+        onOpenSyllabus={() => onNavigate('syllabus')}
+      />
       </>
       )}
 

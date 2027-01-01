@@ -6,6 +6,7 @@ import { useStreak } from '../../hooks/useStreak';
 import HeroClock from './HeroClock';
 import { getAllActiveQuotes } from '../../lib/quotes';
 import { getGreeting } from '../../lib/dayPeriods';
+import { getEffectiveDayMinutes, getLocalDateStr } from '../../lib/utils';
 
 const greetings = () => getGreeting(new Date().getHours());
 
@@ -13,9 +14,11 @@ interface Props {
   subjects?: Subject[];
   dailyLogs?: DailyLog[];
   dbSessions?: DbStudySession[];
+  onOpenStats?: () => void;
+  onOpenSyllabus?: () => void;
 }
 
-export default function DashboardHeader({ subjects = [], dailyLogs = [], dbSessions }: Props) {
+export default function DashboardHeader({ subjects = [], dailyLogs = [], dbSessions, onOpenStats, onOpenSyllabus }: Props) {
   const QUOTES = useMemo(() => {
     try {
       const raw = localStorage.getItem('nursing-settings-v2');
@@ -34,6 +37,10 @@ export default function DashboardHeader({ subjects = [], dailyLogs = [], dbSessi
   const streakData = useStreak(subjects, dailyLogs, dbSessions);
   const streak = streakData.current;
   const todayCount = streakData.todayDone;
+  const todayMinutes = useMemo(
+    () => getEffectiveDayMinutes(subjects, dailyLogs, getLocalDateStr(), dbSessions),
+    [subjects, dailyLogs, dbSessions],
+  );
   const { totalDone, totalAll } = useMemo(() => {
     let totalDone = 0, totalAll = 0;
     subjects.forEach(s => s.units.forEach(u => u.subTopics.forEach(t => {
@@ -42,6 +49,7 @@ export default function DashboardHeader({ subjects = [], dailyLogs = [], dbSessi
     })));
     return { totalDone, totalAll };
   }, [subjects]);
+  const totalProgressPct = totalAll > 0 ? Math.round((totalDone / totalAll) * 100) : 0;
 
   const g = greetings();
   const quote = QUOTES[quoteIdx];
@@ -53,8 +61,14 @@ export default function DashboardHeader({ subjects = [], dailyLogs = [], dbSessi
       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       className="space-y-2"
     >
-      {/* ── Full-width premium live clock + date ── */}
-      <HeroClock />
+      {/* ── Full-width premium live clock + left telemetry ── */}
+      <HeroClock
+        streak={streak}
+        todayMinutes={todayMinutes}
+        totalProgressPct={totalProgressPct}
+        onOpenStats={onOpenStats}
+        onOpenSyllabus={onOpenSyllabus}
+      />
 
       {/* ── Merged Greeting + Quote shelf ── */}
       <div className="glass-card glass-tint-primary overflow-hidden relative">

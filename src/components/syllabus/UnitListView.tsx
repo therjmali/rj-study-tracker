@@ -11,6 +11,7 @@ import { computeUnitMasteryStats, formatUnitDateSpan } from '../../lib/unitStats
 import UnitMasteryBar from './UnitMasteryBar';
 import { toast } from 'sonner';
 import HighlightText from '../shared/HighlightText';
+import { LiveOrbitalGlyph } from '../shared/TopicStatusBadge';
 import { matchesFields } from '../../lib/searchUtils';
 import { topicMatchesSearch } from '../../lib/syllabusFilter';
 
@@ -554,14 +555,14 @@ const CompactTopicRow = memo(function CompactTopicRow({
       }}
     >
       {/* Status icon */}
-      <button onClick={handleStatusCycle} className="shrink-0 transition-all active:scale-[0.75]">
+      <button onClick={handleStatusCycle} aria-label={isComplete ? 'Completed — tap to change' : isInProgress ? 'Studying — tap to mark complete' : 'Not started — tap to start'} className="shrink-0 transition-all active:scale-[0.75]">
         {isComplete ? (
-          <div className="w-5 h-5 rounded-md flex items-center justify-center" style={{ background: 'hsl(var(--secondary))' }}>
+          <div className="w-5 h-5 rounded-md flex items-center justify-center shadow-[0_0_8px_hsl(var(--secondary)/0.3)]" style={{ background: 'hsl(var(--secondary))' }}>
             <Check className="w-3 h-3 text-white" strokeWidth={3} />
           </div>
         ) : isInProgress ? (
-          <div className="w-5 h-5 rounded-md border-2 flex items-center justify-center" style={{ borderColor: 'hsl(var(--chart-4))', background: 'hsl(var(--chart-4) / 0.1)' }}>
-            <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: 'hsl(var(--chart-4))' }} />
+          <div className="w-5 h-5 rounded-md border flex items-center justify-center shadow-[0_0_8px_hsl(var(--chart-4)/0.25)]" style={{ borderColor: 'hsl(var(--chart-4))', background: 'hsl(var(--chart-4) / 0.14)', color: 'hsl(var(--chart-4))' }}>
+            <LiveOrbitalGlyph className="w-3.5 h-3.5" />
           </div>
         ) : (
           <div className="w-5 h-5 rounded-md border-[1.5px]" style={{ borderColor: 'hsl(var(--border))' }} />

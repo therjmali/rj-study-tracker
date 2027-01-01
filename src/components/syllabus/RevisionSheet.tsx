@@ -6,6 +6,7 @@ import { Label } from '@project/components/ui/label';
 import BottomSheet from '../shared/BottomSheet';
 import StudyTimeCard from './topicSheet/StudyTimeCard';
 import { useSwipeNav, useSwipeHint } from '../../hooks/useSwipeNav';
+import { StatusOptionGlyph } from '../shared/TopicStatusBadge';
 import { REVISION_KEYS } from '../../types';
 import type { SubTopic, RevisionKey, RevisionData, RevisionStatus, TimeEntry } from '../../types';
 import { formatStudyTime, formatDateRelative, getLocalDateStr, getCleanName } from '../../lib/utils';
@@ -40,10 +41,10 @@ interface Props {
 const ORDINAL: Record<RevisionKey, string> = { R1: '1st', R2: '2nd', R3: '3rd', R4: '4th' };
 const ROUND_TITLE: Record<RevisionKey, string> = { R1: 'First Revision', R2: 'Second Revision', R3: 'Third Revision', R4: 'Fourth Revision' };
 
-const STATUS_OPTIONS: { value: RevisionStatus; label: string; emoji: string }[] = [
-  { value: 'pending', label: 'Not Started', emoji: '📋' },
-  { value: 'in_process', label: 'In Progress', emoji: '🔄' },
-  { value: 'complete', label: 'Done', emoji: '✅' },
+const STATUS_OPTIONS: { value: RevisionStatus; label: string }[] = [
+  { value: 'pending', label: 'Not Started' },
+  { value: 'in_process', label: 'In Progress' },
+  { value: 'complete', label: 'Done' },
 ];
 
 export const emptyRevision = (): RevisionData => ({ status: 'pending', timeSpent: 0, timeEntries: [] });
@@ -292,8 +293,8 @@ export default function RevisionSheet({ open, onClose, topic, onUpdate, subjectN
                   className={`relative rounded-2xl py-3 px-1 flex flex-col items-center gap-1 border transition-all ${
                     isSel ? 'bg-card shadow-lg border-primary/40 ring-1 ring-primary/25' : 'bg-card/30 border-border/10 hover:bg-card/50'
                   }`}>
-                  <span className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${done ? 'bg-secondary' : prog ? 'bg-chart-4' : 'bg-muted-foreground/25'}`} />
-                  <span className="text-2xl select-none">{done ? '✅' : prog ? '🔄' : '⭕'}</span>
+                  <span className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${done ? 'bg-secondary shadow-[0_0_6px_hsl(var(--secondary)/0.4)]' : prog ? 'bg-chart-4 animate-soft-pulse' : 'bg-muted-foreground/25'}`} />
+                  <StatusOptionGlyph status={done ? 'complete' : prog ? 'in_process' : 'pending'} active={done || prog} size="md" />
                   <span className={`text-sm font-black tracking-wide ${isSel ? 'text-foreground' : 'text-muted-foreground/60'}`}>{k}</span>
                   <span className={`text-[8px] font-bold uppercase tracking-[0.12em] ${done ? 'text-secondary' : prog ? 'text-chart-4' : 'text-muted-foreground/35'}`}>
                     {done ? 'Done' : prog ? 'Studying' : ORDINAL[k]}
@@ -311,15 +312,16 @@ export default function RevisionSheet({ open, onClose, topic, onUpdate, subjectN
             <div className="grid grid-cols-3 gap-1.5">
               {STATUS_OPTIONS.map(opt => {
                 const active = rev.status === opt.value;
-                const tone = opt.value === 'complete' ? 'bg-secondary/12 border-secondary/35 text-secondary'
-                  : opt.value === 'in_process' ? 'bg-chart-4/12 border-chart-4/35 text-chart-4'
-                  : 'bg-muted/30 border-border/25 text-foreground/70';
+                const tone = opt.value === 'complete' ? 'bg-secondary/14 border-secondary/40 text-secondary rj-status-done-pill'
+                  : opt.value === 'in_process' ? 'bg-chart-4/14 border-chart-4/40 text-chart-4'
+                  : 'bg-muted/35 border-border/30 text-foreground/80';
                 return (
                   <motion.button key={opt.value} whileTap={{ scale: 0.94 }} onClick={() => setStatus(selected, opt.value)}
-                    className={`h-10 rounded-xl border text-[10px] font-bold flex items-center justify-center gap-1 transition-all ${
+                    className={`relative overflow-hidden h-10 rounded-xl border text-[10px] font-bold flex items-center justify-center gap-1.5 transition-all ${
                       active ? tone : 'border-border/15 bg-card text-muted-foreground hover:bg-muted/30'
                     }`}>
-                    <span>{opt.emoji}</span>{opt.label}
+                    <StatusOptionGlyph status={opt.value} active={active} />
+                    <span>{opt.label}</span>
                   </motion.button>
                 );
               })}

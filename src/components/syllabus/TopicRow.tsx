@@ -5,6 +5,7 @@ import ConfirmDialog from '../shared/ConfirmDialog';
 import type { SubTopic, TopicStatus } from '../../types';
 import { formatDate, formatStudyTime, getCleanName, getDisplayTopicName, getSubjectFontSize } from '../../lib/utils';
 import HighlightText from '../shared/HighlightText';
+import { LiveOrbitalGlyph } from '../shared/TopicStatusBadge';
 
 const DIFF_EMOJI: Record<string, string> = { Easy: '🟢', Medium: '🟡', Hard: '🔴' };
 
@@ -131,12 +132,12 @@ const TopicRow = memo(function TopicRow({
           <button onClick={handleStatusCycle} aria-label={isComplete ? 'Completed — tap to change' : isInProgress ? 'In progress — tap to change' : 'Not started — tap to start'}
             className={`shrink-0 mt-px transition-transform active:scale-[0.75] ${pulseComplete ? 'animate-ping-once' : ''}`}>
             {isComplete ? (
-              <div className="w-[26px] h-[26px] rounded-full flex items-center justify-center" style={{ background: 'hsl(var(--state-complete-border))' }}>
+              <div className="w-[26px] h-[26px] rounded-full flex items-center justify-center shadow-[0_0_10px_hsl(var(--state-complete-border)/0.35)]" style={{ background: 'hsl(var(--state-complete-border))' }}>
                 <Check className="w-3.5 h-3.5 text-white" strokeWidth={3.2} />
               </div>
             ) : isInProgress ? (
-              <div className="w-[26px] h-[26px] rounded-full border-2 flex items-center justify-center" style={{ borderColor: 'hsl(var(--state-progress-border))', background: 'hsl(var(--state-progress-bg))' }}>
-                <div className="w-2 h-2 rounded-full animate-pulse" style={{ background: 'hsl(var(--state-progress-border))' }} />
+              <div className="w-[26px] h-[26px] rounded-full border flex items-center justify-center shadow-[0_0_10px_hsl(var(--state-progress-border)/0.25)]" style={{ borderColor: 'hsl(var(--state-progress-border))', background: 'hsl(var(--state-progress-bg))', color: 'hsl(var(--state-progress-border))' }}>
+                <LiveOrbitalGlyph className="w-4 h-4" />
               </div>
             ) : (
               <div className="w-[26px] h-[26px] rounded-full border-[1.75px]" style={{ borderColor: 'hsl(var(--muted-foreground) / 0.45)' }} />
@@ -170,10 +171,14 @@ const TopicRow = memo(function TopicRow({
               <Calendar className="w-3 h-3 opacity-70" />{hasDate ? formatDate(topic.completedDate!) : '—'}
             </span>
             {isComplete && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold" style={{ background: 'hsl(var(--state-complete-border) / 0.14)', color: 'hsl(var(--state-complete-accent))' }}>✓ Completed</span>
+              <span className="relative overflow-hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border rj-status-done-pill" style={{ background: 'hsl(var(--state-complete-border) / 0.14)', borderColor: 'hsl(var(--state-complete-border) / 0.3)', color: 'hsl(var(--state-complete-accent))' }}>
+                <Check className="w-3 h-3" strokeWidth={3} /> Completed
+              </span>
             )}
             {isInProgress && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold" style={{ background: 'hsl(var(--state-progress-border) / 0.16)', color: 'hsl(var(--state-progress-accent))' }}>⟳ In progress</span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border" style={{ background: 'hsl(var(--state-progress-border) / 0.16)', borderColor: 'hsl(var(--state-progress-border) / 0.35)', color: 'hsl(var(--state-progress-accent))' }}>
+                <LiveOrbitalGlyph className="w-3 h-3" /> In progress
+              </span>
             )}
           </div>
         </div>

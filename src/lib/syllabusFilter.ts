@@ -7,6 +7,7 @@ import type { StatusFilter } from '../components/shared/StatusFilterPills';
 import type { DiffFilter } from '../components/syllabus/SyllabusHeader';
 import { getLocalDateStr } from './utils';
 import { normalizeText, tokenizeQuery } from './searchUtils';
+import { RESOURCE_CATEGORY_META, resolveResourceCategory } from './resourceCategories';
 
 export interface SyllabusFilterState {
   status: StatusFilter;
@@ -55,7 +56,10 @@ function getTopicSearchText(t: SubTopic): TopicSearchText {
   const tags = Array.isArray(t.tags) ? t.tags.map(x => String(x || '')).join(' ') : '';
   const base = normalizeText(`${t.name || ''} ${tags} ${t.module || ''} ${t.subModule || ''}`);
   const notesArr = Array.isArray(t.notesArr) ? t.notesArr.map(n => (typeof n === 'string' ? n : '')).join(' ') : '';
-  const res = Array.isArray(t.resourceLinks) ? t.resourceLinks.map(r => `${r?.title || ''} ${r?.url || ''}`).join(' ') : '';
+  const res = Array.isArray(t.resourceLinks) ? t.resourceLinks.map(r => {
+    const cat = resolveResourceCategory(r);
+    return `${r?.title || ''} ${r?.url || ''} ${RESOURCE_CATEGORY_META[cat].label}`;
+  }).join(' ') : '';
   const att = Array.isArray(t.attachments) ? t.attachments.map(a => String(a?.name || '')).join(' ') : '';
   const deep = normalizeText(`${t.notes || ''} ${notesArr} ${res} ${att}`);
   hit = { base, deep };

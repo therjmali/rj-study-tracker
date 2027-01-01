@@ -7,6 +7,7 @@ import TopicStatusBadge from './TopicStatusBadge';
 import type { DailyLog, Subject, SubTopic, TopicNavRef } from '../../types';
 import { formatDate, formatStudyTime, readableInk } from '../../lib/utils';
 import { normalizeText, tokenizeQuery, scoreTitle, fuzzyIncludesAll, splitForHighlight } from '../../lib/searchUtils';
+import { RESOURCE_CATEGORY_META, resolveResourceCategory } from '../../lib/resourceCategories';
 import { SETTINGS_CATEGORIES } from '../../lib/settingsSearchCatalog';
 import OverflowText from './OverflowText';
 
@@ -65,7 +66,10 @@ function getTopicIndex(t: SubTopic): TopicIndex {
     name: normalizeText(t.name),
     tags: normalizeText(Array.isArray(t.tags) ? t.tags.map(x => String(x || '')).join(' ') : ''),
     notes: normalizeText(`${t.notes || ''} ${Array.isArray(t.notesArr) ? t.notesArr.filter(n => typeof n === 'string').join(' ') : ''}`),
-    resources: normalizeText(Array.isArray(t.resourceLinks) ? t.resourceLinks.map(r => `${r?.title || ''} ${r?.url || ''}`).join(' ') : ''),
+    resources: normalizeText(Array.isArray(t.resourceLinks) ? t.resourceLinks.map(r => {
+      const cat = resolveResourceCategory(r);
+      return `${r?.title || ''} ${r?.url || ''} ${RESOURCE_CATEGORY_META[cat].label}`;
+    }).join(' ') : ''),
   };
   topicIndexCache.set(t, hit);
   return hit;

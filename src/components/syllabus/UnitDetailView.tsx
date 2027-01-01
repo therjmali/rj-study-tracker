@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from 'framer-motion';
 import Collapse from '../shared/Collapse';
-import { ArrowLeft, Search, ChevronDown, ChevronRight, ChevronLeft, MoreVertical, Star, CheckCircle2, Circle, Clock, Plus, Maximize2, Minimize2, Folder, Shield, X, Trash2, Pencil, Undo2, Redo2, ArrowUp, ArrowDown, GripVertical, Layers, Calendar, RotateCw } from 'lucide-react';
+import { ArrowLeft, Search, ChevronDown, ChevronRight, ChevronLeft, MoreVertical, Star, Check, CheckCircle2, Circle, Clock, Plus, Maximize2, Minimize2, Folder, Shield, X, Trash2, Pencil, Undo2, Redo2, ArrowUp, ArrowDown, GripVertical, Layers, Calendar, RotateCw } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import {
@@ -31,6 +31,7 @@ import SubjectSwitcher from './SubjectSwitcher';
 import { openUnitTime } from '../../lib/unitTime';
 import BulkUnitEditor from './BulkUnitEditor';
 import HighlightText from '../shared/HighlightText';
+import { LiveOrbitalGlyph } from '../shared/TopicStatusBadge';
 import { topicMatchesSearch } from '../../lib/syllabusFilter';
 import { scrollAndHighlightMatches } from '../../lib/domHighlight';
 
@@ -1978,11 +1979,15 @@ function LectureRow({ topic, index, onCycle, onToggleImportant, onOpenDetail, gl
       {/* ── Top row: status icon + number + title + difficulty ── */}
       <div className="px-3 pt-3 pb-1">
         <div className="flex items-start gap-2">
-          <button onClick={(e) => { e.stopPropagation(); onCycle(); }} className="shrink-0 mt-0.5 transition-transform duration-100 active:scale-[0.7] active:rotate-90">
+          <button onClick={(e) => { e.stopPropagation(); onCycle(); }} aria-label={status === 'complete' ? 'Completed — tap to change' : status === 'in_process' ? 'Studying — tap to mark complete' : 'Not started — tap to start'} className="shrink-0 mt-0.5 transition-transform duration-100 active:scale-[0.75]">
             {status === 'complete' ? (
-              <CheckCircle2 className="w-6 h-6 text-secondary" style={{ filter: 'drop-shadow(0 0 4px hsl(var(--secondary) / 0.3))' }} />
+              <span className="w-6 h-6 rounded-full bg-secondary/18 border border-secondary/45 text-secondary flex items-center justify-center shadow-[0_0_10px_hsl(var(--secondary)/0.3)]">
+                <Check className="w-3.5 h-3.5" strokeWidth={3} />
+              </span>
             ) : status === 'in_process' ? (
-              <Clock className="w-6 h-6 text-chart-4" style={{ filter: 'drop-shadow(0 0 4px hsl(var(--chart-4) / 0.3))' }} />
+              <span className="w-6 h-6 rounded-full bg-chart-4/15 border border-chart-4/45 text-chart-4 flex items-center justify-center shadow-[0_0_10px_hsl(var(--chart-4)/0.28)]">
+                <LiveOrbitalGlyph className="w-4 h-4" />
+              </span>
             ) : (
               <Circle className="w-6 h-6 text-muted-foreground/30 group-hover:text-muted-foreground/50" />
             )}
@@ -2026,11 +2031,13 @@ function LectureRow({ topic, index, onCycle, onToggleImportant, onOpenDetail, gl
           <span className="text-[10px] text-muted-foreground font-semibold inline-flex items-center gap-0.5">📅 {formatDate(topic.completedDate)}</span>
         )}
         {status === 'complete' && (
-          <span className="text-[10px] font-bold text-secondary inline-flex items-center gap-0.5">✓ COMPLETED</span>
+          <span className="relative overflow-hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-secondary/14 border-secondary/35 text-[10px] font-bold text-secondary rj-status-done-pill">
+            <Check className="w-2.5 h-2.5" strokeWidth={3} /> Done
+          </span>
         )}
         {status === 'in_process' && (
-          <span className="text-[10px] font-bold text-chart-4 animate-soft-pulse">
-            ⏳ IN PROGRESS
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-chart-4/14 border-chart-4/35 text-[10px] font-bold text-chart-4">
+            <LiveOrbitalGlyph className="w-3 h-3" /> Studying
           </span>
         )}
         {topic.rank && (
