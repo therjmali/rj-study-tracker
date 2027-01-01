@@ -9,12 +9,12 @@ import { RESOURCE_CATEGORY_META } from '../../../lib/resourceCategories';
  * paired with custom live Audio equalizer and Test assessment emblems.
  * Gradient IDs are scoped per instance via useId() so Android WebView never drops defs.
  */
-function ClapperVideoGlyph() {
+function ClapperVideoGlyph({ className = 'w-[22px] h-[22px]' }: { className?: string }) {
   const uid = useId().replace(/:/g, '');
   const bodyId = `rjVidBody-${uid}`;
   const topId = `rjVidTop-${uid}`;
   return (
-    <svg viewBox="0 0 32 32" className="w-[22px] h-[22px] overflow-visible" aria-hidden="true">
+    <svg viewBox="0 0 32 32" className={`${className} overflow-visible`} aria-hidden="true">
       <defs>
         <linearGradient id={bodyId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#FCE7FA" />
@@ -59,11 +59,11 @@ function ClapperVideoGlyph() {
   );
 }
 
-function AudioWaveGlyph() {
+function AudioWaveGlyph({ className = 'w-[22px] h-[22px]' }: { className?: string }) {
   const uid = useId().replace(/:/g, '');
   const gradId = `rjAudGrad-${uid}`;
   return (
-    <svg viewBox="0 0 32 32" className="w-[22px] h-[22px] overflow-visible" aria-hidden="true">
+    <svg viewBox="0 0 32 32" className={`${className} overflow-visible`} aria-hidden="true">
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#38BDF8" />
@@ -87,9 +87,9 @@ function AudioWaveGlyph() {
   );
 }
 
-function NotepadNotesGlyph() {
+function NotepadNotesGlyph({ className = 'w-[22px] h-[22px]' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" className="w-[22px] h-[22px] overflow-visible" aria-hidden="true">
+    <svg viewBox="0 0 32 32" className={`${className} overflow-visible`} aria-hidden="true">
       <rect x="6" y="7" width="16.5" height="20" rx="2.8" fill="#F8F7FA" stroke="#241326" strokeWidth="1.4" />
       <path d="M6.4 9.8 C6.4 8.2 7.6 7 9.2 7 L19.3 7 C20.9 7 22.1 8.2 22.1 9.8 L22.1 11.4 L6.4 11.4 Z" fill="#823B78" />
       <rect x="8.8" y="4.6" width="1.9" height="4.2" rx="0.95" fill="#F8F7FA" stroke="#241326" strokeWidth="1.1" />
@@ -111,11 +111,11 @@ function NotepadNotesGlyph() {
   );
 }
 
-function TestQuizGlyph() {
+function TestQuizGlyph({ className = 'w-[22px] h-[22px]' }: { className?: string }) {
   const uid = useId().replace(/:/g, '');
   const bgId = `rjTestBg-${uid}`;
   return (
-    <svg viewBox="0 0 32 32" className="w-[22px] h-[22px] overflow-visible" aria-hidden="true">
+    <svg viewBox="0 0 32 32" className={`${className} overflow-visible`} aria-hidden="true">
       <defs>
         <linearGradient id={bgId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#34D399" />
@@ -138,9 +138,9 @@ function TestQuizGlyph() {
   );
 }
 
-function BookStackGlyph() {
+function BookStackGlyph({ className = 'w-[22px] h-[22px]' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" className="w-[22px] h-[22px] overflow-visible" aria-hidden="true">
+    <svg viewBox="0 0 32 32" className={`${className} overflow-visible`} aria-hidden="true">
       <g className="rj-res-books">
         <rect x="11" y="21.2" width="15" height="4.2" rx="1" fill="#F2D7CF" stroke="#362834" strokeWidth="1.1" />
         <rect x="11.5" y="17.2" width="14" height="4" rx="1" fill="#F4EFE1" stroke="#362834" strokeWidth="1.1" />
@@ -158,7 +158,7 @@ function BookStackGlyph() {
   );
 }
 
-const GLYPHS: Record<ResourceCategory, () => JSX.Element> = {
+const GLYPHS: Record<ResourceCategory, (props: { className?: string }) => JSX.Element> = {
   video: ClapperVideoGlyph,
   audio: AudioWaveGlyph,
   pdf: NotepadNotesGlyph,
@@ -166,9 +166,13 @@ const GLYPHS: Record<ResourceCategory, () => JSX.Element> = {
   other: BookStackGlyph,
 };
 
+export function ResourceCategoryGlyph({ category, sizeClass = 'w-[22px] h-[22px]' }: { category: ResourceCategory; sizeClass?: string }) {
+  const Glyph = GLYPHS[category];
+  return <Glyph className={sizeClass} />;
+}
+
 export default function ResourceCategoryIcon({ category, done = false }: { category: ResourceCategory; done?: boolean }) {
   const meta = RESOURCE_CATEGORY_META[category];
-  const Glyph = GLYPHS[category];
 
   return (
     <span
@@ -176,7 +180,7 @@ export default function ResourceCategoryIcon({ category, done = false }: { categ
         done ? 'ring-1 ring-secondary/45' : ''
       }`}
     >
-      <Glyph />
+      <ResourceCategoryGlyph category={category} />
       {done && (
         <span
           aria-hidden="true"

@@ -66,6 +66,8 @@ test('normalizeResourceUrl & resourceHostOf handle schemes and invalid inputs cl
 test('v27.0.0 Resource icons, status badges, and HeroClock layout contracts stay intact', () => {
   const resMgr = read('src/components/syllabus/topicSheet/ResourceManager.tsx');
   assert.match(resMgr, /ResourceCategoryIcon/, 'ResourceManager swaps left-end icon for ResourceCategoryIcon');
+  assert.match(resMgr, /ResourceCategoryGlyph/, 'Category selector displays live icon alongside category name');
+  assert.match(resMgr, /data-testid="resource-edit-form"/, 'Edit resource form renders active icon + category name header');
   assert.doesNotMatch(resMgr, /from 'lucide-react'[\s\S]*\bSend\b/, 'ResourceManager no longer uses Telegram Send icon');
   assert.match(resMgr, /toggleStatus/, 'ResourceManager exposes compact Done/Pending status toggle');
 

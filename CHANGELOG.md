@@ -1,5 +1,11 @@
 # Changelog
 
+## 30.0.0 — Resource Category Icon + Name Preview During Edit
+
+**🔗 Resource Editing & Category Selector (`ResourceCategoryIcon.tsx`, `ResourceManager.tsx`)**
+- Exported `ResourceCategoryGlyph` cleanly so category selector pills in Add & Edit resource forms show both the live SVG **icon** and **category name** side by side (`Video`, `Audio`, `PDF (Notes)`, `Test`, `Other`) while keeping resource filter tabs & link rows minimalist.
+- Added an active category preview banner at the top of the resource **Edit** card (`resource-edit-form`) displaying `<ResourceCategoryIcon />`, category name, hint, and `Auto` / `Manual` indicator while editing any link.
+
 ## 29.0.0 — Larger Landscape HeroClock Status Tiles, Live Embers in Low-Perf & Session-Locked Themes
 
 **⌚ Balanced Landscape HeroClock & Bigger Status Tiles (`HeroClock.tsx`, `index.css`)**

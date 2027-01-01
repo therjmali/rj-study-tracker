@@ -17,7 +17,7 @@ import {
   resolveResourceCategory,
   resourceHostOf,
 } from '../../../lib/resourceCategories';
-import ResourceCategoryIcon from './ResourceCategoryIcon';
+import ResourceCategoryIcon, { ResourceCategoryGlyph } from './ResourceCategoryIcon';
 
 /* ─────────────────────────────────────────────────────────────────────────
    Resource manager — minimalist, auto-categorized study link shelf.
@@ -31,10 +31,12 @@ function CategoryChips({
   value,
   locked,
   onSelect,
+  showIcons = false,
 }: {
   value: ResourceCategory;
   locked: boolean;
   onSelect: (cat: ResourceCategory) => void;
+  showIcons?: boolean;
 }) {
   return (
     <div className="space-y-1">
@@ -44,7 +46,7 @@ function CategoryChips({
           {locked ? 'Manual (tap active to auto)' : 'Auto from title'}
         </span>
       </div>
-      <div role="radiogroup" aria-label="Resource category" className="flex flex-wrap gap-1">
+      <div role="radiogroup" aria-label="Resource category" className="flex flex-wrap gap-1.5">
         {RESOURCE_CATEGORIES.map(cat => {
           const active = value === cat;
           const meta = RESOURCE_CATEGORY_META[cat];
@@ -55,13 +57,14 @@ function CategoryChips({
               role="radio"
               aria-checked={active}
               onClick={() => onSelect(cat)}
-              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors active:scale-95 ${
                 active
                   ? 'bg-primary/15 border-primary/35 text-primary shadow-sm'
                   : 'bg-card/60 border-border/20 text-muted-foreground hover:text-foreground hover:bg-muted/30'
               }`}
             >
-              {meta.shortLabel}
+              {showIcons && <ResourceCategoryGlyph category={cat} sizeClass="w-3.5 h-3.5 shrink-0" />}
+              <span>{meta.shortLabel}</span>
             </button>
           );
         })}
@@ -300,6 +303,7 @@ export default function ResourceManager({ resources, onChange }: { resources: Re
               <CategoryChips
                 value={activeAddCategory}
                 locked={manualCategory !== null}
+                showIcons
                 onSelect={cat => setManualCategory(prev => (prev === cat ? null : cat))}
               />
               {error && <p className="text-[10px] font-semibold text-destructive">{error}</p>}
@@ -333,7 +337,23 @@ export default function ResourceManager({ resources, onChange }: { resources: Re
               }`}
             >
               {editing ? (
-                <div className="p-2.5 space-y-2">
+                <div className="p-2.5 space-y-2" data-testid="resource-edit-form">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/15">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ResourceCategoryIcon category={activeEditCategory} done={isDone} />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-black text-foreground leading-tight">
+                          {RESOURCE_CATEGORY_META[activeEditCategory].label}
+                        </p>
+                        <p className="text-[10px] font-medium text-muted-foreground leading-tight truncate">
+                          {RESOURCE_CATEGORY_META[activeEditCategory].hint}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/12 text-primary border border-primary/25 shrink-0">
+                      {editManualCat !== null ? 'Manual' : 'Auto'}
+                    </span>
+                  </div>
                   <Input
                     value={editTitle}
                     placeholder="Title"
@@ -354,6 +374,7 @@ export default function ResourceManager({ resources, onChange }: { resources: Re
                   <CategoryChips
                     value={activeEditCategory}
                     locked={editManualCat !== null}
+                    showIcons
                     onSelect={cat => setEditManualCat(prev => (prev === cat ? null : cat))}
                   />
                   {editError && <p className="text-[10px] font-semibold text-destructive">{editError}</p>}

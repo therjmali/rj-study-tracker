@@ -100,6 +100,28 @@ describe('v27/v28 resources auto-categorization, status & HeroClock direct tap-t
     expect(savedLinks.map((l: any) => l.type)).toEqual(['video', 'pdf', 'audio', 'test']);
     expect(savedLinks[0].status).toBe('done');
 
+    // Editing a resource shows live category icon + category name header and icon+name chips
+    const showAllTab = Array.from(document.body.querySelectorAll('[role="tab"]')).find(el => /^All/.test((el.textContent || '').trim()));
+    expect(showAllTab).toBeTruthy();
+    fireEvent.click(showAllTab!);
+    await tick(150);
+    const editBtn = btn(document.body, /Edit link NORCET Grand Test 01/);
+    expect(editBtn).toBeTruthy();
+    fireEvent.click(editBtn!);
+    await tick(150);
+    const editForm = document.body.querySelector('[data-testid="resource-edit-form"]');
+    expect(editForm).toBeTruthy();
+    expect(editForm!.querySelectorAll('svg').length).toBeGreaterThanOrEqual(5);
+    expect(editForm!.textContent).toMatch(/Test/);
+    const audioChip = Array.from(editForm!.querySelectorAll('[role="radio"]')).find(r => /Audio/.test(r.textContent || ''));
+    expect(audioChip).toBeTruthy();
+    fireEvent.click(audioChip!);
+    await tick(100);
+    expect(editForm!.textContent).toMatch(/Audio/);
+    fireEvent.click(btn(editForm! as HTMLElement, /Save/)!);
+    await tick(200);
+    expect(document.body.textContent).toMatch(/Audio\s*·\s*t\.me\/.*NORCET Grand Test 01|NORCET Grand Test 01[\s\S]*Audio/);
+
     trap.stop();
     expect(trap.errors).toEqual([]);
   }, 45000);
