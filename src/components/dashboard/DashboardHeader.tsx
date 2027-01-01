@@ -14,11 +14,12 @@ interface Props {
   subjects?: Subject[];
   dailyLogs?: DailyLog[];
   dbSessions?: DbStudySession[];
-  onOpenStats?: () => void;
-  onOpenSyllabus?: () => void;
+  onOpenStreak?: () => void;
+  onOpenTodayCalendar?: () => void;
+  onOpenProgress?: () => void;
 }
 
-export default function DashboardHeader({ subjects = [], dailyLogs = [], dbSessions, onOpenStats, onOpenSyllabus }: Props) {
+export default function DashboardHeader({ subjects = [], dailyLogs = [], dbSessions, onOpenStreak, onOpenTodayCalendar, onOpenProgress }: Props) {
   const QUOTES = useMemo(() => {
     try {
       const raw = localStorage.getItem('nursing-settings-v2');
@@ -61,13 +62,14 @@ export default function DashboardHeader({ subjects = [], dailyLogs = [], dbSessi
       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       className="space-y-2"
     >
-      {/* ── Full-width premium live clock + left telemetry ── */}
+      {/* ── Full-width premium live clock + right telemetry ── */}
       <HeroClock
         streak={streak}
         todayMinutes={todayMinutes}
         totalProgressPct={totalProgressPct}
-        onOpenStats={onOpenStats}
-        onOpenSyllabus={onOpenSyllabus}
+        onOpenStreak={onOpenStreak}
+        onOpenTodayCalendar={onOpenTodayCalendar}
+        onOpenProgress={onOpenProgress}
       />
 
       {/* ── Merged Greeting + Quote shelf ── */}

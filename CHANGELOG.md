@@ -1,5 +1,15 @@
 # Changelog
 
+## 28.0.0 — Watch-Left / Telemetry-Right HeroClock, Direct Tap-to-Flip, Live Streak Embers & Widget-Style Redirects
+
+**⌚ HeroClock Layout & Direct Tap-to-Flip (`HeroClock.tsx`, `DashboardHeader.tsx`, `Dashboard.tsx`, `StatCardsGrid.tsx`)**
+- Moved the **Watch** to the **left** and the **3 Status Buttons** (**Streak**, **Today**, **Progress**) to the **right** — stacked vertically in portrait and arranged horizontally in landscape/tablet without shrinking the Watch.
+- Restored direct **tap-to-flip** (`Digital` → `Flip` → `Analog`) on the Watch with zero popup window and zero `"tap to change"` text.
+- Upgraded the HeroClock **Streak** button with floating live `.streak-embers` fire particles matching the Home Streak card, and wired widget-style click redirects:
+  - **Streak 🔥** → scrolls straight to and highlights the Home Streak card (`#rj-home-streak-card`).
+  - **Today** → navigates straight to **Stats → Calendar Today** (`focus: 'day-detail'`).
+  - **Progress** → navigates straight to **Syllabus**.
+
 ## 27.0.0 — Smart Resource Categories, Live Category Icons, Ultra-Premium Status & HeroClock Telemetry
 
 **🔗 Resource Categories & Title Auto-Recognition (`resourceCategories.ts`, `ResourceManager.tsx`, `ResourceCategoryIcon.tsx`, `GlobalSearch.tsx`, `syllabusFilter.ts`)**

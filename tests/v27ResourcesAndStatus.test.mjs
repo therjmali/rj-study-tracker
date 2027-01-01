@@ -82,10 +82,18 @@ test('v27.0.0 Resource icons, status badges, and HeroClock layout contracts stay
   assert.match(compactParts, /StatusOptionGlyph/, 'CompactStatus uses custom live status glyphs instead of raw emojis');
 
   const hero = read('src/components/dashboard/HeroClock.tsx');
-  assert.match(hero, /data-testid="hero-telemetry"/, 'HeroClock renders left-side 3-tile telemetry');
+  assert.match(hero, /data-testid="hero-telemetry"/, 'HeroClock renders right-side 3-tile telemetry');
   assert.match(hero, /rj-live-fire/, 'HeroClock Streak badge includes live fire animation');
-  assert.match(hero, /data-testid="popup-clock"/, 'HeroClock opens Clock style popup on tap');
+  assert.match(hero, /streak-embers/, 'HeroClock Streak badge includes floating live fire embers');
+  assert.match(hero, /CLOCK_ORDER/, 'HeroClock cycles watch styles directly on tap without popup');
+  assert.doesNotMatch(hero, /data-testid="popup-clock"/, 'HeroClock does not render a clock style popup');
   assert.doesNotMatch(hero, /tap to change|tap card to switch style/i, 'HeroClock removes tap-to-change hint text');
+  assert.ok(hero.indexOf('data-testid="clock-card"') < hero.indexOf('data-testid="hero-telemetry"'), 'Watch sits on the left side and status tiles sit on the right side');
+
+  const dash = read('src/components/Dashboard.tsx');
+  assert.match(dash, /rj-home-streak-card/, 'Streak button redirects to Home Streak card');
+  assert.match(dash, /onOpenTodayCalendar=\{.*focus:\s*'day-detail'/, 'Today button redirects to Calendar Today');
+  assert.match(dash, /onOpenProgress=\{.*onNavigate\('syllabus'\)/, 'Progress button redirects to Syllabus');
 
   const css = read('src/index.css');
   assert.match(css, /\.rj-hero-telemetry/, 'index.css defines responsive portrait/landscape telemetry grid');

@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { fireEvent } from '@testing-library/react';
 import { bootApp, click, btn, tick, trapErrors, clearOverlays, waitFor, waitForText } from './helpers';
 
-describe('v27 resources auto-categorization, status & HeroClock popup', () => {
-  it('HeroClock shows left telemetry + live streak fire and opens Clock Style popup on tap', async () => {
+describe('v27/v28 resources auto-categorization, status & HeroClock direct tap-to-flip', () => {
+  it('HeroClock shows Watch left + 3 right telemetry buttons and cycles styles directly on tap without popup', async () => {
     const trap = trapErrors();
     const { container } = await bootApp();
     await clearOverlays(container);
@@ -18,19 +18,21 @@ describe('v27 resources auto-categorization, status & HeroClock popup', () => {
 
     const clockBtn = container.querySelector('[data-testid="clock-card"]') as HTMLElement | null;
     expect(clockBtn).toBeTruthy();
+    // Watch sits on the left of the right-side telemetry container in DOM order
+    expect(Boolean(clockBtn!.compareDocumentPosition(telemetry!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    // Direct tap cycles Digital -> Flip without opening any popup window
+    expect(clockBtn!.getAttribute('aria-label')).toContain('digital');
     fireEvent.click(clockBtn!);
-    await waitForText(document.body, /Clock style/i);
-
-    const popup = document.body.querySelector('[data-testid="popup-clock"]');
-    expect(popup).toBeTruthy();
-    const radios = popup?.querySelectorAll('[role="radio"]');
-    expect(radios?.length).toBe(3);
-
-    const flipChoice = popup?.querySelector('[data-choice="flip"]') as HTMLElement | null;
-    expect(flipChoice).toBeTruthy();
-    fireEvent.click(flipChoice!);
-    await tick(500);
+    await tick(800);
     expect(document.body.querySelector('[data-testid="popup-clock"]')).toBeNull();
+    expect(clockBtn!.getAttribute('aria-label')).toContain('flip');
+
+    // Progress button redirects directly to Syllabus
+    const progBtn = btn(telemetry!, /Progress/i);
+    expect(progBtn).toBeTruthy();
+    fireEvent.click(progBtn!);
+    await waitFor(container, /Anatomy & Physiology/);
 
     trap.stop();
     expect(trap.errors).toEqual([]);

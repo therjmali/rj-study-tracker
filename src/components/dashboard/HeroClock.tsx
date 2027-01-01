@@ -1,13 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Clock } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@project/components/ui/dialog';
 import { useClock } from '../../hooks/useClock';
 import { useRehydrated } from '../../hooks/useRehydrated';
 import { formatStudyTime } from '../../lib/utils';
@@ -258,20 +250,16 @@ function FlipClock({ now }: { now: Date }) {
 }
 
 type ClockStyle = 'digital' | 'flip' | 'analog';
+const CLOCK_ORDER: ClockStyle[] = ['digital', 'flip', 'analog'];
 const CLOCK_MODE_KEY = 'nursetrack-clock-mode';
-
-const CLOCK_CHOICES: Array<{ value: ClockStyle; label: string; hint: string; icon: string }> = [
-  { value: 'digital', label: 'Digital', hint: 'Large numbers, seconds ticking', icon: '🔢' },
-  { value: 'flip', label: 'Flip', hint: 'Split-flap cards', icon: '🎞️' },
-  { value: 'analog', label: 'Analog', hint: 'A classic watch face', icon: '⌚' },
-];
 
 export interface HeroClockProps {
   streak?: number;
   todayMinutes?: number;
   totalProgressPct?: number;
-  onOpenStats?: () => void;
-  onOpenSyllabus?: () => void;
+  onOpenStreak?: () => void;
+  onOpenTodayCalendar?: () => void;
+  onOpenProgress?: () => void;
 }
 
 function HeroStatusTile({
@@ -281,6 +269,7 @@ function HeroStatusTile({
   onClick,
   ariaLabel,
   extra,
+  embers = false,
 }: {
   label: string;
   value: React.ReactNode;
@@ -288,17 +277,38 @@ function HeroStatusTile({
   onClick?: () => void;
   ariaLabel: string;
   extra?: React.ReactNode;
+  embers?: boolean;
 }) {
   const inner = (
     <>
-      <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground leading-none">{label}</span>
-      <span className={`text-[13px] sm:text-sm font-black tabular-nums leading-tight mt-0.5 flex items-center justify-center gap-1 ${accentClass || 'text-foreground'}`}>
+      {embers && (
+        <div className="absolute inset-0 pointer-events-none streak-embers" aria-hidden="true">
+          {[0, 1, 2].map(i => (
+            <span
+              key={i}
+              className="streak-ember absolute text-xs"
+              style={{
+                left: '54%',
+                top: '30%',
+                ['--ex' as string]: `${(i % 2 === 0 ? 1 : -1) * (4 + i * 2)}px`,
+                ['--ey' as string]: `${-14 - i * 3}px`,
+                animationDuration: `${1.8 + i * 0.35}s`,
+                animationDelay: `${i * 0.45}s`,
+              }}
+            >
+              🔥
+            </span>
+          ))}
+        </div>
+      )}
+      <span className="relative z-10 text-[10px] font-black uppercase tracking-wider text-muted-foreground leading-none">{label}</span>
+      <span className={`relative z-10 text-[13px] sm:text-sm font-black tabular-nums leading-tight mt-0.5 flex items-center justify-center gap-1 ${accentClass || 'text-foreground'}`}>
         {value}
       </span>
       {extra}
     </>
   );
-  const tileCls = 'rounded-xl border border-border/25 bg-card/65 hover:bg-card/90 px-2 py-2 text-center flex flex-col items-center justify-center transition-colors active:scale-[0.97] min-w-0';
+  const tileCls = 'relative overflow-hidden rounded-xl border border-border/25 bg-card/65 hover:bg-card/90 px-2 py-2 text-center flex flex-col items-center justify-center transition-colors active:scale-[0.97] min-w-0 cursor-pointer';
   return onClick ? (
     <button type="button" onClick={onClick} aria-label={ariaLabel} className={tileCls}>
       {inner}
@@ -314,15 +324,15 @@ export default function HeroClock({
   streak = 0,
   todayMinutes = 0,
   totalProgressPct = 0,
-  onOpenStats,
-  onOpenSyllabus,
+  onOpenStreak,
+  onOpenTodayCalendar,
+  onOpenProgress,
 }: HeroClockProps = {}) {
   const now = useClock();
   const [style, setStyle] = useState<ClockStyle>(() => {
     try { const v = localStorage.getItem(CLOCK_MODE_KEY); return v === 'analog' || v === 'flip' ? v : 'digital'; } catch { return 'digital'; }
   });
   const [isFlipping, setIsFlipping] = useState(false);
-  const [pickOpen, setPickOpen] = useState(false);
 
   useEffect(() => {
     try { localStorage.setItem(CLOCK_MODE_KEY, style); } catch { /* ignore */ }
@@ -332,11 +342,12 @@ export default function HeroClock({
     try { const v = localStorage.getItem(CLOCK_MODE_KEY); setStyle(v === 'analog' || v === 'flip' ? v : 'digital'); } catch { /* keep */ }
   });
 
-  const switchTo = (target: ClockStyle) => {
-    if (isFlipping || target === style) return;
+  /** Tap watch directly to cycle Digital -> Flip -> Analog (no popup). */
+  const handleFlip = () => {
+    if (isFlipping) return;
     setIsFlipping(true);
     setTimeout(() => {
-      setStyle(target);
+      setStyle(p => CLOCK_ORDER[(CLOCK_ORDER.indexOf(p) + 1) % CLOCK_ORDER.length]);
       setTimeout(() => setIsFlipping(false), 400);
     }, 300);
   };
@@ -359,53 +370,11 @@ export default function HeroClock({
       <div className="absolute -bottom-8 -right-8 w-36 h-36 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, hsl(var(--secondary) / 0.08), transparent 70%)' }} />
 
       <div className="relative z-10 rj-hero-layout px-2.5 sm:px-5 py-2.5 sm:py-3">
-        {/* LEFT SIDE: 3 Status Buttons (vertical in portrait, horizontal in landscape / tablet) */}
-        <div data-testid="hero-telemetry" className="rj-hero-telemetry">
-          <HeroStatusTile
-            label="Streak"
-            ariaLabel={`Streak ${streak} days`}
-            onClick={onOpenStats}
-            accentClass={streak > 0 ? 'text-chart-4' : 'text-foreground'}
-            value={
-              <>
-                <span>{streak}d</span>
-                <span
-                  aria-hidden="true"
-                  className={streak > 0 ? 'rj-live-fire' : 'opacity-50'}
-                  style={streak > 0 ? { filter: 'drop-shadow(0 0 6px hsla(25, 95%, 52%, 0.55))' } : undefined}
-                >
-                  🔥
-                </span>
-              </>
-            }
-          />
-          <HeroStatusTile
-            label="Today"
-            ariaLabel={`Studied today ${todayStr}`}
-            onClick={onOpenStats}
-            accentClass="text-primary"
-            value={todayStr}
-          />
-          <HeroStatusTile
-            label="Progress"
-            ariaLabel={`Total progress ${clampedPct} percent`}
-            onClick={onOpenSyllabus}
-            accentClass="text-secondary"
-            value={`${clampedPct}%`}
-            extra={
-              <span className="mt-1 w-full h-1 rounded-full bg-muted/40 overflow-hidden" aria-hidden="true">
-                <span className="block h-full rounded-full bg-secondary transition-[width] duration-500" style={{ width: `${clampedPct}%` }} />
-              </span>
-            }
-          />
-        </div>
-
-        {/* RIGHT SIDE: Interactive Watch Trigger (opens Clock Style popup) */}
+        {/* LEFT SIDE: Interactive Watch Trigger (tap directly to switch Digital / Flip / Analog) */}
         <button
           type="button"
-          onClick={() => setPickOpen(true)}
-          aria-haspopup="dialog"
-          aria-label="Clock style"
+          onClick={handleFlip}
+          aria-label={`Clock face (${style})`}
           data-testid="clock-card"
           className="flex-1 min-w-0 flex items-center justify-center cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
@@ -428,55 +397,58 @@ export default function HeroClock({
             </AnimatePresence>
           </motion.div>
         </button>
-      </div>
 
-      {/* Clock Style Popup */}
-      <Dialog open={pickOpen} onOpenChange={setPickOpen}>
-        <DialogContent className="max-w-[340px] rounded-3xl p-4 sm:p-5 border-border/30 bg-card" data-testid="popup-clock">
-          <DialogHeader className="text-left">
-            <DialogTitle className="text-sm font-black flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-primary/12 border border-primary/25 text-primary flex items-center justify-center">
-                <Clock className="w-4 h-4" />
-              </span>
-              Clock style
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Pick how the clock looks
-            </DialogDescription>
-          </DialogHeader>
-          <div role="radiogroup" aria-label="Clock style" className="grid gap-2 pt-1">
-            {CLOCK_CHOICES.map(opt => {
-              const active = style === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  data-choice={opt.value}
-                  onClick={() => { setPickOpen(false); switchTo(opt.value); }}
-                  className={`flex items-center gap-3 w-full text-left px-3 py-2.5 rounded-2xl border transition-colors active:scale-[0.98] ${
-                    active
-                      ? 'border-primary/50 bg-primary/10 text-foreground'
-                      : 'border-border/25 bg-muted/20 hover:bg-muted/35 text-foreground'
-                  }`}
+        {/* RIGHT SIDE: 3 Status Buttons (vertical in portrait, horizontal in landscape / tablet) */}
+        <div data-testid="hero-telemetry" className="rj-hero-telemetry">
+          <HeroStatusTile
+            label="Streak"
+            ariaLabel={`Streak ${streak} days — open Home Streak card`}
+            onClick={onOpenStreak}
+            embers={streak > 0}
+            accentClass={streak > 0 ? 'text-chart-4' : 'text-foreground'}
+            value={
+              <>
+                <span
+                  style={streak >= 3 ? {
+                    background: 'linear-gradient(135deg, hsl(40 95% 55%), hsl(25 100% 50%), hsl(40 95% 55%))',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    filter: 'drop-shadow(0 0 6px hsla(35, 100%, 50%, 0.45))',
+                  } : undefined}
                 >
-                  <span className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${active ? 'bg-primary/18' : 'bg-muted/40'}`} aria-hidden="true">
-                    {opt.icon}
-                  </span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[13px] font-extrabold leading-tight">{opt.label}</span>
-                    <span className="block text-[11px] text-muted-foreground mt-0.5">{opt.hint}</span>
-                  </span>
-                  <span className="w-5 flex items-center justify-center text-primary shrink-0" aria-hidden="true">
-                    {active && <Check className="w-4 h-4" strokeWidth={2.8} />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </DialogContent>
-      </Dialog>
+                  {streak}d
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={streak > 0 ? 'rj-live-fire' : 'opacity-50'}
+                  style={streak > 0 ? { filter: 'drop-shadow(0 0 6px hsla(25, 95%, 52%, 0.55))' } : undefined}
+                >
+                  🔥
+                </span>
+              </>
+            }
+          />
+          <HeroStatusTile
+            label="Today"
+            ariaLabel={`Studied today ${todayStr} — open Calendar Today`}
+            onClick={onOpenTodayCalendar}
+            accentClass="text-primary"
+            value={todayStr}
+          />
+          <HeroStatusTile
+            label="Progress"
+            ariaLabel={`Total progress ${clampedPct} percent — open Syllabus`}
+            onClick={onOpenProgress}
+            accentClass="text-secondary"
+            value={`${clampedPct}%`}
+            extra={
+              <span className="relative z-10 mt-1 w-full h-1 rounded-full bg-muted/40 overflow-hidden" aria-hidden="true">
+                <span className="block h-full rounded-full bg-secondary transition-[width] duration-500" style={{ width: `${clampedPct}%` }} />
+              </span>
+            }
+          />
+        </div>
+      </div>
     </motion.div>
   );
 }

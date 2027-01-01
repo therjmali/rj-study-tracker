@@ -237,8 +237,20 @@ export default function Dashboard({
         subjects={subjects}
         dailyLogs={dailyLogs}
         dbSessions={dbSessions}
-        onOpenStats={() => onNavigate('charts')}
-        onOpenSyllabus={() => onNavigate('syllabus')}
+        onOpenStreak={() => {
+          const el = document.getElementById('rj-home-streak-card') || document.getElementById('progress-card');
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.remove('settings-flash');
+            void el.offsetWidth;
+            el.classList.add('settings-flash');
+            window.setTimeout(() => el.classList.remove('settings-flash'), 1700);
+          } else {
+            onNavigate('charts');
+          }
+        }}
+        onOpenTodayCalendar={() => onNavigate('charts', { focus: 'day-detail', date: getLocalDateStr() })}
+        onOpenProgress={() => onNavigate('syllabus')}
       />
       </>
       )}

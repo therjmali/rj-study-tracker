@@ -236,6 +236,7 @@ export default function StatCardsGrid({ subjects, dailyLogs, semesterConfig, dif
 
       {/* Streak */}
       <motion.div variants={fadeUp}
+        id="rj-home-streak-card"
         onClick={() => toggleCard('streak')}
         className={`relative rounded-3xl p-4 sm:p-5 min-h-[120px] flex flex-col justify-between group hover:shadow-xl transition-all duration-300 cursor-pointer border border-chart-4/20 bg-gradient-to-br from-chart-4/12 via-card/75 to-card/45 shadow-sm backdrop-blur-md overflow-hidden ${cardRing('streak')}`}>
         <div className="flex items-center justify-between">
