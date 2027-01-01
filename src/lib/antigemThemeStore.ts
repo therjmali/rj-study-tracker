@@ -28,6 +28,8 @@ import { onRehydrated } from '../platform/cloud/changeBus';
 
 export const ANTIGEM_THEME_KEY = 'rj_antigem_theme_v1';
 export const ANTIGEM_EVENT = 'rj:antigem-theme-changed';
+const ANTIGEM_BOOT_SESSION_KEY = 'rj_antigem_boot_v1';
+const ROTATE_HISTORY_KEY = 'rj_antigem_rotate_history_v1';
 
 export type ColorMode = 'system' | 'light' | 'dark';
 export type WallpaperMode = 'theme' | 'none' | 'picture';
@@ -72,9 +74,53 @@ const LEGACY_MODES_LIGHT = new Set(['light', 'vyxel', 'bitchord']);
 const APPLIED_VAR_KEYS = new Set<string>();
 let systemListenerBound = false;
 let rotatedThisBoot = false;
+let rotationOverride: { forRaw: string | null; lightId?: string; darkId?: string } | null = null;
+let overlayBase: AntiGemThemeState | null = null;
+let overlayOut: AntiGemThemeState | null = null;
 let cachedRawJson: string | null | undefined;
 let cachedLegacySig: string | null = null;
 let cachedStateObj: AntiGemThemeState = DEFAULT_ANTIGEM_STATE;
+
+function readStoredRaw(): string | null {
+  try { return localStorage.getItem(ANTIGEM_THEME_KEY); } catch { return null; }
+}
+
+function writeSessionBootPick(pick: { forRaw: string | null; lightId?: string; darkId?: string } | null): void {
+  const payload = pick ? JSON.stringify(pick) : '';
+  try {
+    if (pick) sessionStorage.setItem(ANTIGEM_BOOT_SESSION_KEY, payload);
+    else sessionStorage.removeItem(ANTIGEM_BOOT_SESSION_KEY);
+  } catch { /* ignore */ }
+  try {
+    const bridge = (window as unknown as { RJNative?: { setSessionBootTheme?: (json: string) => void } }).RJNative;
+    bridge?.setSessionBootTheme?.(payload);
+  } catch { /* ignore */ }
+}
+
+function readSessionBootPick(forRaw: string | null, customThemes: AntiGemTheme[]): { forRaw: string | null; lightId?: string; darkId?: string } | null {
+  const candidates: string[] = [];
+  try {
+    const ss = sessionStorage.getItem(ANTIGEM_BOOT_SESSION_KEY);
+    if (ss) candidates.push(ss);
+  } catch { /* ignore */ }
+  try {
+    const bridge = (window as unknown as { RJNative?: { getSessionBootTheme?: () => string } }).RJNative;
+    const nat = bridge?.getSessionBootTheme?.();
+    if (nat) candidates.push(nat);
+  } catch { /* ignore */ }
+
+  for (const raw of candidates) {
+    try {
+      const p = JSON.parse(raw) as { forRaw?: string | null; lightId?: string; darkId?: string };
+      if ((p.forRaw ?? null) !== (forRaw ?? null)) continue;
+      if (p.lightId && !findTheme(p.lightId, customThemes)) continue;
+      if (p.darkId && !findTheme(p.darkId, customThemes)) continue;
+      if (!p.lightId && !p.darkId) continue;
+      return { forRaw, ...(p.lightId ? { lightId: p.lightId } : {}), ...(p.darkId ? { darkId: p.darkId } : {}) };
+    } catch { /* ignore malformed session pick */ }
+  }
+  return null;
+}
 
 export function systemPrefersDark(): boolean {
   try {
@@ -195,7 +241,23 @@ function normalizeState(raw: unknown): AntiGemThemeState {
   };
 }
 
-export function getAntiGemState(): AntiGemThemeState {
+function withRotation(base: AntiGemThemeState): AntiGemThemeState {
+  if (!rotationOverride) return base;
+  if ((rotationOverride.forRaw ?? null) !== (readStoredRaw() ?? null)) {
+    rotationOverride = null;
+    return base;
+  }
+  if (overlayBase === base && overlayOut) return overlayOut;
+  overlayBase = base;
+  overlayOut = {
+    ...base,
+    lightId: rotationOverride.lightId ?? base.lightId,
+    darkId: rotationOverride.darkId ?? base.darkId,
+  };
+  return overlayOut;
+}
+
+function readStoredState(): AntiGemThemeState {
   try {
     const raw = localStorage.getItem(ANTIGEM_THEME_KEY);
     if (raw) {
@@ -222,6 +284,10 @@ export function getAntiGemState(): AntiGemThemeState {
   }
 }
 
+export function getAntiGemState(): AntiGemThemeState {
+  return withRotation(readStoredState());
+}
+
 export function resolveEffectiveDark(state: AntiGemThemeState = getAntiGemState()): boolean {
   if (state.mode === 'dark') return true;
   if (state.mode === 'light') return false;
@@ -237,6 +303,10 @@ export function getActiveTheme(state: AntiGemThemeState = getAntiGemState(), for
 }
 
 function saveState(next: AntiGemThemeState): void {
+  rotationOverride = null;
+  overlayBase = null;
+  overlayOut = null;
+  writeSessionBootPick(null);
   const normalized = normalizeState(next);
   const json = JSON.stringify(normalized);
   cachedRawJson = json;
@@ -374,24 +444,101 @@ export function setThemeAutoRotate(autoRotate: boolean): void {
   saveState({ ...s, autoRotate });
 }
 
+function readRotateHistory(): string[] {
+  try {
+    const raw = localStorage.getItem(ROTATE_HISTORY_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function pushRotateHistory(id: string): void {
+  try {
+    const next = [...readRotateHistory().filter(x => x !== id), id].slice(-8);
+    localStorage.setItem(ROTATE_HISTORY_KEY, JSON.stringify(next));
+  } catch { /* ignore */ }
+}
+
+/** @internal Reset in-memory boot latch for tests. */
+export function __resetThemeBootForTests(): void {
+  rotatedThisBoot = false;
+  rotationOverride = null;
+  overlayBase = null;
+  overlayOut = null;
+  cachedRawJson = undefined;
+  cachedLegacySig = null;
+}
+
+/**
+ * Rotates theme cleanly ONLY once per fresh app session (after closing previous session).
+ * Returning from Home button / background or soft WebView restoration preserves the active theme.
+ */
 export function rotateThemeOnOpen(randomFn: () => number = Math.random, force = false): string {
-  const s = getAntiGemState();
-  if (!s.autoRotate || (!force && rotatedThisBoot)) {
+  const stored = readStoredState();
+  const s = withRotation(stored);
+  if (!s.autoRotate) {
     applyThemeToDocument(s);
     return getActiveTheme(s).id;
+  }
+  const forRaw = readStoredRaw();
+  if (!force) {
+    if (rotatedThisBoot) {
+      applyThemeToDocument(s);
+      return getActiveTheme(s).id;
+    }
+    const existingSessionPick = readSessionBootPick(forRaw, s.customThemes);
+    if (existingSessionPick) {
+      rotationOverride = existingSessionPick;
+      overlayBase = null;
+      overlayOut = null;
+      rotatedThisBoot = true;
+      // Keep native/session caches synchronized without modifying synced localStorage
+      writeSessionBootPick(existingSessionPick);
+      const restored = getAntiGemState();
+      applyThemeToDocument(restored);
+      return getActiveTheme(restored).id;
+    }
   }
   rotatedThisBoot = true;
   const dark = resolveEffectiveDark(s);
   const currentId = dark ? s.darkId : s.lightId;
-  const pool = getAllThemes(s.customThemes).filter(t => t.dark === dark && t.id !== currentId);
-  if (pool.length === 0) return currentId;
+  const history = readRotateHistory();
+  const lastId = history[history.length - 1];
+  const basePool = getAllThemes(s.customThemes).filter(t => t.dark === dark && t.id !== currentId && t.id !== lastId);
+  const recentSet = new Set(history);
+  const freshPool = basePool.filter(t => !recentSet.has(t.id));
+  const pool = freshPool.length > 0 ? freshPool : basePool;
+  if (pool.length === 0) {
+    applyThemeToDocument(s);
+    return currentId;
+  }
   const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(randomFn() * pool.length)));
   const picked = pool[idx];
-  saveState({
-    ...s,
-    lightId: dark ? s.lightId : picked.id,
-    darkId: dark ? picked.id : s.darkId,
-  });
+  pushRotateHistory(picked.id);
+  if (force) {
+    saveState({
+      ...stored,
+      lightId: dark ? stored.lightId : picked.id,
+      darkId: dark ? picked.id : stored.darkId,
+    });
+    return picked.id;
+  }
+  const sessionPick = {
+    forRaw,
+    ...(dark ? { darkId: picked.id } : { lightId: picked.id }),
+  };
+  rotationOverride = sessionPick;
+  overlayBase = null;
+  overlayOut = null;
+  writeSessionBootPick(sessionPick);
+  const shown = getAntiGemState();
+  applyThemeToDocument(shown);
+  if (typeof window !== 'undefined') {
+    try { window.dispatchEvent(new Event(ANTIGEM_EVENT)); } catch { /* ignore */ }
+  }
   return picked.id;
 }
 

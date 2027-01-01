@@ -73,4 +73,33 @@ describe('AntiGem ThemeGallery & ThemeQuickPanel UI & a11y', () => {
       expect(name.length).toBeGreaterThan(0);
     }
   });
+
+  it('rotateThemeOnOpen keeps theme locked during open session and rotates when sessionStorage clears after close', async () => {
+    const store = await import('../../src/lib/antigemThemeStore');
+    store.__resetThemeBootForTests();
+    sessionStorage.clear();
+    store.setThemeAutoRotate(true);
+    const first = store.rotateThemeOnOpen(() => 0.1, true);
+    expect(sessionStorage.getItem('rj_antigem_boot_v1')).toBeNull();
+
+    // Simulate closing previous session & launching fresh (RAM reset + empty sessionStorage)
+    store.__resetThemeBootForTests();
+    sessionStorage.clear();
+    const cold = store.rotateThemeOnOpen(() => 0.75);
+    expect(cold).not.toBe(first);
+    const bootSaved = sessionStorage.getItem('rj_antigem_boot_v1');
+    expect(bootSaved).toBeTruthy();
+
+    // Calling again in same boot OR after a soft reload with sessionStorage still present keeps same theme
+    expect(store.rotateThemeOnOpen(() => 0.25)).toBe(cold);
+    store.__resetThemeBootForTests();
+    expect(store.rotateThemeOnOpen(() => 0.35)).toBe(cold);
+    expect(store.getActiveTheme().id).toBe(cold);
+
+    // Clearing sessionStorage (closing app from Recents) lets the next launch rotate cleanly
+    store.__resetThemeBootForTests();
+    sessionStorage.clear();
+    const nextCold = store.rotateThemeOnOpen(() => 0.55);
+    expect(nextCold).not.toBe(cold);
+  });
 });

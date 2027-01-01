@@ -1,5 +1,14 @@
 # Changelog
 
+## 29.0.0 — Larger Landscape HeroClock Status Tiles, Live Embers in Low-Perf & Session-Locked Themes
+
+**⌚ Balanced Landscape HeroClock & Bigger Status Tiles (`HeroClock.tsx`, `index.css`)**
+- Upgraded the phone-landscape and tablet HeroClock layout to a balanced 2-column grid (`.rj-hero-layout`), eliminating empty side voids and expanding the **Streak**, **Today**, and **Progress** buttons across the full right half with larger values, clearer typography, and crisp subtitle cues (`Live flame`, `Calendar log`, `Syllabus`).
+- Kept the **Streak 🔥** flame (`.rj-hero-fire`) and 4 staggered rising ember flames (`.rj-hero-embers`) visibly glowing and compositor-animated across devices without hiding under `perf-lite`.
+
+**🎨 Session-Stable Theme Protection (`antigemThemeStore.ts`, `MainActivity.java`, `android-prepare.sh`)**
+- Locked boot-time theme auto-rotation cleanly to the active app session via `sessionStorage` + Android `onSaveInstanceState` (`getSessionBootTheme` / `setSessionBootTheme`) and full `android:configChanges` flags so pressing Home or restoring from background never shifts the theme mid-session; a fresh theme only rotates when starting the app after closing the previous session.
+
 ## 28.0.0 — Watch-Left / Telemetry-Right HeroClock, Direct Tap-to-Flip, Live Streak Embers & Widget-Style Redirects
 
 **⌚ HeroClock Layout & Direct Tap-to-Flip (`HeroClock.tsx`, `DashboardHeader.tsx`, `Dashboard.tsx`, `StatCardsGrid.tsx`)**

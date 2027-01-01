@@ -83,8 +83,9 @@ test('v27.0.0 Resource icons, status badges, and HeroClock layout contracts stay
 
   const hero = read('src/components/dashboard/HeroClock.tsx');
   assert.match(hero, /data-testid="hero-telemetry"/, 'HeroClock renders right-side 3-tile telemetry');
-  assert.match(hero, /rj-live-fire/, 'HeroClock Streak badge includes live fire animation');
-  assert.match(hero, /streak-embers/, 'HeroClock Streak badge includes floating live fire embers');
+  assert.match(hero, /rj-live-fire rj-hero-fire/, 'HeroClock Streak badge includes live hero fire animation');
+  assert.match(hero, /streak-embers rj-hero-embers/, 'HeroClock Streak badge includes floating live fire embers');
+  assert.match(hero, /rj-hero-tile/, 'HeroClock tiles scale with landscape/tablet responsive styles');
   assert.match(hero, /CLOCK_ORDER/, 'HeroClock cycles watch styles directly on tap without popup');
   assert.doesNotMatch(hero, /data-testid="popup-clock"/, 'HeroClock does not render a clock style popup');
   assert.doesNotMatch(hero, /tap to change|tap card to switch style/i, 'HeroClock removes tap-to-change hint text');
@@ -98,5 +99,13 @@ test('v27.0.0 Resource icons, status badges, and HeroClock layout contracts stay
   const css = read('src/index.css');
   assert.match(css, /\.rj-hero-telemetry/, 'index.css defines responsive portrait/landscape telemetry grid');
   assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/, 'Landscape telemetry switches to 3 horizontal columns');
-  assert.match(css, /html\.perf-lite[\s\S]*\.rj-live-fire/, 'perf-lite disables live fire animation cleanly');
+  assert.match(css, /grid-template-columns:\s*minmax\(0,\s*0\.84fr\)\s+minmax\(0,\s*1\.16fr\)/, 'Wide landscape fills hero card cleanly without empty gaps');
+  assert.match(css, /html\.perf-lite[\s\S]*\.rj-live-fire/, 'perf-lite disables non-hero live fire animation cleanly while preserving HeroClock flame');
+  assert.match(css, /\.streak-embers:not\(\.rj-hero-embers\)/, 'perf-lite preserves HeroClock streak embers');
+
+  const themeStore = read('src/lib/antigemThemeStore.ts');
+  assert.match(themeStore, /rj_antigem_boot_v1/, 'Theme auto-rotate locks to the open session across reloads');
+  assert.match(themeStore, /getSessionBootTheme/, 'Theme store syncs boot session with Android savedInstanceState');
+  assert.doesNotMatch(read('src/App.tsx'), /rotateThemeOnResume/, 'App never rotates theme on Home/background resume');
+  assert.match(read('scripts/android-prepare.sh'), /uiMode\|density\|fontScale\|layoutDirection/, 'Android manifest preserves Activity across dark-mode & layout config changes');
 });

@@ -1939,7 +1939,7 @@ html.rj-scrolling .glass-subtle {
   100% { opacity: 0;   transform: translate3d(var(--ex), var(--ey), 0) scale(0.3); }
 }
 .streak-ember { animation: streak-ember 2s ease-out infinite; will-change: transform, opacity; }
-html.perf-lite .streak-embers { display: none !important; }
+html.perf-lite .streak-embers:not(.rj-hero-embers) { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .streak-embers { display: none !important; } }
 
 /* ── Readable-text floor ──
@@ -2205,8 +2205,8 @@ html.rj-scrolling[data-ag-wallpaper="on"] .glass-subtle {
   will-change: transform, opacity;
 }
 
-/* HeroClock responsive layout: portrait keeps 3 status tiles vertical on the left;
-   landscape (mobile landscape & tablet) switches them horizontal on the left without shrinking the watch. */
+/* HeroClock responsive layout: portrait keeps 3 status tiles vertical on the right;
+   landscape (mobile landscape & tablet) fills the right half with spacious horizontal tiles and zero dead gaps. */
 .rj-hero-layout {
   display: flex;
   align-items: center;
@@ -2217,20 +2217,96 @@ html.rj-scrolling[data-ag-wallpaper="on"] .glass-subtle {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
-  width: 5.75rem;
+  width: 6rem;
   flex-shrink: 0;
+}
+.rj-hero-tile {
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.875rem;
+}
+.rj-hero-tile-label {
+  font-size: 10px;
+}
+.rj-hero-tile-value {
+  font-size: 0.875rem;
+  margin-top: 0.125rem;
+}
+.rj-hero-tile-sub {
+  display: none;
+}
+.rj-hero-tile-bar {
+  height: 0.25rem;
+  margin-top: 0.25rem;
 }
 @media (min-width: 640px) {
   .rj-hero-layout { gap: 0.875rem; }
-  .rj-hero-telemetry { width: 6.5rem; }
+  .rj-hero-telemetry { width: 6.75rem; }
 }
 @media (orientation: landscape) and (min-width: 560px), (min-width: 768px) {
-  .rj-hero-layout { gap: 1.25rem; }
+  .rj-hero-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    align-items: center;
+    gap: 1rem;
+  }
   .rj-hero-telemetry {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: auto;
-    min-width: 16.5rem;
-    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    gap: 0.625rem;
+    align-self: stretch;
+  }
+  .rj-hero-tile {
+    padding: 0.75rem 0.75rem;
+    min-height: 6.25rem;
+    border-radius: 1.05rem;
+  }
+  .rj-hero-tile-label {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+  .rj-hero-tile-value {
+    font-size: clamp(1.05rem, 2.2vw, 1.45rem);
+    margin-top: 0.25rem;
+  }
+  .rj-hero-tile-sub {
+    display: inline-flex;
+    font-size: 10.5px;
+    margin-top: 0.25rem;
+  }
+  .rj-hero-tile-bar {
+    height: 0.375rem;
+    margin-top: 0.45rem;
+  }
+}
+@media (min-width: 1024px), (orientation: landscape) and (min-width: 900px) {
+  .rj-hero-layout {
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+    gap: 1.25rem;
+    padding: 0.875rem 1.5rem;
+  }
+  .rj-hero-telemetry {
+    gap: 0.85rem;
+  }
+  .rj-hero-tile {
+    padding: 0.95rem 1rem;
+    min-height: 7.75rem;
+    border-radius: 1.15rem;
+  }
+  .rj-hero-tile-label {
+    font-size: 11.5px;
+  }
+  .rj-hero-tile-value {
+    font-size: clamp(1.2rem, 1.9vw, 1.65rem);
+    margin-top: 0.35rem;
+  }
+  .rj-hero-tile-sub {
+    font-size: 11px;
+    margin-top: 0.35rem;
+  }
+  .rj-hero-tile-bar {
+    height: 0.425rem;
+    margin-top: 0.55rem;
   }
 }
 
@@ -2241,7 +2317,7 @@ html.perf-lite .rj-res-pencil,
 html.perf-lite .rj-res-test-ring,
 html.perf-lite .rj-res-test-spark,
 html.perf-lite .rj-res-books,
-html.perf-lite .rj-live-fire,
+html.perf-lite .rj-live-fire:not(.rj-hero-fire),
 html.perf-lite .rj-status-done-pill::after {
   animation: none !important;
 }

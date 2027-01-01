@@ -76,6 +76,7 @@ public class MainActivity extends BridgeActivity {
   private static WeakReference<MainActivity> current = new WeakReference<>(null);
 
   private ActivityResultLauncher<Uri> folderPicker;
+  private volatile String sessionBootTheme = "";
 
   /** Tell the web layer to pull the native action queue. No-op when the app is not running. */
   static void wakeWebView() {
@@ -86,6 +87,9 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    if (savedInstanceState != null) {
+      sessionBootTheme = savedInstanceState.getString("rj_session_boot_theme", "");
+    }
 
     // Phones stay in portrait; tablets and foldables rotate freely (respecting the user's rotation lock)
     // and fill the whole screen instead of being letterboxed into a portrait strip.
@@ -221,6 +225,14 @@ public class MainActivity extends BridgeActivity {
     super.onWindowFocusChanged(hasFocus);
     if (hasFocus) {
       hideStatusBar();
+    }
+  }
+
+  @Override
+  protected void onSaveInstanceState(Bundle outState) {
+    super.onSaveInstanceState(outState);
+    if (outState != null && sessionBootTheme != null && !sessionBootTheme.isEmpty()) {
+      outState.putString("rj_session_boot_theme", sessionBootTheme);
     }
   }
 
@@ -651,6 +663,16 @@ public class MainActivity extends BridgeActivity {
       } catch (Throwable t) {
         return "error";
       }
+    }
+
+    @JavascriptInterface
+    public String getSessionBootTheme() {
+      return sessionBootTheme != null ? sessionBootTheme : "";
+    }
+
+    @JavascriptInterface
+    public void setSessionBootTheme(String json) {
+      sessionBootTheme = json != null ? json : "";
     }
 
     @JavascriptInterface

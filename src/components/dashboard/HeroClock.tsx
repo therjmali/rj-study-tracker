@@ -266,6 +266,8 @@ function HeroStatusTile({
   label,
   value,
   accentClass,
+  surfaceClass,
+  subtitle,
   onClick,
   ariaLabel,
   extra,
@@ -274,6 +276,8 @@ function HeroStatusTile({
   label: string;
   value: React.ReactNode;
   accentClass?: string;
+  surfaceClass?: string;
+  subtitle?: string;
   onClick?: () => void;
   ariaLabel: string;
   extra?: React.ReactNode;
@@ -282,18 +286,23 @@ function HeroStatusTile({
   const inner = (
     <>
       {embers && (
-        <div className="absolute inset-0 pointer-events-none streak-embers" aria-hidden="true">
-          {[0, 1, 2].map(i => (
+        <div className="absolute inset-0 pointer-events-none streak-embers rj-hero-embers" aria-hidden="true">
+          {[
+            { left: '24%', ex: -7, ey: -24, dur: 1.75, delay: 0 },
+            { left: '46%', ex: 5, ey: -28, dur: 2.05, delay: 0.35 },
+            { left: '66%', ex: -4, ey: -22, dur: 1.85, delay: 0.7 },
+            { left: '78%', ex: 7, ey: -26, dur: 2.15, delay: 1.05 },
+          ].map((e, i) => (
             <span
               key={i}
               className="streak-ember absolute text-xs"
               style={{
-                left: '54%',
-                top: '30%',
-                ['--ex' as string]: `${(i % 2 === 0 ? 1 : -1) * (4 + i * 2)}px`,
-                ['--ey' as string]: `${-14 - i * 3}px`,
-                animationDuration: `${1.8 + i * 0.35}s`,
-                animationDelay: `${i * 0.45}s`,
+                left: e.left,
+                top: '56%',
+                ['--ex' as string]: `${e.ex}px`,
+                ['--ey' as string]: `${e.ey}px`,
+                animationDuration: `${e.dur}s`,
+                animationDelay: `${e.delay}s`,
               }}
             >
               🔥
@@ -301,14 +310,21 @@ function HeroStatusTile({
           ))}
         </div>
       )}
-      <span className="relative z-10 text-[10px] font-black uppercase tracking-wider text-muted-foreground leading-none">{label}</span>
-      <span className={`relative z-10 text-[13px] sm:text-sm font-black tabular-nums leading-tight mt-0.5 flex items-center justify-center gap-1 ${accentClass || 'text-foreground'}`}>
+      <span className="relative z-10 rj-hero-tile-label font-black uppercase tracking-wider text-muted-foreground leading-none">{label}</span>
+      <span className={`relative z-10 rj-hero-tile-value font-black tabular-nums leading-tight flex items-center justify-center gap-1 ${accentClass || 'text-foreground'}`}>
         {value}
       </span>
       {extra}
+      {subtitle && (
+        <span className="relative z-10 rj-hero-tile-sub font-bold text-muted-foreground/75 leading-none truncate max-w-full">
+          {subtitle}
+        </span>
+      )}
     </>
   );
-  const tileCls = 'relative overflow-hidden rounded-xl border border-border/25 bg-card/65 hover:bg-card/90 px-2 py-2 text-center flex flex-col items-center justify-center transition-colors active:scale-[0.97] min-w-0 cursor-pointer';
+  const tileCls = `relative overflow-hidden rj-hero-tile border text-center flex flex-col items-center justify-center transition-all hover:shadow-md active:scale-[0.97] min-w-0 cursor-pointer ${
+    surfaceClass || 'border-border/30 bg-card/70 hover:bg-card/90'
+  }`;
   return onClick ? (
     <button type="button" onClick={onClick} aria-label={ariaLabel} className={tileCls}>
       {inner}
@@ -376,7 +392,7 @@ export default function HeroClock({
           onClick={handleFlip}
           aria-label={`Clock face (${style})`}
           data-testid="clock-card"
-          className="flex-1 min-w-0 flex items-center justify-center cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          className="w-full flex-1 min-w-0 flex items-center justify-center cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
           <motion.div
             animate={{ rotateY: isFlipping ? 90 : 0 }}
@@ -398,7 +414,7 @@ export default function HeroClock({
           </motion.div>
         </button>
 
-        {/* RIGHT SIDE: 3 Status Buttons (vertical in portrait, horizontal in landscape / tablet) */}
+        {/* RIGHT SIDE: 3 Status Buttons (vertical in portrait, wide horizontal in landscape / tablet) */}
         <div data-testid="hero-telemetry" className="rj-hero-telemetry">
           <HeroStatusTile
             label="Streak"
@@ -406,10 +422,14 @@ export default function HeroClock({
             onClick={onOpenStreak}
             embers={streak > 0}
             accentClass={streak > 0 ? 'text-chart-4' : 'text-foreground'}
+            surfaceClass={streak > 0
+              ? 'border-amber-500/35 bg-gradient-to-br from-amber-500/12 via-card/75 to-orange-500/10 hover:from-amber-500/18 hover:to-orange-500/16'
+              : undefined}
+            subtitle={streak > 0 ? 'Live flame' : 'Start today'}
             value={
               <>
                 <span
-                  style={streak >= 3 ? {
+                  style={streak >= 1 ? {
                     background: 'linear-gradient(135deg, hsl(40 95% 55%), hsl(25 100% 50%), hsl(40 95% 55%))',
                     WebkitBackgroundClip: 'text',
                     WebkitTextFillColor: 'transparent',
@@ -420,8 +440,8 @@ export default function HeroClock({
                 </span>
                 <span
                   aria-hidden="true"
-                  className={streak > 0 ? 'rj-live-fire' : 'opacity-50'}
-                  style={streak > 0 ? { filter: 'drop-shadow(0 0 6px hsla(25, 95%, 52%, 0.55))' } : undefined}
+                  className={streak > 0 ? 'rj-live-fire rj-hero-fire' : 'opacity-50'}
+                  style={streak > 0 ? { filter: 'drop-shadow(0 0 8px hsla(25, 95%, 52%, 0.65))' } : undefined}
                 >
                   🔥
                 </span>
@@ -433,6 +453,8 @@ export default function HeroClock({
             ariaLabel={`Studied today ${todayStr} — open Calendar Today`}
             onClick={onOpenTodayCalendar}
             accentClass="text-primary"
+            surfaceClass="border-primary/25 bg-gradient-to-br from-primary/10 via-card/75 to-card/60 hover:bg-card/90"
+            subtitle="Calendar log"
             value={todayStr}
           />
           <HeroStatusTile
@@ -440,9 +462,11 @@ export default function HeroClock({
             ariaLabel={`Total progress ${clampedPct} percent — open Syllabus`}
             onClick={onOpenProgress}
             accentClass="text-secondary"
+            surfaceClass="border-secondary/25 bg-gradient-to-br from-secondary/10 via-card/75 to-card/60 hover:bg-card/90"
+            subtitle="Syllabus"
             value={`${clampedPct}%`}
             extra={
-              <span className="relative z-10 mt-1 w-full h-1 rounded-full bg-muted/40 overflow-hidden" aria-hidden="true">
+              <span className="relative z-10 rj-hero-tile-bar w-full rounded-full bg-muted/45 overflow-hidden" aria-hidden="true">
                 <span className="block h-full rounded-full bg-secondary transition-[width] duration-500" style={{ width: `${clampedPct}%` }} />
               </span>
             }
