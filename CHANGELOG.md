@@ -1,5 +1,12 @@
 # Changelog
 
+## 31.0.0 — Android Release Build & Manifest ConfigChanges Fix
+
+**🤖 Android Release Compilation & Manifest Fix (`MainActivity.java`, `android-prepare.sh`)**
+- Fixed `MainActivity.onSaveInstanceState(Bundle)` override visibility (`public` matching `BridgeActivity`) so session-locked theme persistence compiles cleanly in Android release builds (`assembleRelease`).
+- Fixed `android:configChanges` in `scripts/android-prepare.sh` to use Android's standard `smallestScreenSize` attribute (replacing `smallestScreenWidthDp`) so AAPT resource linking passes cleanly while preserving session state across orientation, screen-size, density, font-scale, and system theme changes.
+- Added automated static checks in `tests/v27ResourcesAndStatus.test.mjs` verifying `public void onSaveInstanceState` and valid `smallestScreenSize` manifest attributes locally.
+
 ## 30.0.0 — Resource Category Icon + Name Preview During Edit
 
 **🔗 Resource Editing & Category Selector (`ResourceCategoryIcon.tsx`, `ResourceManager.tsx`)**

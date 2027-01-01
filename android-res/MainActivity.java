@@ -229,7 +229,7 @@ public class MainActivity extends BridgeActivity {
   }
 
   @Override
-  protected void onSaveInstanceState(Bundle outState) {
+  public void onSaveInstanceState(Bundle outState) {
     super.onSaveInstanceState(outState);
     if (outState != null && sessionBootTheme != null && !sessionBootTheme.isEmpty()) {
       outState.putString("rj_session_boot_theme", sessionBootTheme);

@@ -113,9 +113,9 @@ sed -i -E "s/versionCode [0-9]+/versionCode ${VERSION_CODE}/; s/versionName \"[^
 # layout from 1024 px wide). Also make sure nothing caps the window's aspect ratio.
 sed -i '/android:screenOrientation=/d; /android:maxAspectRatio=/d; /android.max_aspect_ratio/d' "$MANIFEST"
 if grep -q 'android:configChanges=' "$MANIFEST"; then
-  sed -i 's#android:configChanges="[^"]*"#android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenWidthDp|screenLayout|uiMode|density|fontScale|layoutDirection"#' "$MANIFEST"
+  sed -i 's#android:configChanges="[^"]*"#android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|density|fontScale|layoutDirection"#' "$MANIFEST"
 else
-  sed -i '0,/<activity/s//<activity\n            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenWidthDp|screenLayout|uiMode|density|fontScale|layoutDirection"/' "$MANIFEST"
+  sed -i '0,/<activity/s//<activity\n            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|density|fontScale|layoutDirection"/' "$MANIFEST"
 fi
 if ! grep -q 'android:resizeableActivity' "$MANIFEST"; then
   sed -i '0,/<activity/s//<activity\n            android:resizeableActivity="true"/' "$MANIFEST"

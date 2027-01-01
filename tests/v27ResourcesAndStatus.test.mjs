@@ -109,5 +109,8 @@ test('v27.0.0 Resource icons, status badges, and HeroClock layout contracts stay
   assert.match(themeStore, /rj_antigem_boot_v1/, 'Theme auto-rotate locks to the open session across reloads');
   assert.match(themeStore, /getSessionBootTheme/, 'Theme store syncs boot session with Android savedInstanceState');
   assert.doesNotMatch(read('src/App.tsx'), /rotateThemeOnResume/, 'App never rotates theme on Home/background resume');
-  assert.match(read('scripts/android-prepare.sh'), /uiMode\|density\|fontScale\|layoutDirection/, 'Android manifest preserves Activity across dark-mode & layout config changes');
+  const prepare = read('scripts/android-prepare.sh');
+  assert.match(prepare, /smallestScreenSize\|screenLayout\|uiMode\|density\|fontScale\|layoutDirection/, 'Android manifest preserves Activity across dark-mode & layout config changes');
+  assert.doesNotMatch(prepare, /smallestScreenWidthDp/, 'Android manifest uses valid smallestScreenSize configChanges flag instead of smallestScreenWidthDp');
+  assert.match(read('android-res/MainActivity.java'), /@Override\s+public void onSaveInstanceState\(Bundle outState\)/, 'MainActivity overrides onSaveInstanceState with public visibility');
 });
