@@ -529,17 +529,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     @JavascriptInterface
-    public boolean isPackageInstalled(String pkg) {
-      return MainActivity.this.isPackageInstalled(pkg);
-    }
-
-    @JavascriptInterface
     public boolean openExternalUri(String uriStr, String fallbackPkg) {
       if (uriStr == null || uriStr.isEmpty()) return false;
       try {
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uriStr));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (fallbackPkg != null && !fallbackPkg.isEmpty() && MainActivity.this.isPackageInstalled(fallbackPkg)) {
+        if (fallbackPkg != null && !fallbackPkg.isEmpty() && isPackageInstalled(fallbackPkg)) {
           i.setPackage(fallbackPkg);
         }
         List<ResolveInfo> resolved = getPackageManager().queryIntentActivities(i, 0);
@@ -547,7 +542,7 @@ public class MainActivity extends BridgeActivity {
           startActivity(i);
           return true;
         }
-        if (fallbackPkg != null && !fallbackPkg.isEmpty() && MainActivity.this.isPackageInstalled(fallbackPkg)) {
+        if (fallbackPkg != null && !fallbackPkg.isEmpty() && isPackageInstalled(fallbackPkg)) {
           Intent launch = getPackageManager().getLaunchIntentForPackage(fallbackPkg);
           if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -1023,7 +1018,8 @@ public class MainActivity extends BridgeActivity {
       return null;
     }
 
-    private boolean isPackageInstalled(String pkg) {
+    @JavascriptInterface
+    public boolean isPackageInstalled(String pkg) {
       if (pkg == null || pkg.isEmpty()) return false;
       try {
         getPackageManager().getPackageInfo(pkg, 0);

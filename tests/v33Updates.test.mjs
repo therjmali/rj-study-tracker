@@ -143,6 +143,10 @@ test('Cross-app Quiz Master URL builder, parser & sync idempotency work end-to-e
     assert.equal(hasCrossAppSynced('qz-99'), false);
     markCrossAppSynced('qz-99');
     assert.equal(hasCrossAppSynced('qz-99'), true);
+    const ma = read('android-res/MainActivity.java');
+    const pkgMethodCount = (ma.match(/\bboolean\s+isPackageInstalled\s*\(/g) || []).length;
+    assert.equal(pkgMethodCount, 1);
+    assert.doesNotMatch(ma, /MainActivity\.this\.isPackageInstalled/);
   } finally {
     env.restore();
   }
