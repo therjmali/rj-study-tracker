@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Pencil, Trash2, X, Check, ExternalLink, Copy, ClipboardPaste } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Check, ExternalLink, Copy, ClipboardPaste, Play, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@project/components/ui/input';
 import { Button } from '@project/components/ui/button';
+import { Textarea } from '@project/components/ui/textarea';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -16,6 +17,8 @@ import {
   normalizeResourceUrl,
   resolveResourceCategory,
   resourceHostOf,
+  parseBatchResourceLines,
+  reclassifyUnlockedResources,
 } from '../../../lib/resourceCategories';
 import ResourceCategoryIcon, { ResourceCategoryGlyph } from './ResourceCategoryIcon';
 
@@ -73,8 +76,19 @@ function CategoryChips({
   );
 }
 
-export default function ResourceManager({ resources, onChange }: { resources: ResourceLink[]; onChange: (links: ResourceLink[]) => void }) {
+export default function ResourceManager({
+  resources,
+  onChange,
+  onLaunchQuizTest,
+}: {
+  resources: ResourceLink[];
+  onChange: (links: ResourceLink[]) => void;
+  onLaunchQuizTest?: (r: ResourceLink) => void;
+}) {
   const [adding, setAdding] = useState(false);
+  const [batchMode, setBatchMode] = useState(false);
+  const [batchText, setBatchText] = useState('');
+  const [batchOverrides, setBatchOverrides] = useState<Record<string, ResourceCategory>>({});
   const [newUrl, setNewUrl] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [manualCategory, setManualCategory] = useState<ResourceCategory | null>(null);
@@ -122,10 +136,55 @@ export default function ResourceManager({ resources, onChange }: { resources: Re
 
   const closeAdd = () => {
     setAdding(false);
+    setBatchMode(false);
+    setBatchText('');
+    setBatchOverrides({});
     setNewUrl('');
     setNewTitle('');
     setManualCategory(null);
     setError('');
+  };
+
+  const batchParsed = useMemo(() => {
+    if (!batchMode || !batchText.trim()) return [];
+    return parseBatchResourceLines(batchText, existing).map(item => ({
+      ...item,
+      category: batchOverrides[item.url] ?? item.category,
+      locked: !!batchOverrides[item.url],
+    }));
+  }, [batchMode, batchText, existing, batchOverrides]);
+
+  const batchValidCount = batchParsed.filter(i => !i.duplicate).length;
+
+  const handleBatchAdd = () => {
+    const fresh = batchParsed.filter(i => !i.duplicate);
+    if (fresh.length === 0) {
+      toast.info('No new valid links found to add');
+      return;
+    }
+    const baseTs = Date.now();
+    onChange([
+      ...resources,
+      ...fresh.map((item, idx) => ({
+        id: `res-${baseTs}-${idx}`,
+        url: item.url,
+        title: item.title,
+        type: item.category,
+        ...(item.locked ? { categoryLocked: true } : {}),
+        status: 'pending' as const,
+      })),
+    ]);
+    navigator.vibrate?.(12);
+    toast.success(`Added ${fresh.length} categorized link${fresh.length === 1 ? '' : 's'}`);
+    closeAdd();
+  };
+
+  const reclassifyPreview = useMemo(() => reclassifyUnlockedResources(resources), [resources]);
+
+  const handleReclassify = () => {
+    if (reclassifyPreview.changed === 0) return;
+    onChange(reclassifyPreview.next);
+    toast.success(`Updated categories for ${reclassifyPreview.changed} link${reclassifyPreview.changed === 1 ? '' : 's'}`);
   };
 
   const handlePasteUrl = async () => {
@@ -206,7 +265,7 @@ export default function ResourceManager({ resources, onChange }: { resources: Re
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="text-[11px] font-semibold text-muted-foreground">
           {resources.length === 0
             ? 'No links yet'
@@ -214,18 +273,30 @@ export default function ResourceManager({ resources, onChange }: { resources: Re
               ? `${resources.length} link${resources.length !== 1 ? 's' : ''} · ${doneCount}/${resources.length} done`
               : `${resources.length} saved link${resources.length !== 1 ? 's' : ''}`}
         </span>
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.9 }}
-          onClick={() => (adding ? closeAdd() : setAdding(true))}
-          aria-label={adding ? 'Close add link form' : 'Add a link'}
-          aria-expanded={adding}
-          className={`h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1 text-[11px] font-bold transition-colors ${
-            adding ? 'bg-muted/40 border-border/30 text-foreground' : 'bg-primary/10 border-primary/25 text-primary'
-          }`}
-        >
-          <Plus className={`w-3.5 h-3.5 transition-transform duration-200 ${adding ? 'rotate-45' : ''}`} /> {adding ? 'Close' : 'Add link'}
-        </motion.button>
+        <div className="flex items-center gap-1.5">
+          {reclassifyPreview.changed > 0 && (
+            <button
+              type="button"
+              onClick={handleReclassify}
+              title="Re-detect Video, Audio, PDF & Test categories from titles"
+              className="h-8 px-2.5 rounded-full border border-accent/30 bg-accent/10 text-accent text-[10px] font-bold flex items-center gap-1 hover:bg-accent/15 active:scale-95 transition"
+            >
+              <Wand2 className="w-3 h-3" /> Re-scan ({reclassifyPreview.changed})
+            </button>
+          )}
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            onClick={() => (adding ? closeAdd() : setAdding(true))}
+            aria-label={adding ? 'Close add link form' : 'Add a link'}
+            aria-expanded={adding}
+            className={`h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1 text-[11px] font-bold transition-colors ${
+              adding ? 'bg-muted/40 border-border/30 text-foreground' : 'bg-primary/10 border-primary/25 text-primary'
+            }`}
+          >
+            <Plus className={`w-3.5 h-3.5 transition-transform duration-200 ${adding ? 'rotate-45' : ''}`} /> {adding ? 'Close' : 'Add link'}
+          </motion.button>
+        </div>
       </div>
 
       {/* Minimalist text-only category filter strip */}
@@ -270,49 +341,112 @@ export default function ResourceManager({ resources, onChange }: { resources: Re
         {adding && (
           <motion.div key="add" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-2.5">
-              <div className="flex items-center gap-1.5">
-                <Input
-                  autoFocus
-                  placeholder="Paste URL (Telegram, YouTube, PDF…)"
-                  value={newUrl}
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  onChange={e => { setNewUrl(e.target.value); setError(''); }}
-                  onKeyDown={e => { if (e.key === 'Enter') addLink(); if (e.key === 'Escape') closeAdd(); }}
-                  className="h-9 text-xs bg-card border-border/25 rounded-xl flex-1"
-                />
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-card/70 p-0.5 border border-border/20">
                 <button
                   type="button"
-                  onClick={handlePasteUrl}
-                  aria-label="Paste URL from clipboard"
-                  title="Paste URL"
-                  className="w-9 h-9 rounded-xl border border-border/25 bg-card flex items-center justify-center text-muted-foreground hover:text-primary active:scale-95 transition shrink-0"
+                  onClick={() => setBatchMode(false)}
+                  className={`py-1.5 rounded-lg text-[11px] font-bold transition-colors ${!batchMode ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
                 >
-                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  Single Link
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBatchMode(true)}
+                  className={`py-1.5 rounded-lg text-[11px] font-bold transition-colors ${batchMode ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                >
+                  Batch Import
                 </button>
               </div>
-              <Input
-                placeholder="Title (auto-detects Video, Audio, PDF, Test)"
-                value={newTitle}
-                onChange={e => setNewTitle(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') addLink(); }}
-                className="h-9 text-xs bg-card border-border/25 rounded-xl"
-              />
-              <CategoryChips
-                value={activeAddCategory}
-                locked={manualCategory !== null}
-                showIcons
-                onSelect={cat => setManualCategory(prev => (prev === cat ? null : cat))}
-              />
-              {error && <p className="text-[10px] font-semibold text-destructive">{error}</p>}
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={closeAdd} className="flex-1 h-9 text-xs rounded-xl">Cancel</Button>
-                <Button type="button" size="sm" onClick={addLink} disabled={!newUrl.trim()} className="flex-1 h-9 text-xs rounded-xl font-bold gap-1">
-                  <Plus className="w-3.5 h-3.5" /> Add {RESOURCE_CATEGORY_META[activeAddCategory].shortLabel}
-                </Button>
-              </div>
+
+              {batchMode ? (
+                <>
+                  <Textarea
+                    value={batchText}
+                    onChange={e => setBatchText(e.target.value)}
+                    rows={4}
+                    placeholder={'Paste multiple links (one per line):\nShock Lecture Video | https://t.me/...\nECG Cheat Sheet PDF - https://t.me/...\nOBG Grand Test 1 | https://t.me/...'}
+                    className="text-xs bg-card border-border/25 rounded-xl font-mono"
+                  />
+                  {batchParsed.length > 0 && (
+                    <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+                      {batchParsed.map((item, idx) => (
+                        <div key={`${item.url}-${idx}`} className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-[11px] ${item.duplicate ? 'opacity-50 border-border/15 bg-muted/20' : 'border-border/25 bg-card'}`}>
+                          <ResourceCategoryIcon category={item.category} />
+                          <span className="flex-1 min-w-0 truncate font-semibold text-foreground">{item.title}</span>
+                          {item.duplicate ? (
+                            <span className="text-[9px] font-bold text-amber-600 dark:text-amber-400 shrink-0">Duplicate</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const curIdx = RESOURCE_CATEGORIES.indexOf(item.category);
+                                const nextCat = RESOURCE_CATEGORIES[(curIdx + 1) % RESOURCE_CATEGORIES.length];
+                                setBatchOverrides(prev => ({ ...prev, [item.url]: nextCat }));
+                              }}
+                              title="Tap to cycle category"
+                              className="px-2 py-0.5 rounded-md border border-primary/25 bg-primary/10 text-primary text-[10px] font-bold shrink-0"
+                            >
+                              {RESOURCE_CATEGORY_META[item.category].shortLabel}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={closeAdd} className="flex-1 h-9 text-xs rounded-xl">Cancel</Button>
+                    <Button type="button" size="sm" onClick={handleBatchAdd} disabled={batchValidCount === 0} className="flex-1 h-9 text-xs rounded-xl font-bold gap-1">
+                      <Plus className="w-3.5 h-3.5" /> Add {batchValidCount || ''} Link{batchValidCount === 1 ? '' : 's'}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      autoFocus
+                      placeholder="Paste URL (Telegram, YouTube, PDF…)"
+                      value={newUrl}
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      onChange={e => { setNewUrl(e.target.value); setError(''); }}
+                      onKeyDown={e => { if (e.key === 'Enter') addLink(); if (e.key === 'Escape') closeAdd(); }}
+                      className="h-9 text-xs bg-card border-border/25 rounded-xl flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={handlePasteUrl}
+                      aria-label="Paste URL from clipboard"
+                      title="Paste URL"
+                      className="w-9 h-9 rounded-xl border border-border/25 bg-card flex items-center justify-center text-muted-foreground hover:text-primary active:scale-95 transition shrink-0"
+                    >
+                      <ClipboardPaste className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <Input
+                    placeholder="Title (auto-detects Video, Audio, PDF, Test)"
+                    value={newTitle}
+                    onChange={e => setNewTitle(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') addLink(); }}
+                    className="h-9 text-xs bg-card border-border/25 rounded-xl"
+                  />
+                  <CategoryChips
+                    value={activeAddCategory}
+                    locked={manualCategory !== null}
+                    showIcons
+                    onSelect={cat => setManualCategory(prev => (prev === cat ? null : cat))}
+                  />
+                  {error && <p className="text-[10px] font-semibold text-destructive">{error}</p>}
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={closeAdd} className="flex-1 h-9 text-xs rounded-xl">Cancel</Button>
+                    <Button type="button" size="sm" onClick={addLink} disabled={!newUrl.trim()} className="flex-1 h-9 text-xs rounded-xl font-bold gap-1">
+                      <Plus className="w-3.5 h-3.5" /> Add {RESOURCE_CATEGORY_META[activeAddCategory].shortLabel}
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           </motion.div>
         )}
@@ -414,6 +548,17 @@ export default function ResourceManager({ resources, onChange }: { resources: Re
                     </span>
                   </a>
                   <div className="flex items-center gap-1 shrink-0">
+                    {category === 'test' && onLaunchQuizTest && (
+                      <button
+                        type="button"
+                        onClick={() => onLaunchQuizTest(r)}
+                        aria-label={`Practice ${r.title} in Quiz Master Pro`}
+                        title="Open in Quiz Master Pro"
+                        className="w-7 h-7 rounded-lg border border-primary/25 bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 active:scale-90 transition"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleStatus(r)}

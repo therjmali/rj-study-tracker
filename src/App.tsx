@@ -60,6 +60,7 @@ import { Label } from '@project/components/ui/label';
 import { syncDailyLogsWithSubjects } from './lib/dailyLogSync';
 import { completionsOn, getLastActivity } from './lib/topicActivity';
 import { sanitizeSessions, sanitizeLogs, sanitizeTimeEntries, sanitizeRevisions } from './lib/sanitize';
+import { parseRjTrackerDeepLink, hasCrossAppSynced, markCrossAppSynced, consumePendingDeepLink } from './platform/crossApp';
 
 import { updateNativeWidgets } from './platform/widgetSync';
 
@@ -1302,6 +1303,82 @@ function AppInner() {
     });
   }, [appState.subjects, updateSubjects, addHistoryEntries, saveTopicToCloud, globalTopicDetail]);
 
+  const createStudySessionRef = useRef(createStudySession);
+  createStudySessionRef.current = createStudySession;
+
+  const handleToggleTopicResource = useCallback((subjectId: string, unitId: string, topicId: string, resourceId: string) => {
+    setAppState(prev => {
+      const target = prev.subjects.find(s => s.id === subjectId)?.units.find(u => u.id === unitId)?.subTopics.find(t => t.id === topicId);
+      if (!target) return prev;
+      const nextLinks = (target.resourceLinks || []).map(r => r.id !== resourceId ? r : {
+        ...r,
+        status: (r.status === 'done' ? 'pending' : 'done') as 'done' | 'pending',
+      });
+      const subjects = prev.subjects.map(s => s.id !== subjectId ? s : {
+        ...s,
+        units: s.units.map(u => u.id !== unitId ? u : {
+          ...u,
+          subTopics: u.subTopics.map(t => t.id !== topicId ? t : { ...t, resourceLinks: nextLinks }),
+        }),
+      });
+      saveTopicToCloud(topicId, { resourceLinks: nextLinks } as any);
+      return { ...prev, subjects, lastUpdated: new Date().toISOString() };
+    });
+  }, [setAppState, saveTopicToCloud]);
+
+  // Cross-app deep-link receiver (`rjtracker://log-quiz?...`) from Quiz Master Pro
+  useEffect(() => {
+    const processLink = (raw: string) => {
+      const payload = parseRjTrackerDeepLink(raw);
+      if (!payload || hasCrossAppSynced(payload.id)) return;
+      const subs = latestSubjectsRef.current || [];
+      const norm = (v: string) => v.trim().toLowerCase();
+      const matchedSub = subs.find(s => norm(s.shortName) === norm(payload.subject) || norm(s.name) === norm(payload.subject) || norm(s.id) === norm(payload.subject));
+      const d = new Date(payload.ts || Date.now());
+      const dateStr = getLocalDateStr(d);
+      const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      markCrossAppSynced(payload.id);
+      void createStudySessionRef.current({
+        date: dateStr,
+        minutes: payload.minutes,
+        description: `[Quiz Master · ${payload.pct}%] ${payload.topic}`,
+        type: 'Other',
+        subjectId: matchedSub?.id || '',
+        subjectName: matchedSub?.shortName || payload.subject,
+        endTime: hhmm,
+        note: `Quiz Master Pro sync: ${payload.correct}/${payload.total} correct (${payload.wrong} wrong, ${payload.pct}%)`,
+      });
+      toast.success(`Synced ${payload.minutes}m Quiz Master score (${payload.pct}%) for ${payload.topic}`);
+    };
+
+    const drain = () => {
+      const w = window as unknown as { __rjDeepLink?: string };
+      if (w.__rjDeepLink) {
+        const u = w.__rjDeepLink;
+        w.__rjDeepLink = '';
+        processLink(u);
+      }
+      const pending = consumePendingDeepLink();
+      if (pending) processLink(pending);
+    };
+
+    drain();
+    const onEvt = (e: Event) => {
+      const url = (e as CustomEvent<{ url?: string }>).detail?.url || '';
+      if (url) processLink(url);
+      drain();
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') drain();
+    };
+    window.addEventListener('rj:deep-link', onEvt);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('rj:deep-link', onEvt);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+
   const handlePomodoroComplete_inner = useCallback((data: { minutes: number; subjectId?: string; unitId?: string; topicId?: string; revisionKey?: import('./types').RevisionKey; activity?: string; mode?: 'pomodoro' | 'countdown' | 'stopwatch'; cycle?: boolean; startedAt?: number; endedAt?: number; note?: string }) => {
     const { minutes, subjectId, unitId, topicId } = data;
     const revKey = topicId ? data.revisionKey : undefined;
@@ -2292,7 +2369,7 @@ function AppInner() {
       case 'revision': return (
         <ErrorBoundary fallbackTitle="Revision Panel failed to load">
           <Suspense fallback={<PageSkeleton />}>
-            <RevisionPanel subjects={appState.subjects} onUpdate={updateSubjects} initialFilter={revisionFilter} onOpenTopicDetail={handleOpenGlobalTopicDetail} onNavigate={handleNavigate} />
+            <RevisionPanel subjects={appState.subjects} onUpdate={updateSubjects} srsConfig={settings.srsConfig} initialFilter={revisionFilter} onOpenTopicDetail={handleOpenGlobalTopicDetail} onNavigate={handleNavigate} />
           </Suspense>
         </ErrorBoundary>
       );
@@ -2450,7 +2527,8 @@ function AppInner() {
         <ErrorBoundary fallbackTitle="Focus Timer crashed">
           <Suspense fallback={<div className="h-40 flex items-center justify-center"><div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" /></div>}>
             <FocusTimer onSessionComplete={handlePomodoroComplete_inner} settings={settings.pomodoroSettings} subjects={appState.subjects}
-              initialSubjectId={pomodoroPreFill?.subjectId} initialUnitId={pomodoroPreFill?.unitId} initialTopicId={pomodoroPreFill?.topicId} />
+              initialSubjectId={pomodoroPreFill?.subjectId} initialUnitId={pomodoroPreFill?.unitId} initialTopicId={pomodoroPreFill?.topicId}
+              onToggleTopicResource={handleToggleTopicResource} />
           </Suspense>
         </ErrorBoundary>
       </BottomSheet>

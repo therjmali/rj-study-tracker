@@ -8,8 +8,8 @@ import { Switch } from '@project/components/ui/switch';
 import { Label } from '@project/components/ui/label';
 import { toast } from 'sonner';
 import { REVISION_KEYS } from '../types';
-import type { Subject, SubTopic, RevisionKey, TopicNavRef } from '../types';
-import { isDueToday, getNextDueDate, getDueCountdown } from '../lib/srs';
+import type { Subject, SubTopic, RevisionKey, TopicNavRef, SRSConfig } from '../types';
+import { isDueToday, getNextDueDate, getDueCountdown, getSRSIntervalLabel } from '../lib/srs';
 import { formatStudyTime, getLocalDateStr, readableInk } from '../lib/utils';
 import { computeSubjectRevisionStats } from '../lib/revisionStats';
 import {
@@ -37,6 +37,7 @@ interface TopicItem {
 interface Props {
   subjects: Subject[];
   onUpdate: (subjects: Subject[]) => void;
+  srsConfig?: SRSConfig;
   initialFilter?: Record<string, string>;
   onOpenTopicDetail?: (topic: SubTopic, subjectId: string, unitId: string, navList?: TopicNavRef[]) => void;
   onNavigate?: (tab: string, filter?: Record<string, string>) => void;
@@ -89,7 +90,7 @@ function loadPrefs(): Prefs {
 
 const PAGE = 30;
 
-export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpenTopicDetail, onNavigate }: Props) {
+export default function RevisionPanel({ subjects, onUpdate, srsConfig, initialFilter, onOpenTopicDetail, onNavigate }: Props) {
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const patchPrefs = useCallback((p: Partial<Prefs>) => setPrefs(prev => ({ ...prev, ...p })), []);
   useEffect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* ignore */ } }, [prefs]);
@@ -242,7 +243,12 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
   }, [activePresetId, patchPrefs]);
 
   const handleSRSReview = useCallback((topicId: string, subjectId: string, unitId: string, gotIt: boolean) => {
-    const { newLevel, dueDate } = getNextDueDate(0, gotIt);
+    const targetSub = subjects.find(s => s.id === subjectId);
+    const targetUnit = targetSub?.units.find(u => u.id === unitId);
+    const targetTopic = targetUnit?.subTopics.find(t => t.id === topicId);
+    const currentLevel = targetTopic?.srsLevel ?? 0;
+    const difficulty = targetTopic?.difficulty ?? 'Medium';
+    const { newLevel, dueDate } = getNextDueDate(currentLevel, gotIt, difficulty, srsConfig);
     const updated = subjects.map(s => s.id !== subjectId ? s : ({
       ...s, units: s.units.map(u => u.id !== unitId ? u : ({
         ...u, subTopics: u.subTopics.map(t => t.id !== topicId ? t : ({
@@ -251,8 +257,9 @@ export default function RevisionPanel({ subjects, onUpdate, initialFilter, onOpe
       })),
     }));
     onUpdate(updated);
-    toast.success(gotIt ? '✓ Got it! Next review later.' : '✗ Reset — review tomorrow.');
-  }, [subjects, onUpdate]);
+    const intervalLabel = getSRSIntervalLabel(newLevel, difficulty, srsConfig);
+    toast.success(gotIt ? `✓ Scheduled in ${intervalLabel} (Lv.${newLevel + 1})` : '✗ Reset — review tomorrow.');
+  }, [subjects, onUpdate, srsConfig]);
 
   const exportFiltered = useCallback(() => {
     if (filtered.length === 0) { toast.info('No topics to export'); return; }

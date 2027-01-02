@@ -98,7 +98,7 @@ function TopHeaderInner({ user, pct, onOpenProfile, themeMode: _themeMode, onTog
             )}
 
             {level && onLevelClick && (
-              <button type="button" onClick={onLevelClick} aria-label={`Level ${level.level}: ${level.title}`} className="hidden xs:flex items-center gap-1.5 min-h-[40px] px-2.5 py-1.5 rounded-full bg-primary/10 border border-primary/15 shrink-0 hover:bg-primary/20 hover:scale-105 active:scale-95 transition-all cursor-pointer">
+              <button type="button" onClick={onLevelClick} aria-label={`Level ${level.level}: ${level.title}`} className="hidden min-[480px]:flex items-center gap-1.5 min-h-[40px] px-2.5 py-1.5 rounded-full bg-primary/10 border border-primary/15 shrink-0 hover:bg-primary/20 hover:scale-105 active:scale-95 transition-all cursor-pointer">
                 <span className="text-xs leading-none" aria-hidden>{level.icon}</span>
                 <span className="text-xs font-black font-mono text-primary">Lv.{level.level}</span>
                 <div className="w-7 h-1.5 rounded-full bg-muted/40 overflow-hidden">

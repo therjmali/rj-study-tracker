@@ -1,6 +1,6 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, ChevronRight, RotateCcw, Loader2, Brain, Lightbulb, Check, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, Loader2, Brain, Lightbulb, Check, X, Trash2 } from 'lucide-react';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Label } from '@project/components/ui/label';
@@ -10,6 +10,33 @@ import { reportAiError } from '@/platform/ai';
 
 type Flashcard = GenerateFlashcardsOutputType['flashcards'][0];
 
+interface SavedFlashcardDeck {
+  id: string;
+  topic: string;
+  subject: string;
+  cards: Flashcard[];
+  idx: number;
+  score: { got: number; missed: number };
+  updatedAt: number;
+}
+
+const DECKS_KEY = 'rj-topic-flashcards-v1';
+
+function loadSavedDecks(): SavedFlashcardDeck[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DECKS_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter(d => d && Array.isArray(d.cards) && d.cards.length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveDecks(decks: SavedFlashcardDeck[]): void {
+  try {
+    localStorage.setItem(DECKS_KEY, JSON.stringify(decks.slice(0, 25)));
+  } catch { /* ignore */ }
+}
+
 interface Props {
   topicName?: string;
   subjectName?: string;
@@ -17,19 +44,76 @@ interface Props {
 }
 
 export default function FlashcardDeck({ topicName, subjectName, onClose }: Props) {
-  const [cards, setCards] = useState<Flashcard[]>([]);
+  const [savedDecks, setSavedDecks] = useState<SavedFlashcardDeck[]>(loadSavedDecks);
+  const [activeDeckId, setActiveDeckId] = useState<string | null>(() => {
+    if (!topicName) return null;
+    const match = loadSavedDecks().find(d => d.topic.toLowerCase() === topicName.trim().toLowerCase());
+    return match?.id ?? null;
+  });
+  const initialDeck = savedDecks.find(d => d.id === activeDeckId);
+
+  const [cards, setCards] = useState<Flashcard[]>(() => initialDeck?.cards ?? []);
   const [loading, setLoading] = useState(false);
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState(() => initialDeck ? Math.min(initialDeck.idx, Math.max(0, initialDeck.cards.length - 1)) : 0);
   const [flipped, setFlipped] = useState(false);
-  const [topic, setTopic] = useState(topicName || '');
-  const [subject, setSubject] = useState(subjectName || '');
-  const [score, setScore] = useState({ got: 0, missed: 0 });
+  const [topic, setTopic] = useState(topicName || initialDeck?.topic || '');
+  const [subject, setSubject] = useState(subjectName || initialDeck?.subject || '');
+  const [score, setScore] = useState(() => initialDeck?.score ?? { got: 0, missed: 0 });
+
+  useEffect(() => {
+    if (!activeDeckId || cards.length === 0) return;
+    setSavedDecks(prev => {
+      const next = prev.map(d => d.id === activeDeckId ? { ...d, idx, score, updatedAt: Date.now() } : d);
+      saveDecks(next);
+      return next;
+    });
+  }, [activeDeckId, idx, score, cards.length]);
+
+  const openSavedDeck = (d: SavedFlashcardDeck) => {
+    setActiveDeckId(d.id);
+    setCards(d.cards);
+    setTopic(d.topic);
+    setSubject(d.subject);
+    setIdx(Math.min(d.idx || 0, Math.max(0, d.cards.length - 1)));
+    setScore(d.score || { got: 0, missed: 0 });
+    setFlipped(false);
+  };
+
+  const deleteSavedDeck = (id: string) => {
+    setSavedDecks(prev => {
+      const next = prev.filter(d => d.id !== id);
+      saveDecks(next);
+      return next;
+    });
+    if (activeDeckId === id) {
+      setActiveDeckId(null);
+      setCards([]);
+    }
+  };
 
   const generate = useCallback(async () => {
     if (!topic.trim()) { toast.error('Enter a topic name'); return; }
     setLoading(true);
     try {
-      const result = await generateFlashcards({ topicName: topic.trim(), subjectName: subject.trim() || 'Nursing', count: 10 });
+      const cleanTopic = topic.trim();
+      const cleanSubj = subject.trim() || 'Nursing';
+      const result = await generateFlashcards({ topicName: cleanTopic, subjectName: cleanSubj, count: 10 });
+      const newDeck: SavedFlashcardDeck = {
+        id: `deck-${Date.now()}`,
+        topic: cleanTopic,
+        subject: cleanSubj,
+        cards: result.flashcards,
+        idx: 0,
+        score: { got: 0, missed: 0 },
+        updatedAt: Date.now(),
+      };
+      setSavedDecks(prev => {
+        const filtered = prev.filter(d => d.topic.toLowerCase() !== cleanTopic.toLowerCase());
+        const next = [newDeck, ...filtered].slice(0, 25);
+        saveDecks(next);
+        return next;
+      });
+      setActiveDeckId(newDeck.id);
       setCards(result.flashcards);
       setIdx(0);
       setFlipped(false);
@@ -50,7 +134,7 @@ export default function FlashcardDeck({ topicName, subjectName, onClose }: Props
     }
   };
 
-  // Generate form
+  // Generate / Saved Decks switcher
   if (cards.length === 0) {
     return (
       <div className="space-y-4">
@@ -60,7 +144,7 @@ export default function FlashcardDeck({ topicName, subjectName, onClose }: Props
           </div>
           <div>
             <h2 className="text-base font-bold">AI Flashcards</h2>
-            <p className="text-[10px] text-muted-foreground">Generate study flashcards for any topic</p>
+            <p className="text-[10px] text-muted-foreground">Generate &amp; save study flashcards for offline revision</p>
           </div>
         </div>
         <div className="space-y-3">
@@ -79,6 +163,27 @@ export default function FlashcardDeck({ topicName, subjectName, onClose }: Props
             {loading ? 'Generating...' : 'Generate Flashcards'}
           </Button>
         </div>
+
+        {savedDecks.length > 0 && (
+          <div className="pt-2 border-t border-border/20 space-y-2">
+            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Saved Decks ({savedDecks.length})</p>
+            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+              {savedDecks.map(d => (
+                <div key={d.id} className="flex items-center gap-2 rounded-xl border border-border/20 bg-card/50 px-3 py-2">
+                  <button type="button" onClick={() => openSavedDeck(d)} className="flex-1 min-w-0 text-left">
+                    <p className="text-xs font-bold text-foreground truncate">{d.topic}</p>
+                    <p className="text-[10px] text-muted-foreground truncate">
+                      {d.subject} · {d.cards.length} cards · ✓ {d.score?.got || 0} / ✗ {d.score?.missed || 0}
+                    </p>
+                  </button>
+                  <button type="button" onClick={() => deleteSavedDeck(d.id)} aria-label={`Delete deck ${d.topic}`} className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }

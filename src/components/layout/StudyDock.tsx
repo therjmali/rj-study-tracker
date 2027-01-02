@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bot, CheckCircle2, ChevronDown, Clock, Flame, Maximize2, Pause, Play, Smartphone, Target, Timer, Plus } from 'lucide-react';
+import { Bot, CheckCircle2, ChevronDown, ChevronRight, Clock, Flame, Maximize2, Pause, Play, Smartphone, Target, Timer, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useScrolling } from '@/hooks/useScrolling';
 import { useTimerTick, type GlobalTimerState } from '@/hooks/useGlobalTimer';
@@ -58,6 +58,17 @@ export default function StudyDock({
   const scrolling = useScrolling();
   const [hubOpen, setHubOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [compact, setCompact] = useState<boolean>(() => {
+    try { return localStorage.getItem('rj-dock-compact-v1') === 'true'; } catch { return false; }
+  });
+  const toggleCompact = useCallback(() => {
+    setCompact(prev => {
+      const next = !prev;
+      try { localStorage.setItem('rj-dock-compact-v1', next ? 'true' : 'false'); } catch { /* ignore */ }
+      if (next) { setHubOpen(false); setActionsOpen(false); }
+      return next;
+    });
+  }, []);
   const { timeLeft, swTime } = useTimerTick();
   const conn = useConnectivity();
   const configured = useSyncExternalStore(subscribeAiSettings, () => isAiConfigured(getAiSettings()), () => false);
@@ -137,7 +148,7 @@ export default function StudyDock({
       )}
 
       <div
-        className={`fixed bottom-[76px] left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:bottom-24 sm:right-6 z-[45] flex flex-col items-center sm:items-end gap-2 transition-[opacity,transform] duration-200 ${
+        className={`fixed bottom-[76px] right-2.5 sm:bottom-24 sm:right-6 z-[45] flex flex-col items-end gap-2 transition-[opacity,transform] duration-200 ${
           scrolling && !anyOpen ? 'opacity-25 translate-y-2 pointer-events-none' : 'opacity-100 translate-y-0'
         }`}
       >
@@ -297,36 +308,61 @@ export default function StudyDock({
         <div className="flex items-center gap-1 rounded-full border border-border/40 bg-card/95 backdrop-blur-xl p-1 shadow-xl">
           <button
             type="button"
-            onClick={() => { setActionsOpen(false); setHubOpen(v => !v); }}
-            aria-expanded={hubOpen}
-            aria-label={`Live study status: ${displayTimer}, ${todayTopicsDone} of ${targetTopics} topics`}
-            className="flex min-h-[40px] items-center gap-2 rounded-full px-3 py-1.5 hover:bg-muted/30 active:scale-95 transition-all"
+            onClick={toggleCompact}
+            aria-label={compact ? 'Expand study dock' : 'Tuck study dock to corner'}
+            title={compact ? 'Expand study dock' : 'Tuck to corner'}
+            className="flex w-7 h-9 items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/30 active:scale-90 transition-all"
           >
-            <span className={`w-2 h-2 rounded-full ${timer.active ? 'bg-emerald-500 animate-pulse' : 'bg-primary'}`} />
-            <span className="text-xs font-black font-mono text-foreground">{displayTimer}</span>
-            <span className="w-px h-3.5 bg-border/40" aria-hidden />
-            <Target className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
-            <span className="text-xs font-bold font-mono text-foreground">{todayTopicsDone}/{targetTopics}</span>
-            {streakDays > 0 && (
-              <>
-                <span className="w-px h-3.5 bg-border/40" aria-hidden />
-                <span className="flex items-center gap-0.5 text-xs font-bold font-mono text-chart-4">
-                  <Flame className="w-3.5 h-3.5" aria-hidden />
-                  {streakDays}
-                </span>
-              </>
-            )}
+            <ChevronRight className={`w-3.5 h-3.5 transition-transform duration-200 ${compact ? 'rotate-180' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => { setHubOpen(false); setActionsOpen(v => !v); }}
-            aria-expanded={actionsOpen}
-            aria-label="Quick actions"
-            className="flex w-10 h-10 items-center justify-center rounded-full border border-border/30 bg-muted/30 text-foreground hover:bg-muted/50 active:scale-95 transition-all"
-          >
-            <Plus className={`w-4 h-4 transition-transform ${actionsOpen ? 'rotate-45' : ''}`} />
-          </button>
+          {!compact ? (
+            <>
+              <button
+                type="button"
+                onClick={() => { setActionsOpen(false); setHubOpen(v => !v); }}
+                aria-expanded={hubOpen}
+                aria-label={`Live study status: ${displayTimer}, ${todayTopicsDone} of ${targetTopics} topics`}
+                className="flex min-h-[40px] items-center gap-2 rounded-full px-2.5 py-1.5 hover:bg-muted/30 active:scale-95 transition-all"
+              >
+                <span className={`w-2 h-2 rounded-full ${timer.active ? 'bg-emerald-500 animate-pulse' : 'bg-primary'}`} />
+                <span className="text-xs font-black font-mono text-foreground">{displayTimer}</span>
+                <span className="hidden min-[380px]:inline w-px h-3.5 bg-border/40" aria-hidden />
+                <Target className="hidden min-[380px]:inline w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                <span className="hidden min-[380px]:inline text-xs font-bold font-mono text-foreground">{todayTopicsDone}/{targetTopics}</span>
+                {streakDays > 0 && (
+                  <>
+                    <span className="hidden sm:inline w-px h-3.5 bg-border/40" aria-hidden />
+                    <span className="hidden sm:flex items-center gap-0.5 text-xs font-bold font-mono text-chart-4">
+                      <Flame className="w-3.5 h-3.5" aria-hidden />
+                      {streakDays}
+                    </span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setHubOpen(false); setActionsOpen(v => !v); }}
+                aria-expanded={actionsOpen}
+                aria-label="Quick actions"
+                className="flex w-9 h-9 items-center justify-center rounded-full border border-border/30 bg-muted/30 text-foreground hover:bg-muted/50 active:scale-95 transition-all"
+              >
+                <Plus className={`w-4 h-4 transition-transform ${actionsOpen ? 'rotate-45' : ''}`} />
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => { setActionsOpen(false); setHubOpen(v => !v); }}
+              aria-expanded={hubOpen}
+              aria-label={`Focus timer ${displayTimer}`}
+              className="flex min-h-[36px] items-center gap-1.5 rounded-full px-2 hover:bg-muted/30 active:scale-95 transition-all"
+            >
+              <span className={`w-2 h-2 rounded-full ${timer.active ? 'bg-emerald-500 animate-pulse' : 'bg-primary'}`} />
+              {timer.active && <span className="text-[11px] font-black font-mono text-foreground">{displayTimer}</span>}
+            </button>
+          )}
 
           <button
             type="button"
@@ -338,10 +374,10 @@ export default function StudyDock({
             onClick={onAiClick}
             aria-label={aiLabel}
             title={aiLabel}
-            className="relative flex min-h-[40px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-primary-foreground text-xs font-bold shadow-md active:scale-95 transition-transform select-none touch-manipulation"
+            className="relative flex min-h-[40px] items-center gap-1.5 rounded-full bg-primary px-3 text-primary-foreground text-xs font-bold shadow-md active:scale-95 transition-transform select-none touch-manipulation"
           >
             <Bot className="w-4 h-4" aria-hidden />
-            <span className="hidden min-[380px]:inline">AI</span>
+            {!compact && <span className="hidden min-[380px]:inline">AI</span>}
             <span className={`absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-background ${dot}`} aria-hidden />
             {timer.active && <span className="absolute -left-0.5 -top-0.5 h-3 w-3 animate-pulse rounded-full border-2 border-background bg-amber-500" aria-hidden />}
           </button>

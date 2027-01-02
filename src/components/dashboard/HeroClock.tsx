@@ -127,8 +127,8 @@ function AnalogWatch({ now }: { now: Date }) {
             );
           })}
 
-          <text x="100" y="62" textAnchor="middle" fill="hsl(var(--primary) / 0.6)" fontSize="4.5" fontWeight="700" letterSpacing="2" fontFamily="system-ui, sans-serif">
-            NURSETRACK
+          <text x="100" y="62" textAnchor="middle" fill="hsl(var(--primary) / 0.6)" fontSize="4.5" fontWeight="700" letterSpacing="1.6" fontFamily="system-ui, sans-serif">
+            RJ TRACKER
           </text>
           <text x="100" y="67" textAnchor="middle" fill="hsl(var(--muted-foreground) / 0.4)" fontSize="3" fontWeight="600" letterSpacing="1.5" fontFamily="system-ui, sans-serif">
             P R O

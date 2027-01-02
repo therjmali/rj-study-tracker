@@ -1,5 +1,26 @@
 # Changelog
 
+## 33.0.0 — Focus Studio, Cross-App Quiz Master Bridge, Batch Resources & Polish
+
+**🧠 SRS, Backup & Responsive Fixes (`RevisionPanel.tsx`, `tailwind.config.ts`, `TopHeader.tsx`, `backupRestore.ts`, `BackupTab.tsx`)**
+- Fixed `RevisionPanel.handleSRSReview` resetting topic SRS levels to `0` on every review — now reads the topic's current `srsLevel`, `difficulty`, and active `srsConfig` via `getNextDueDate(...)` and displays the scheduled interval (`✓ Scheduled in X (Lv.N)`).
+- Added explicit `xs: '400px'` Tailwind breakpoint and adjusted `TopHeader` level badge to `min-[480px]:flex` so narrow phone headers never clip or overlap titles.
+- Preserved device-local appearance, clock style, wallpaper, widget, and notification preferences by default across both `restoreExact` and `BackupTab` restores (with optional opt-in toggles).
+
+**✨ UI, Telemetry & Dial Polish (`ConnectionStatusPill.tsx`, `StudyDock.tsx`, `TargetsTicker.tsx`, `HeroClock.tsx`)**
+- Added live online/offline `NET`/`OFF` telemetry dot and badge inside `ConnectionStatusPill` across mobile portrait and landscape layouts.
+- Aligned mobile `StudyDock` to bottom-right (`bottom-[76px] right-2.5 sm:bottom-24 sm:right-6`) with a 1-tap corner tuck/expand toggle (`rj-dock-compact-v1`) so cards remain unobstructed.
+- Added smooth horizontal CSS gradient edge fade (`maskImage`) on `TargetsTicker` and updated the analog dial brand watermark to `RJ TRACKER`.
+
+**🎧 Focus Studio & Study Upgrades (`FocusTimer.tsx`, `focusAudio.ts`, `wakeLock.ts`, `ResourceManager.tsx`, `FlashcardDeck.tsx`)**
+- Added zero-network procedural WebAudio focus soundscapes (`Deep Focus`, `Soft Rain`, `Library`, `Night Breeze`, `Silent`) and device-local screen stay-awake wake-lock (`FLAG_KEEP_SCREEN_ON` + Web WakeLock API) inside both `FocusTimer` and `PomodoroSettingsPanel`.
+- Surfaced linked topic resource checklists directly inside the running `FocusTimer` sheet.
+- Added Multi-Line Batch Resource Importer (`parseBatchResourceLines`) + 1-tap Auto-Reclassify (`reclassifyUnlockedResources`) in `ResourceManager`, plus persistent saved decks (`rj-topic-flashcards-v1`) in `FlashcardDeck`.
+
+**🔗 Cross-App Bridge (`crossApp.ts`, `TopicDetailSheet.tsx`, `MainActivity.java`, `android-prepare.sh`)**
+- Added 1-tap `"Practice in Quiz Master"` & direct test-link launching via `rjquiz://practice?...` from `TopicDetailSheet` and `ResourceManager`.
+- Added `rjtracker://log-quiz?...` Android deep-link receiver in `MainActivity.java` and `App.tsx` with idempotent logging so Quiz Master Pro sessions sync back into RJ Tracker automatically.
+
 ## 32.0.0 — Strictly Device-Local Themes, Clock Style & Display Preferences
 
 **☁️ Essential-Only Cloud Sync (`sections.ts`, `payloadCodec.mjs`, `syncEngine.ts`)**

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trash2, Plus, X, Hash, Undo2, Redo2, Clock, ChevronDown, ChevronRight, ChevronLeft, CheckCircle2, BookOpen, AlertTriangle, RotateCcw, Save, Pencil, ClipboardCopy, Trophy, Minus, Star } from 'lucide-react';
+import { Trash2, Plus, X, Hash, Undo2, Redo2, Clock, ChevronDown, ChevronRight, ChevronLeft, CheckCircle2, BookOpen, AlertTriangle, RotateCcw, Save, Pencil, ClipboardCopy, Trophy, Minus, Star, Rocket } from 'lucide-react';
 // The rich-text editor (~100 KB gzipped) only loads when the Notes section is opened
 const loadEditor = () => import('@project/components/markdown-editor');
 const MarkdownEditor = lazy(() => loadEditor().then(m => ({ default: m.MarkdownEditor })));
@@ -27,6 +27,7 @@ import ResourceManager from './topicSheet/ResourceManager';
 import { scrollAndHighlightMatches } from '../../lib/domHighlight';
 import { normalizeText, tokenizeQuery } from '../../lib/searchUtils';
 import { resolveResourceCategory } from '../../lib/resourceCategories';
+import { launchQuizMasterPractice } from '../../platform/crossApp';
 
 interface Props {
   open: boolean;
@@ -653,7 +654,52 @@ export default function TopicDetailSheet({ open, onClose, topic, onSave, onDelet
               return done > 0 ? `${done}/${list.length}` : String(list.length);
             })() : undefined}
             open={openSections.includes('resources')} onToggle={toggleSection}>
-            <ResourceManager resources={draft.resourceLinks || []} onChange={(links) => setDraft(d => d ? { ...d, resourceLinks: links } : d)} />
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const res = launchQuizMasterPractice({
+                    subject: subjectShortName || subjectName || 'General',
+                    unit: unitName,
+                    topic: draft.name,
+                    mode: 'practice',
+                    mcqs: draft.mcqs || [],
+                  });
+                  if (res.launched) {
+                    toast.success('Opening Quiz Master Pro…');
+                  } else {
+                    try { navigator.clipboard?.writeText(res.url); } catch { /* ignore */ }
+                    toast.info('Install Quiz Master Pro to launch topic practice directly');
+                  }
+                }}
+                className="w-full h-9 rounded-xl border border-primary/25 bg-primary/8 hover:bg-primary/14 text-primary text-[11px] font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all"
+              >
+                <Rocket className="w-3.5 h-3.5" />
+                Practice &ldquo;{getCleanName(draft.name)}&rdquo; in Quiz Master
+                {(draft.mcqs?.length || 0) > 0 && (
+                  <span className="ml-1 px-1.5 py-0.5 rounded-md bg-primary/15 text-[10px] font-black">{draft.mcqs!.length} MCQs</span>
+                )}
+              </button>
+              <ResourceManager
+                resources={draft.resourceLinks || []}
+                onChange={(links) => setDraft(d => d ? { ...d, resourceLinks: links } : d)}
+                onLaunchQuizTest={(r) => {
+                  const res = launchQuizMasterPractice({
+                    subject: subjectShortName || subjectName || 'General',
+                    unit: unitName,
+                    topic: draft.name,
+                    mode: 'practice',
+                    testUrl: r.url,
+                    testTitle: r.title,
+                  });
+                  if (res.launched) {
+                    toast.success(`Launching "${r.title}" in Quiz Master Pro…`);
+                  } else {
+                    toast.info('Install Quiz Master Pro to import and run this test link directly');
+                  }
+                }}
+              />
+            </div>
           </SectionRow>
         </div>
 

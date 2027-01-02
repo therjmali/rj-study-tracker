@@ -19,10 +19,25 @@ import { getSession } from './cloud/session';
 import { pushDeviceOverCloud } from './cloud/syncEngine';
 import { flushAllLocalStorage } from '../hooks/useLocalStorage';
 
+import { SETTINGS_KEY, DEVICE_ONLY_SETTINGS_FIELDS } from './cloud/payloadCodec.mjs';
+
+const DEVICE_ONLY_APPEARANCE_KEYS = new Set([
+  'nursetrack-clock-mode',
+  'rj_antigem_theme_v1',
+  'rj_app_skin_v1',
+  'rj_skin_auto_rotate_v1',
+  'nursetrack-widget-config-v1',
+  'nursetrack-ticker-prefs',
+  'rj-notify-v1',
+  'nursetrack-onboarded-v7',
+  'nursetrack-install-dismissed',
+]);
+
 export interface RestoreOptions {
   /** overwrite: only the keys present in the file · replace: also clear catalogued keys the file does not have */
   mode: 'overwrite' | 'replace';
   includeSecrets: boolean;
+  includeDevicePrefs?: boolean;
   replaceCloud: boolean;
 }
 
@@ -92,21 +107,46 @@ export async function restoreExact(doc: any, options: RestoreOptions): Promise<R
     const raw: Record<string, unknown> = Object.fromEntries(
       Object.entries(doc.raw as Record<string, unknown>).map(([k, v]) => [k, typeof v === 'string' ? rewriteVirtualUrls(v) : v]),
     );
+    const written: Record<string, string> = {};
     for (const [key, value] of Object.entries(raw)) {
       const entry = CATALOG_MAP[key];
-      if (!entry || typeof value !== 'string' || (entry.scope === 'secret' && !options.includeSecrets)) { report.skipped.push(key); continue; }
-      try { localStorage.setItem(key, value); report.restored.push(key); } catch { report.mismatches.push(key); }
+      const isAppearanceKey = DEVICE_ONLY_APPEARANCE_KEYS.has(key);
+      if ((!entry && !isAppearanceKey) || typeof value !== 'string' || (entry?.scope === 'secret' && !options.includeSecrets)) { report.skipped.push(key); continue; }
+      if (!options.includeDevicePrefs && isAppearanceKey) { report.skipped.push(key); continue; }
+
+      let toStore = value;
+      if (!options.includeDevicePrefs && key === SETTINGS_KEY) {
+        try {
+          const incoming = JSON.parse(value);
+          const localRaw = readRaw(SETTINGS_KEY);
+          const localObj = localRaw ? JSON.parse(localRaw) : {};
+          if (incoming && typeof incoming === 'object' && localObj && typeof localObj === 'object') {
+            const merged = { ...incoming };
+            for (const f of DEVICE_ONLY_SETTINGS_FIELDS) {
+              if (f in localObj) merged[f] = localObj[f];
+              else delete merged[f];
+            }
+            if (localObj.pomodoroSettings && merged.pomodoroSettings && 'soundEnabled' in localObj.pomodoroSettings) {
+              merged.pomodoroSettings = { ...merged.pomodoroSettings, soundEnabled: localObj.pomodoroSettings.soundEnabled };
+            }
+            toStore = JSON.stringify(merged);
+          }
+        } catch { /* fall back to raw if parse fails */ }
+      }
+
+      try { localStorage.setItem(key, toStore); written[key] = toStore; report.restored.push(key); } catch { report.mismatches.push(key); }
     }
     if (options.mode === 'replace') {
       for (const entry of DATA_CATALOG) {
         if (entry.scope === 'secret' && !options.includeSecrets) continue;
+        if (!options.includeDevicePrefs && DEVICE_ONLY_APPEARANCE_KEYS.has(entry.key)) continue;
         if (!(entry.key in raw) && readRaw(entry.key) !== null) {
           try { localStorage.removeItem(entry.key); report.removed.push(entry.key); } catch { report.mismatches.push(entry.key); }
         }
       }
     }
-    // 3. Read everything back — a restore is only "done" when the device holds exactly what the file says.
-    for (const key of report.restored) if (readRaw(key) !== raw[key]) report.mismatches.push(key);
+    // 3. Read everything back — a restore is only "done" when the device holds exactly what was written.
+    for (const key of report.restored) if (readRaw(key) !== written[key]) report.mismatches.push(key);
     for (const key of report.removed) if (readRaw(key) !== null) report.mismatches.push(key);
 
     if (Array.isArray(doc.files)) { try { await importFiles(doc.files); } catch { /* attachments are best-effort */ } }

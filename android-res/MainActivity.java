@@ -220,6 +220,8 @@ public class MainActivity extends BridgeActivity {
     handleLaunchIntent(intent);
   }
 
+  private volatile String pendingDeepLink = "";
+
   @Override
   public void onWindowFocusChanged(boolean hasFocus) {
     super.onWindowFocusChanged(hasFocus);
@@ -347,6 +349,13 @@ public class MainActivity extends BridgeActivity {
 
   private void handleLaunchIntent(Intent intent) {
     if (intent == null) return;
+    Uri data = intent.getData();
+    if (data != null && "rjtracker".equalsIgnoreCase(data.getScheme())) {
+      String raw = data.toString();
+      pendingDeepLink = raw;
+      js("window.__rjDeepLink=" + q(raw) + ";window.dispatchEvent(new CustomEvent('rj:deep-link',{detail:{url:" + q(raw) + "}}));");
+      intent.setData(null);
+    }
     String action = intent.getStringExtra("rj_action");
     if (action != null) {
       String s = intent.getStringExtra("rj_subject");
@@ -507,6 +516,54 @@ public class MainActivity extends BridgeActivity {
     @JavascriptInterface
     public void exitApp() {
       runOnUiThread(MainActivity.this::finish);
+    }
+
+    @JavascriptInterface
+    public void setKeepScreenOn(final boolean keep) {
+      runOnUiThread(() -> {
+        try {
+          if (keep) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+          else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } catch (Throwable ignored) {}
+      });
+    }
+
+    @JavascriptInterface
+    public boolean isPackageInstalled(String pkg) {
+      return MainActivity.this.isPackageInstalled(pkg);
+    }
+
+    @JavascriptInterface
+    public boolean openExternalUri(String uriStr, String fallbackPkg) {
+      if (uriStr == null || uriStr.isEmpty()) return false;
+      try {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uriStr));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (fallbackPkg != null && !fallbackPkg.isEmpty() && MainActivity.this.isPackageInstalled(fallbackPkg)) {
+          i.setPackage(fallbackPkg);
+        }
+        List<ResolveInfo> resolved = getPackageManager().queryIntentActivities(i, 0);
+        if (resolved != null && !resolved.isEmpty()) {
+          startActivity(i);
+          return true;
+        }
+        if (fallbackPkg != null && !fallbackPkg.isEmpty() && MainActivity.this.isPackageInstalled(fallbackPkg)) {
+          Intent launch = getPackageManager().getLaunchIntentForPackage(fallbackPkg);
+          if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launch);
+            return true;
+          }
+        }
+      } catch (Throwable ignored) {}
+      return false;
+    }
+
+    @JavascriptInterface
+    public String takePendingDeepLink() {
+      String out = pendingDeepLink;
+      pendingDeepLink = "";
+      return out != null ? out : "";
     }
 
     /* ── Android Home Screen Widgets ── */

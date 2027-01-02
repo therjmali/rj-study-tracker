@@ -93,6 +93,7 @@ export default function ConnectionStatusPill({ onClick }: { onClick?: () => void
   // "SYNCING" pill used to be drawn ON TOP of the app name. So below 430 px EVERY state is a compact icon circle (its
   // colour, icon and the screen-reader text carry the state); the short label appears where there is room for it.
   const labelAlways = ['offline', 'degraded', 'error', 'reconnected', 'syncing'].includes(pill.kind);
+  const netOnline = conn.status === 'online';
   return (
     <>
       <button
@@ -100,15 +101,24 @@ export default function ConnectionStatusPill({ onClick }: { onClick?: () => void
         onClick={onClick}
         data-status={pill.kind}
         className={`flex h-9 w-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-full border ${labelAlways ? 'min-[430px]:w-auto min-[430px]:px-2.5' : 'sm:w-auto sm:px-2.5'} shadow-[0_8px_18px_-12px_rgba(0,0,0,0.7)] transition-[background-color,border-color,color,transform] duration-300 active:scale-95 ${TONE[pill.tone]}`}
-        title={`${pill.label} — ${pill.detail}`}
-        aria-label={`${pill.label}. ${pill.detail}. Open cloud sync`}
+        title={`${pill.label} · ${netOnline ? 'NET' : 'OFF'} — ${pill.detail}`}
+        aria-label={`${pill.label}. ${netOnline ? 'Online' : 'Offline'}. ${pill.detail}. Open cloud sync`}
       >
         <span className="relative flex h-3.5 w-3.5 items-center justify-center">
           {attention && <span className={`absolute inline-flex h-full w-full rounded-full opacity-40 motion-safe:animate-ping ${DOT[pill.tone]}`} />}
           <KindIcon kind={pill.kind} busy={pill.busy} />
+          <span
+            aria-hidden="true"
+            className={`absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full ring-1 ring-background ${netOnline ? 'bg-emerald-500' : 'bg-amber-500'}`}
+          />
         </span>
         <span className={`${labelAlways ? 'hidden min-[430px]:flex' : 'hidden sm:flex'} min-w-0 flex-col items-start leading-none`}>
-          <span className={`${labelAlways ? 'max-w-[84px] sm:max-w-none' : ''} truncate text-xs font-black uppercase tracking-[0.12em]`}>{pill.label}</span>
+          <span className="flex items-center gap-1 min-w-0">
+            <span className={`${labelAlways ? 'max-w-[84px] sm:max-w-none' : ''} truncate text-xs font-black uppercase tracking-[0.12em]`}>{pill.label}</span>
+            <span className={`hidden sm:inline-block rounded px-1 py-px text-[10px] font-black font-mono leading-none ${netOnline ? 'bg-emerald-500/18 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'}`}>
+              {netOnline ? 'NET' : 'OFF'}
+            </span>
+          </span>
           <span className="mt-0.5 hidden max-w-[170px] truncate text-xs font-medium normal-case tracking-normal opacity-80 sm:block">{pill.detail}</span>
         </span>
       </button>

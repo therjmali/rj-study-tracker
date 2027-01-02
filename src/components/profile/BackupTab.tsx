@@ -13,6 +13,7 @@ import ImportPreviewDialog, { type FileStats } from './ImportPreviewDialog';
 import ExactRestoreDialog from '../data/ExactRestoreDialog';
 import { isExactBackup } from '../../platform/backupRestore';
 import { recordBackup } from '../../platform/autoBackup';
+import { DEVICE_ONLY_SETTINGS_FIELDS } from '../../platform/cloud/payloadCodec.mjs';
 
 export default function BackupTab({ appState, onImport, onReset, onClearHistory, subjects, settings, history, trash, user, onUpdateUser }: {
   appState: AppState; onImport: (s: AppState) => void; onReset: () => void; onClearHistory: () => void; subjects?: Subject[];
@@ -28,6 +29,7 @@ export default function BackupTab({ appState, onImport, onReset, onClearHistory,
   const [parsedBackup, setParsedBackup] = useState<any>(null);
   const [exactDoc, setExactDoc] = useState<any>(null);
   const [exactName, setExactName] = useState('');
+  const [restoreAppearance, setRestoreAppearance] = useState(false);
   const [previewFileStats, setPreviewFileStats] = useState<FileStats>({ subjects: 0, units: 0, topics: 0, completed: 0, dailyLogs: 0, history: 0, sessions: 0, mcqs: 0, folders: 0, reminders: 0 });
   const { push: pushNotif } = useNotifications();
 
@@ -118,7 +120,8 @@ export default function BackupTab({ appState, onImport, onReset, onClearHistory,
   const performImport = (data: any, mode: 'as-is' | 'fresh' | 'merge') => {
     if (!data?.appState) return;
     if (mode === 'fresh') {
-      const keys = ['nursing-settings-v2','nursing-coins-v1','nursing-store-v1','nursing-history-v1','nursing-trash-v1','nursing-reminders-v1','nursing-gamification-v2','nursetrack-todos','nursetrack-calendar-notes','nursetrack-ticker-prefs','nursetrack-clock-mode','nursing-dbsessions-v1','nursetrack-calendar-sync','nursetrack-excluded-subjects','nursetrack-chat-history','nursetrack-install-dismissed','nursetrack-onboarded-v7','nursetrack-diff-filter','nursetrack-time-filter','nursetrack-subject-filter','nursetrack-custom-from','nursetrack-custom-to'];
+      const keys = ['nursing-settings-v2','nursing-coins-v1','nursing-store-v1','nursing-history-v1','nursing-trash-v1','nursing-reminders-v1','nursing-gamification-v2','nursetrack-todos','nursetrack-calendar-notes','nursing-dbsessions-v1','nursetrack-calendar-sync','nursetrack-excluded-subjects','nursetrack-chat-history','nursetrack-diff-filter','nursetrack-time-filter','nursetrack-subject-filter','nursetrack-custom-from','nursetrack-custom-to'];
+      if (restoreAppearance) keys.push('nursetrack-ticker-prefs', 'nursetrack-clock-mode', 'nursetrack-install-dismissed', 'nursetrack-onboarded-v7');
       keys.forEach(k => { try { localStorage.removeItem(k); } catch {} });
     }
     if (mode === 'merge') {
@@ -179,7 +182,25 @@ export default function BackupTab({ appState, onImport, onReset, onClearHistory,
           }
           onImport(restoredAppState);
           let restored: string[] = ['subjects', 'dailyLogs'];
-          if (data.settings) { try { localStorage.setItem('nursing-settings-v2', JSON.stringify(data.settings)); restored.push('settings'); } catch {} }
+          if (data.settings) {
+            try {
+              if (restoreAppearance) {
+                localStorage.setItem('nursing-settings-v2', JSON.stringify(data.settings));
+              } else {
+                const localRaw = readLocalStorage('nursing-settings-v2') || {};
+                const merged = { ...data.settings };
+                for (const f of DEVICE_ONLY_SETTINGS_FIELDS) {
+                  if (f in localRaw) merged[f] = localRaw[f];
+                  else delete merged[f];
+                }
+                if (localRaw.pomodoroSettings && merged.pomodoroSettings && 'soundEnabled' in localRaw.pomodoroSettings) {
+                  merged.pomodoroSettings = { ...merged.pomodoroSettings, soundEnabled: localRaw.pomodoroSettings.soundEnabled };
+                }
+                localStorage.setItem('nursing-settings-v2', JSON.stringify(merged));
+              }
+              restored.push('settings');
+            } catch {}
+          }
           if (data.coins) { try { localStorage.setItem('nursing-coins-v1', JSON.stringify(data.coins)); restored.push('coins'); } catch {} }
           if (data.store) { try { localStorage.setItem('nursing-store-v1', JSON.stringify(data.store)); restored.push('store'); } catch {} }
           if (data.history && Array.isArray(data.history)) { try { localStorage.setItem('nursing-history-v1', JSON.stringify(data.history)); restored.push('history'); } catch {} }
@@ -188,8 +209,8 @@ export default function BackupTab({ appState, onImport, onReset, onClearHistory,
           if (data.gamification) { try { localStorage.setItem('nursing-gamification-v2', JSON.stringify(data.gamification)); restored.push('gamification'); } catch {} }
           if (data.todos) { try { localStorage.setItem('nursetrack-todos', JSON.stringify(data.todos)); restored.push('todos'); } catch {} }
           if (data.calendarNotes) { try { localStorage.setItem('nursetrack-calendar-notes', JSON.stringify(data.calendarNotes)); restored.push('calendar notes'); } catch {} }
-          if (data.tickerPrefs) { try { localStorage.setItem('nursetrack-ticker-prefs', JSON.stringify(data.tickerPrefs)); restored.push('ticker prefs'); } catch {} }
-          if (data.clockMode) { try { localStorage.setItem('nursetrack-clock-mode', typeof data.clockMode === 'string' ? data.clockMode : JSON.stringify(data.clockMode)); restored.push('clock mode'); } catch {} }
+          if (restoreAppearance && data.tickerPrefs) { try { localStorage.setItem('nursetrack-ticker-prefs', JSON.stringify(data.tickerPrefs)); restored.push('ticker prefs'); } catch {} }
+          if (restoreAppearance && data.clockMode) { try { localStorage.setItem('nursetrack-clock-mode', typeof data.clockMode === 'string' ? data.clockMode : JSON.stringify(data.clockMode)); restored.push('clock mode'); } catch {} }
           if (data.calendarSync != null) { try { localStorage.setItem('nursetrack-calendar-sync', typeof data.calendarSync === 'string' ? data.calendarSync : String(data.calendarSync)); restored.push('calendar sync'); } catch {} }
           if (data.excludedSubjects) { try { localStorage.setItem('nursetrack-excluded-subjects', JSON.stringify(data.excludedSubjects)); restored.push('excluded subjects'); } catch {} }
           if (data.chatHistory) { try { localStorage.setItem('nursetrack-chat-history', JSON.stringify(data.chatHistory)); restored.push('chat history'); } catch {} }
@@ -295,10 +316,12 @@ export default function BackupTab({ appState, onImport, onReset, onClearHistory,
       <ExactRestoreDialog doc={exactDoc} fileName={exactName} onClose={() => setExactDoc(null)} />
       <ImportPreviewDialog
         open={previewOpen}
-        onClose={() => { setPreviewOpen(false); setParsedBackup(null); }}
+        onClose={() => { setPreviewOpen(false); setParsedBackup(null); setRestoreAppearance(false); }}
         fileName={previewFileName}
         fileStats={previewFileStats}
         currentStats={currentStats}
+        restoreAppearance={restoreAppearance}
+        onRestoreAppearanceChange={setRestoreAppearance}
         onImportAsIs={() => performImport(parsedBackup, 'as-is')}
         onFreshStart={() => performImport(parsedBackup, 'fresh')}
         onMerge={() => performImport(parsedBackup, 'merge')}

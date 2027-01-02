@@ -83,9 +83,16 @@ if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
   sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET" />\n    <application#' "$MANIFEST"
 fi
 
-# Package visibility (Android 11+) for AI Portal official-app share handoff and Chrome fallback.
+# Package visibility (Android 11+) for AI Portal official-app share handoff, Chrome fallback, and Quiz Master Pro integration.
 if ! grep -q 'com.anthropic.claude' "$MANIFEST"; then
-  sed -i 's#<application#<queries>\n        <package android:name="com.anthropic.claude" />\n        <package android:name="com.google.android.apps.bard" />\n        <package android:name="com.android.chrome" />\n    </queries>\n    <application#' "$MANIFEST"
+  sed -i 's#<application#<queries>\n        <package android:name="com.anthropic.claude" />\n        <package android:name="com.google.android.apps.bard" />\n        <package android:name="com.android.chrome" />\n        <package android:name="com.rjmali.quizmaster" />\n    </queries>\n    <application#' "$MANIFEST"
+fi
+if ! grep -q 'com.rjmali.quizmaster' "$MANIFEST"; then
+  sed -i 's#</queries>#        <package android:name="com.rjmali.quizmaster" />\n    </queries>#' "$MANIFEST"
+fi
+# Deep-link receiver for rjtracker:// (Quiz Master Pro session/score sync)
+if ! grep -q 'android:scheme="rjtracker"' "$MANIFEST"; then
+  sed -i '0,/<\/activity>/s##    <intent-filter>\n            <action android:name="android.intent.action.VIEW" />\n            <category android:name="android.intent.category.DEFAULT" />\n            <category android:name="android.intent.category.BROWSABLE" />\n            <data android:scheme="rjtracker" />\n        </intent-filter>\n        </activity>#' "$MANIFEST"
 fi
 
 # Security: Android must never copy the WebView profile (sign-in session, AI keys, all study data) to Google Drive

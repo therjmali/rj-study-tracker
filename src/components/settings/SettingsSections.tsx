@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, Stethoscope, Wheat, Sparkles, Volume2, VolumeX, HelpCircle, MonitorSmartphone, Sun, Moon } from 'lucide-react';
+import { AMBIENT_OPTIONS, loadAmbientPrefs, saveAmbientPrefs } from '../../lib/focusAudio';
+import { getKeepScreenOnPref, setKeepScreenOnPref } from '../../lib/wakeLock';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { toast } from 'sonner';
@@ -269,6 +271,8 @@ export function SRSSettings({ settings, onUpdate }: Props) {
 export function PomodoroSettingsPanel({ settings, onUpdate }: Props) {
   const pomo = settings.pomodoroSettings;
   const update = (patch: Partial<typeof pomo>) => onUpdate({ ...settings, pomodoroSettings: { ...pomo, ...patch } });
+  const [ambient, setAmbient] = useState(loadAmbientPrefs);
+  const [keepScreenOn, setKeepScreenOn] = useState(getKeepScreenOnPref);
   return (
     <div className="space-y-5">
       <div className="rounded-2xl border border-border/15 bg-card/20 p-4 space-y-5">
@@ -282,6 +286,45 @@ export function PomodoroSettingsPanel({ settings, onUpdate }: Props) {
         <ToggleRow title="Sound notifications" description="Play a beep when a session ends"
           icon={pomo.soundEnabled ? <Volume2 className="w-4 h-4 text-primary" /> : <VolumeX className="w-4 h-4 text-muted-foreground" />}
           checked={pomo.soundEnabled} onChange={v => update({ soundEnabled: v })} />
+        <ToggleRow title="Keep screen awake (Focus)" description="Prevent phone/tablet screen sleep while timer runs (device-only)"
+          icon={<Sun className="w-4 h-4 text-amber-500" />}
+          checked={keepScreenOn} onChange={v => { setKeepScreenOn(v); setKeepScreenOnPref(v); }} />
+      </div>
+      <div className="rounded-2xl border border-border/15 bg-card/20 p-3.5 space-y-3">
+        <div>
+          <p className="text-xs font-bold text-foreground flex items-center gap-1.5">🎧 Focus Soundscape (Offline)</p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Procedural ambient audio played automatically while focusing</p>
+        </div>
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+          {AMBIENT_OPTIONS.map(opt => {
+            const active = ambient.mode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  const next = { ...ambient, mode: opt.id };
+                  setAmbient(next);
+                  saveAmbientPrefs(next);
+                }}
+                className={`rounded-xl border px-2 py-2 text-center transition-all active:scale-95 ${
+                  active ? 'border-primary/60 bg-primary/12 text-primary' : 'border-border/20 bg-card/40 text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <span className="text-sm block leading-none">{opt.emoji}</span>
+                <span className="text-[10px] font-bold block mt-1 truncate">{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {ambient.mode !== 'silent' && (
+          <SliderField label="Soundscape volume" icon={<Volume2 className="w-3.5 h-3.5 text-primary" />} value={Math.round(ambient.volume * 100)} min={5} max={100} step={5} unit="%"
+            onChange={v => {
+              const next = { ...ambient, volume: v / 100 };
+              setAmbient(next);
+              saveAmbientPrefs(next);
+            }} />
+        )}
       </div>
     </div>
   );

@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { readableInk } from '../lib/utils';
 import { motion } from 'framer-motion';
-import { Play, Pause, RotateCcw, Coffee, Brain, Zap, BookOpen, Flame, Clock, Save, SkipForward, NotebookPen } from 'lucide-react';
+import { Play, Pause, RotateCcw, Coffee, Brain, Zap, BookOpen, Flame, Clock, Save, SkipForward, NotebookPen, Volume2, Sun, CheckCircle2, Circle, Headphones } from 'lucide-react';
+import { AMBIENT_OPTIONS, loadAmbientPrefs, saveAmbientPrefs, focusAudio } from '../lib/focusAudio';
+import { getKeepScreenOnPref, setKeepScreenOnPref, subscribeWakeLockPref, acquireWakeLock, releaseWakeLock } from '../lib/wakeLock';
+import { resolveResourceCategory, RESOURCE_CATEGORY_META } from '../lib/resourceCategories';
 import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@project/components/ui/select';
@@ -54,14 +57,37 @@ interface Props {
   initialSubjectId?: string;
   initialUnitId?: string;
   initialTopicId?: string;
+  onToggleTopicResource?: (subjectId: string, unitId: string, topicId: string, resourceId: string) => void;
 }
 
-export default function FocusTimer({ settings, subjects = [], initialSubjectId, initialUnitId, initialTopicId }: Props) {
+export default function FocusTimer({ settings, subjects = [], initialSubjectId, initialUnitId, initialTopicId, onToggleTopicResource }: Props) {
   const { state: timer, actions } = useTimer();
   const { timeLeft, swTime } = useTimerTick();
   const initDone = useRef(false);
   const noteRef = useRef<HTMLInputElement>(null);
   const log = useFocusLog();
+  const [ambient, setAmbient] = useState(loadAmbientPrefs);
+  const [showAmbientPicker, setShowAmbientPicker] = useState(false);
+  const [keepScreenOn, setKeepScreenOnState] = useState(getKeepScreenOnPref);
+
+  useEffect(() => subscribeWakeLockPref(() => setKeepScreenOnState(getKeepScreenOnPref())), []);
+
+  useEffect(() => {
+    const breakPhase = timer.cycle && timer.phase !== 'focus';
+    if (timer.active && !breakPhase && ambient.mode !== 'silent') {
+      focusAudio.start(ambient.mode, ambient.volume);
+    } else {
+      focusAudio.stop();
+    }
+  }, [timer.active, timer.cycle, timer.phase, ambient.mode, ambient.volume]);
+
+  useEffect(() => () => focusAudio.stop(), []);
+
+  useEffect(() => {
+    if (timer.active) acquireWakeLock('focus-timer');
+    else releaseWakeLock('focus-timer');
+    return () => releaseWakeLock('focus-timer');
+  }, [timer.active]);
 
   // Pre-fill on mount when launched from a topic
   useEffect(() => {
@@ -314,6 +340,122 @@ export default function FocusTimer({ settings, subjects = [], initialSubjectId, 
             className="flex-1 h-10 bg-transparent text-sm outline-none placeholder:text-muted-foreground/60" />
         </div>
       )}
+
+      {/* Focus Ambience & Wake-Lock strip */}
+      <div className="rounded-xl border border-border/15 bg-card/25 px-3 py-2 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAmbientPicker(v => !v)}
+            className="flex items-center gap-1.5 text-[11px] font-bold text-foreground/85 hover:text-primary transition-colors"
+          >
+            <Headphones className="w-3.5 h-3.5 text-primary" />
+            <span>Ambience: {AMBIENT_OPTIONS.find(o => o.id === ambient.mode)?.label || 'Silent'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !keepScreenOn;
+              setKeepScreenOnPref(next);
+              setKeepScreenOnState(next);
+            }}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+              keepScreenOn
+                ? 'border-amber-500/35 bg-amber-500/12 text-amber-600 dark:text-amber-400'
+                : 'border-border/20 bg-card/40 text-muted-foreground'
+            }`}
+            title="Keep screen awake while timer is running"
+          >
+            <Sun className="w-3 h-3" /> {keepScreenOn ? 'Screen On' : 'Auto Sleep'}
+          </button>
+        </div>
+        {showAmbientPicker && (
+          <div className="space-y-2 pt-1 border-t border-border/10">
+            <div className="grid grid-cols-5 gap-1">
+              {AMBIENT_OPTIONS.map(opt => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    const next = { ...ambient, mode: opt.id };
+                    setAmbient(next);
+                    saveAmbientPrefs(next);
+                  }}
+                  className={`rounded-lg border py-1.5 px-1 text-center transition-all ${
+                    ambient.mode === opt.id
+                      ? 'border-primary/60 bg-primary/12 text-primary'
+                      : 'border-border/15 bg-card/30 text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <span className="text-xs block">{opt.emoji}</span>
+                  <span className="text-[9px] font-bold block truncate mt-0.5">{opt.label}</span>
+                </button>
+              ))}
+            </div>
+            {ambient.mode !== 'silent' && (
+              <div className="flex items-center gap-2">
+                <Volume2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <input
+                  type="range"
+                  min={5}
+                  max={100}
+                  step={5}
+                  value={Math.round(ambient.volume * 100)}
+                  onChange={e => {
+                    const vol = Number(e.target.value) / 100;
+                    const next = { ...ambient, volume: vol };
+                    setAmbient(next);
+                    saveAmbientPrefs(next);
+                    focusAudio.setVolume(vol);
+                  }}
+                  className="flex-1 accent-primary h-1.5"
+                />
+                <span className="text-[10px] font-mono text-muted-foreground w-8 text-right">{Math.round(ambient.volume * 100)}%</span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Linked topic quick resource checklist */}
+      {(() => {
+        const sub = timer.subjectId ? subjects.find(s => s.id === timer.subjectId) : undefined;
+        const unit = timer.unitId ? sub?.units.find(u => u.id === timer.unitId) : undefined;
+        const topic = timer.topicId ? unit?.subTopics.find(t => t.id === timer.topicId) : undefined;
+        const links = topic?.resourceLinks || [];
+        if (!topic || !links.length) return null;
+        const done = links.filter(l => l.status === 'done').length;
+        return (
+          <div className="rounded-xl border border-border/15 bg-card/25 p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
+              <span>🔗 {topic.name} resources</span>
+              <span className="font-mono text-primary">{done}/{links.length} done</span>
+            </div>
+            <div className="space-y-1 max-h-28 overflow-y-auto pr-0.5">
+              {links.map(r => {
+                const isDone = r.status === 'done';
+                const cat = resolveResourceCategory(r);
+                const meta = RESOURCE_CATEGORY_META[cat];
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    disabled={!onToggleTopicResource}
+                    onClick={() => onToggleTopicResource?.(sub!.id, unit!.id, topic.id, r.id)}
+                    className={`w-full flex items-center gap-2 rounded-lg px-2 py-1 text-left text-[11px] transition-colors ${
+                      isDone ? 'bg-emerald-500/8 text-muted-foreground line-through' : 'bg-card/40 text-foreground hover:bg-card/70'
+                    }`}
+                  >
+                    {isDone ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" /> : <Circle className="w-3.5 h-3.5 text-muted-foreground/60 shrink-0" />}
+                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-muted/40 shrink-0">{meta.shortLabel}</span>
+                    <span className="truncate flex-1">{r.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ═══ TODAY ═══ */}
       <div className="grid grid-cols-3 gap-2">

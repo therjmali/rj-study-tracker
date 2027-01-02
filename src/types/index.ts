@@ -306,7 +306,7 @@ export interface CoinsState {
 }
 
 export type WeeklyRank = 'Iron' | 'Bronze' | 'Silver' | 'Gold' | 'Platinum';
-export type PomodoroAmbient = 'rain' | 'library' | 'nature' | 'silent';
+export type PomodoroAmbient = 'rain' | 'library' | 'nature' | 'brown' | 'silent';
 
 export interface PomodoroSessionLog {
   id: string;

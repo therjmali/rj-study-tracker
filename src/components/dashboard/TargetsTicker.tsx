@@ -167,8 +167,12 @@ export default function TargetsTicker({ studyGoals, subjects, dailyLogs, exams, 
           onClick={() => setStatsOpen(true)}
           aria-label="Open study targets summary"
           className="flex-1 overflow-hidden relative h-10 text-left cursor-pointer hover:bg-destructive-foreground/5 transition-colors min-w-0 [contain:paint]"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%)',
+            maskImage: 'linear-gradient(to right, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%)',
+          }}
         >
-          <div className="news-ticker-track whitespace-nowrap text-xs font-bold text-destructive-foreground leading-10">
+          <div className="news-ticker-track whitespace-nowrap text-xs font-bold text-destructive-foreground leading-10 px-3">
             <span className="inline-block news-ticker-item">{tickerText}</span>
             <span className="inline-block news-ticker-item ml-24">{tickerText}</span>
           </div>

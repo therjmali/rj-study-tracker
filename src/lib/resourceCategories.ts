@@ -180,3 +180,92 @@ export function resolveResourceCategory(
   if (normalized === 'pdf') return 'pdf';
   return autoDetectResourceCategory(resource.title, resource.url);
 }
+
+export interface ParsedBatchResourceItem {
+  url: string;
+  title: string;
+  category: ResourceCategory;
+  duplicate: boolean;
+}
+
+const INLINE_URL_RE = /https?:\/\/[^\s<>"')]+|(?:t\.me|youtu\.be|youtube\.com|drive\.google\.com)\/[^\s<>"')]+/i;
+
+/**
+ * Parse multi-line resource pastes (`Title | URL`, `Title - URL`, Markdown `[Title](URL)`,
+ * title-on-line-above URL, or bare URLs) into categorized links with duplicate detection.
+ */
+export function parseBatchResourceLines(
+  rawText: string,
+  existingUrls: ReadonlySet<string> = new Set(),
+): ParsedBatchResourceItem[] {
+  const lines = String(rawText || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+
+  const items: ParsedBatchResourceItem[] = [];
+  const seenInBatch = new Set<string>();
+  let pendingTitle = '';
+
+  for (const line of lines) {
+    // 1) Markdown [Title](URL)
+    const md = line.match(/^\[([^\]]+)\]\(([^)\s]+)\)/);
+    if (md) {
+      const url = normalizeResourceUrl(md[2]);
+      if (url) {
+        const title = md[1].trim() || resourceHostOf(url);
+        const dup = existingUrls.has(url) || seenInBatch.has(url);
+        seenInBatch.add(url);
+        items.push({ url, title, category: autoDetectResourceCategory(title, url), duplicate: dup });
+        pendingTitle = '';
+        continue;
+      }
+    }
+
+    // 2) Line contains a URL (possibly preceded or separated by | / - / : )
+    const urlMatch = line.match(INLINE_URL_RE);
+    if (urlMatch) {
+      const rawUrl = urlMatch[0];
+      const url = normalizeResourceUrl(rawUrl);
+      if (url) {
+        const before = line
+          .slice(0, urlMatch.index ?? 0)
+          .replace(/[\s|–—:-]+$/g, '')
+          .trim();
+        const after = line
+          .slice((urlMatch.index ?? 0) + rawUrl.length)
+          .replace(/^[\s|–—:-]+/g, '')
+          .trim();
+        const extractedTitle = before || after || pendingTitle;
+        const title = extractedTitle || resourceHostOf(url);
+        const dup = existingUrls.has(url) || seenInBatch.has(url);
+        seenInBatch.add(url);
+        items.push({ url, title, category: autoDetectResourceCategory(title, url), duplicate: dup });
+        pendingTitle = '';
+        continue;
+      }
+    }
+
+    // 3) No URL on this line: remember as title for next line's URL
+    pendingTitle = line.replace(/^[-*•\d.)\s]+/, '').trim();
+  }
+
+  return items;
+}
+
+/**
+ * Re-run title/URL classification on unlocked links and return updated list + change count.
+ */
+export function reclassifyUnlockedResources(links: ResourceLink[]): { next: ResourceLink[]; changed: number } {
+  let changed = 0;
+  const next = links.map(r => {
+    if (r.categoryLocked) return r;
+    const detected = autoDetectResourceCategory(r.title, r.url);
+    if (r.type !== detected) {
+      changed++;
+      return { ...r, type: detected };
+    }
+    return r;
+  });
+  return { next, changed };
+}

@@ -4,7 +4,7 @@ import { Button } from '@project/components/ui/button';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@project/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { verifyBackupDocument, type IntegrityReport } from '../../platform/backupFormat';
-import { restoreExact, summariseBackup } from '../../platform/backupRestore';
+import { RestoreOptions, restoreExact, summariseBackup } from '../../platform/backupRestore';
 import { useCloudAuth } from '../../platform/cloud/authStore';
 
 function fmtBytes(n: number): string {
@@ -19,13 +19,14 @@ export default function ExactRestoreDialog({ doc, fileName, onClose }: { doc: an
   const [integrity, setIntegrity] = useState<IntegrityReport | null>(null);
   const [mode, setMode] = useState<'overwrite' | 'replace'>('replace');
   const [includeSecrets, setIncludeSecrets] = useState(false);
+  const [includeDevicePrefs, setIncludeDevicePrefs] = useState(false);
   const [replaceCloud, setReplaceCloud] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const summary = doc ? summariseBackup(doc) : null;
 
   useEffect(() => {
-    setIntegrity(null); setMode('replace'); setIncludeSecrets(false); setReplaceCloud(true); setBusy(false);
+    setIntegrity(null); setMode('replace'); setIncludeSecrets(false); setIncludeDevicePrefs(false); setReplaceCloud(true); setBusy(false);
     if (doc) void verifyBackupDocument(doc).then(setIntegrity);
   }, [doc]);
 
@@ -33,7 +34,7 @@ export default function ExactRestoreDialog({ doc, fileName, onClose }: { doc: an
     if (!doc) return;
     setBusy(true);
     try {
-      const report = await restoreExact(doc, { mode, includeSecrets, replaceCloud: replaceCloud && signedIn });
+      const report = await restoreExact(doc, { mode, includeSecrets, includeDevicePrefs, replaceCloud: replaceCloud && signedIn } as RestoreOptions);
       if (!report.ok) {
         toast.error(`Restore finished with ${report.mismatches.length} problem(s): ${report.mismatches.slice(0, 3).join(', ')}`, { duration: 12000 });
         setBusy(false);
@@ -104,6 +105,10 @@ export default function ExactRestoreDialog({ doc, fileName, onClose }: { doc: an
                 <span className="text-[11px] text-foreground"><b>Also restore my AI key.</b> This file contains it in plain text.</span>
               </label>
             )}
+            <label className="flex gap-2.5 rounded-xl border border-border/20 p-2.5 cursor-pointer">
+              <input type="checkbox" checked={includeDevicePrefs} onChange={e => setIncludeDevicePrefs(e.target.checked)} className="mt-0.5 accent-primary" />
+              <span className="text-[11px] text-foreground"><b>Also restore theme, clock style &amp; widget layout.</b> Off by default so each device keeps its own look.</span>
+            </label>
             {signedIn && (
               <label className="flex gap-2.5 rounded-xl border border-border/20 p-2.5 cursor-pointer">
                 <input type="checkbox" checked={replaceCloud} onChange={e => setReplaceCloud(e.target.checked)} className="mt-0.5" />

@@ -22,6 +22,8 @@ interface Props {
   fileName: string;
   fileStats: FileStats;
   currentStats: FileStats;
+  restoreAppearance: boolean;
+  onRestoreAppearanceChange: (v: boolean) => void;
   onImportAsIs: () => void;
   onFreshStart: () => void;
   onMerge: () => void;
@@ -46,7 +48,7 @@ function CompareRow({ icon, label, current, incoming }: { icon: string; label: s
   );
 }
 
-export default function ImportPreviewDialog({ open, onClose, fileName, fileStats, currentStats, onImportAsIs, onFreshStart, onMerge }: Props) {
+export default function ImportPreviewDialog({ open, onClose, fileName, fileStats, currentStats, restoreAppearance, onRestoreAppearanceChange, onImportAsIs, onFreshStart, onMerge }: Props) {
   const rows = useMemo(() => [
     { icon: '📚', label: 'Subjects', current: currentStats.subjects, incoming: fileStats.subjects },
     { icon: '📦', label: 'Units', current: currentStats.units, incoming: fileStats.units },
@@ -86,6 +88,18 @@ export default function ImportPreviewDialog({ open, onClose, fileName, fileStats
           </div>
           {rows.map(r => <CompareRow key={r.label} {...r} />)}
         </div>
+
+        <label className="flex items-start gap-2.5 rounded-xl border border-border/20 bg-card/30 px-3 py-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={restoreAppearance}
+            onChange={e => onRestoreAppearanceChange(e.target.checked)}
+            className="mt-0.5 accent-primary"
+          />
+          <span className="text-[11px] text-muted-foreground leading-snug">
+            <strong className="text-foreground">Also restore theme, clock style &amp; ticker layout</strong> from this backup (kept local by default).
+          </span>
+        </label>
 
         {/* 3 Import Mode Buttons */}
         <div className="space-y-2 pt-2">
