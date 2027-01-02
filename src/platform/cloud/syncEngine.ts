@@ -46,12 +46,15 @@ import {
   collectOptimizableImageUrls,
   compactDataUrlMap,
   encodeSectionForUpload,
+  SETTINGS_KEY,
   extractLocalAttachmentUrls,
+  extractLocalDeviceSettings,
   humanRejectionMessage,
   isChunkKey,
   normalizeServerLimits,
   parentKeyOfChunk,
   restoreLocalAttachmentUrls,
+  restoreLocalDeviceSettings,
   toWireSection,
   type CloudSizeReport,
   type ServerLimits,
@@ -255,15 +258,25 @@ function toWireSections(sections: Record<string, unknown>): Record<string, unkno
   return out;
 }
 
-function withRestoredAttachments(
+function withRestoredLocalDeviceData(
   sections: Record<string, unknown>,
   localAttachmentUrls: Map<string, string>,
+  localDeviceSettings: Record<string, unknown> | null,
 ): Record<string, unknown> {
-  if (localAttachmentUrls.size === 0 || sections[TRACKER_KEY] === undefined) return sections;
-  return {
-    ...sections,
-    [TRACKER_KEY]: restoreLocalAttachmentUrls(sections[TRACKER_KEY], localAttachmentUrls),
-  };
+  let next = sections;
+  if (localAttachmentUrls.size > 0 && next[TRACKER_KEY] !== undefined) {
+    next = {
+      ...next,
+      [TRACKER_KEY]: restoreLocalAttachmentUrls(next[TRACKER_KEY], localAttachmentUrls),
+    };
+  }
+  if (next[SETTINGS_KEY] !== undefined) {
+    next = {
+      ...next,
+      [SETTINGS_KEY]: restoreLocalDeviceSettings(next[SETTINGS_KEY], localDeviceSettings),
+    };
+  }
+  return next;
 }
 
 function mapOwnedChunks(sections: Record<string, RemoteSectionMeta> | undefined): Record<string, string[]> {
@@ -680,9 +693,11 @@ export function startSyncEngine(): void {
   };
   const onOnline = () => { setOnline(true); if (readAutoSync()) void syncNow('online'); };
   const onOffline = () => setOnline(false);
-  const onLocal = () => {
+  const onLocal = (changedKey?: string) => {
+    if (changedKey && !SYNC_SECTION_MAP[changedKey]) return;
     refreshPending();
     if (!readAutoSync()) return;
+    if (getLocalPendingKeys().length === 0) return;
     if (localTimer) clearTimeout(localTimer);
     localTimer = setTimeout(() => { void syncNow('local-change'); }, LOCAL_DEBOUNCE_MS);
   };
@@ -899,6 +914,7 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
   rebuildMonolithicFromShards();
   const rawLocal = readAllLocalSections();
   const localAttachmentUrls = extractLocalAttachmentUrls(rawLocal[TRACKER_KEY]);
+  const localDeviceSettings = extractLocalDeviceSettings(rawLocal[SETTINGS_KEY]);
   const local = toWireSections(rawLocal);
   // What each section looked like when we read it (remembered per stored text — hashed only if it changed). Used to
   // tell which sections the app touched while we were talking to the server, without re-reading and re-hashing them.
@@ -1224,9 +1240,9 @@ async function performSyncCore(reason: string, opts: { forceCompress?: boolean }
     );
   }
 
-  // Restore device-only attachment URLs before applying merged data back to this device.
-  const deviceMerged = withRestoredAttachments(merged, localAttachmentUrls);
-  const deviceStartedFrom = withRestoredAttachments(local, localAttachmentUrls);
+  // Restore device-only attachment URLs & local appearance/sound settings before applying merged data.
+  const deviceMerged = withRestoredLocalDeviceData(merged, localAttachmentUrls, localDeviceSettings);
+  const deviceStartedFrom = withRestoredLocalDeviceData(local, localAttachmentUrls, localDeviceSettings);
   const swap = applyMergedToApp(deviceMerged, skipOnApply, deviceStartedFrom);
   const appliedKeys = swap.applied;
   newConflicts.push(...swap.conflicts);
@@ -1384,10 +1400,11 @@ export async function restoreRevision(version: number): Promise<SyncResult> {
   }
   const rawLocal = readAllLocalSections();
   const localAttachmentUrls = extractLocalAttachmentUrls(rawLocal[TRACKER_KEY]);
+  const localDeviceSettings = extractLocalDeviceSettings(rawLocal[SETTINGS_KEY]);
   const data = await restoreRevisionRemote(version);
   if (data.limits) serverLimits = normalizeServerLimits(data.limits);
   const wireData = toWireSections(data.data);
-  const deviceData = withRestoredAttachments(wireData, localAttachmentUrls);
+  const deviceData = withRestoredLocalDeviceData(wireData, localAttachmentUrls, localDeviceSettings);
   const applied = applySectionsToDevice(deviceData, new Set(), { allowCoreDelete: true });
   rehydrateApp(applied);
   await saveBase(wireData);

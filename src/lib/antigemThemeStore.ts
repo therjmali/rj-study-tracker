@@ -320,10 +320,9 @@ function saveState(next: AntiGemThemeState): void {
   }
 }
 
-// Theme / skin choices follow the account. When another device's choice is merged onto this one while the app is
-// open, drop the cached copy, repaint the document and tell every subscriber — no reload needed.
+// Theme / skin choices remain strictly device-local; refresh immediately on local theme/backup updates.
 if (typeof window !== 'undefined') {
-  const THEME_KEYS = [ANTIGEM_THEME_KEY, 'nursing-settings-v2', 'rj_app_skin_v1', 'rj_skin_auto_rotate_v1'];
+  const THEME_KEYS = [ANTIGEM_THEME_KEY, 'rj_app_skin_v1', 'rj_skin_auto_rotate_v1'];
   onRehydrated(keys => {
     if (!THEME_KEYS.some(k => keys.has(k))) return;
     cachedRawJson = undefined;

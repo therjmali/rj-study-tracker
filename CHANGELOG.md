@@ -1,5 +1,11 @@
 # Changelog
 
+## 32.0.0 — Strictly Device-Local Themes, Clock Style & Display Preferences
+
+**☁️ Essential-Only Cloud Sync (`sections.ts`, `payloadCodec.mjs`, `syncEngine.ts`)**
+- Kept clock style (`nursetrack-clock-mode`), AntiGem themes/wallpapers/auto-rotate (`rj_antigem_theme_v1`, `rj_app_skin_v1`, `rj_skin_auto_rotate_v1`), home-screen widget visuals (`nursetrack-widget-config-v1`), ticker layout toggles (`nursetrack-ticker-prefs`), device notification schedules (`rj-notify-v1`), onboarding state (`nursetrack-onboarded-v7`), and local `nursing-settings-v2` appearance/sound preferences (`theme`, `themeMode`, `glassTone`, `fontScale`, `highContrast`, `pomodoroAmbient`, `textSizes`, `density`, `universalFontSizes`, `lastBackupDate`, `pomodoroSettings.soundEnabled`) strictly per-device so changing look/feel on one phone or tablet never alters another device.
+- Kept all essential study data syncing seamlessly across devices (syllabus, daily logs, sessions, to-dos, calendar notes, reminders, study targets/goals, SRS config, custom quotes, XP/store/coins, history, trash, and avatar).
+
 ## 31.0.0 — Android Release Build & Manifest ConfigChanges Fix
 
 **🤖 Android Release Compilation & Manifest Fix (`MainActivity.java`, `android-prepare.sh`)**

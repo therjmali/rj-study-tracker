@@ -22,7 +22,7 @@ test('estimateJsonbBytes accounts for Postgres spacing and UTF-8 multibyte chars
 test('chunkKey matches Postgres key regex for every synced section and index', () => {
   const keys = [
     'nursing-tracker-v6',
-    'nursetrack-widget-config-v1',
+    'nursing-settings-v2',
     'nursetrack-excluded-subjects',
     'nursetrack-cover-gradient',
   ];
@@ -290,4 +290,49 @@ test('lone UTF-16 surrogates compress/decode cleanly and legacy mismatch self-he
   assert.equal(rep.items[0].willCompress, true);
   assert.ok(rep.items[0].estimatedCloudBytes < rep.items[0].wireCandidateBytes / 4);
   assert.ok(rep.accountPct < 20);
+});
+
+test('toWireSection strips device-only appearance/sound fields from nursing-settings-v2 while preserving essential study goals', () => {
+  const fullSettings = {
+    theme: 'rose',
+    themeMode: 'dark',
+    glassTone: 'dark',
+    fontScale: 'large',
+    highContrast: true,
+    pomodoroAmbient: 'rain',
+    textSizes: { unit: 18, module: 16, topic: 15 },
+    density: 'compact',
+    universalFontSizes: { unitFontSize: '18px' },
+    lastBackupDate: '2027-01-01',
+    pomodoroSettings: { focusMin: 30, shortBreakMin: 5, longBreakMin: 15, autoStartBreaks: true, soundEnabled: false },
+    studyGoals: { dailyHours: 6, dailyTopics: 8, weeklyHours: 35, weeklyTopics: 50, monthlyHours: 140, monthlyTopics: 180 },
+    studentMode: 'nursing',
+  };
+  const wire = C.toWireSection('nursing-settings-v2', fullSettings);
+  assert.equal('theme' in wire, false);
+  assert.equal('themeMode' in wire, false);
+  assert.equal('fontScale' in wire, false);
+  assert.equal('density' in wire, false);
+  assert.equal('textSizes' in wire, false);
+  assert.equal('soundEnabled' in wire.pomodoroSettings, false);
+  assert.equal(wire.pomodoroSettings.focusMin, 30);
+  assert.deepEqual(wire.studyGoals, fullSettings.studyGoals);
+
+  const localPrefs = C.extractLocalDeviceSettings({
+    theme: 'amber',
+    themeMode: 'light',
+    density: 'spacious',
+    pomodoroSettings: { focusMin: 25, soundEnabled: true },
+  });
+  const restored = C.restoreLocalDeviceSettings(
+    { theme: 'emerald', fontScale: 'small', pomodoroSettings: { focusMin: 45, soundEnabled: false }, studyGoals: { dailyTopics: 12 } },
+    localPrefs,
+  );
+  assert.equal(restored.theme, 'amber', 'remote legacy theme must never overwrite device theme');
+  assert.equal(restored.themeMode, 'light');
+  assert.equal(restored.density, 'spacious');
+  assert.equal('fontScale' in restored, false, 'unowned remote device-only fields must never leak onto another device');
+  assert.equal(restored.pomodoroSettings.focusMin, 45);
+  assert.equal(restored.pomodoroSettings.soundEnabled, true);
+  assert.equal(restored.studyGoals.dailyTopics, 12);
 });

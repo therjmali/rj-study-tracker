@@ -1,6 +1,8 @@
 export const CODEC_TAG: 'gzip-b64-v1';
 export const CHUNK_MARKER: '.__c.';
 export const TRACKER_KEY: 'nursing-tracker-v6';
+export const SETTINGS_KEY: 'nursing-settings-v2';
+export const DEVICE_ONLY_SETTINGS_FIELDS: ReadonlySet<string>;
 export const KEY_REGEX: RegExp;
 
 export interface ServerLimits {
@@ -111,6 +113,8 @@ export function decodeSectionEnvelope(
   },
 ): Promise<unknown>;
 export function extractLocalAttachmentUrls(tracker: unknown): Map<string, string>;
+export function extractLocalDeviceSettings(settings: unknown): Record<string, unknown> | null;
+export function restoreLocalDeviceSettings<T>(settings: T, localPrefs: Record<string, unknown> | null): T;
 export function toWireSection<T>(key: string, value: T): T;
 export function restoreLocalAttachmentUrls<T>(tracker: T, urlMap: Map<string, string>): T;
 export function collectOptimizableImageUrls(sections: Record<string, unknown>, minChars?: number): string[];

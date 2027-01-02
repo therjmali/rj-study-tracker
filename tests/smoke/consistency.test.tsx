@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fireEvent } from '@testing-library/react';
-import { bootApp, click, btn, tick, trapErrors, clearOverlays, waitForText } from './helpers';
+import { bootApp, click, waitFor, tick, trapErrors, clearOverlays, waitForText } from './helpers';
 import { TODAY } from './fixtures';
 
 const flat = (el: ParentNode) => ((el as HTMLElement).textContent || '').replace(/\s+/g, ' ');
@@ -20,8 +20,10 @@ describe('cross-screen consistency for today', () => {
     expect(flat(container)).toMatch(/2\/10/);            // floating pill: 2 topics done today
 
     // Stats → Daily Log
-    await click(container, 'Stats', 2000);
-    await click(container, /Daily Log/, 3500);
+    await click(container, 'Stats', 500);
+    await waitFor(container, /Daily Log/);
+    await click(container, /Daily Log/, 1500);
+    await waitForText(container, /in topic time/);
 
     // calendar cell for today: 2 topics done (topic + revision round) and 1h 30m
     const dayNum = String(Number(TODAY.slice(8)));
@@ -38,11 +40,11 @@ describe('cross-screen consistency for today', () => {
     expect(text).toMatch(/timer copy of topic time is listed here/);
 
     // Charts → Progress Calendar → today's day card
-    await click(container, /Charts/, 2500);
+    await click(container, /Charts/, 500);
     await waitForText(container, /Progress Calendar/);
-    const cells = Array.from(container.querySelectorAll('button')).filter(b => (b.textContent || '').trim().startsWith(dayNum) && (b.textContent || '').trim().length > dayNum.length);
-    expect(cells.length, 'today cell in the Progress Calendar').toBeGreaterThan(0);
-    fireEvent.click(cells[0]);
+    const todayBtn = container.querySelector('button.rj-cal-day[aria-label*=", Today"]') as HTMLElement | null;
+    expect(todayBtn, 'today cell in the Progress Calendar').toBeTruthy();
+    fireEvent.click(todayBtn!);
     await waitForText(container, /Topic & Revision Time/);
     const day = flat(container);
     // the Total card: Topic 40m · Revision 20m · Session 30m = 1h 30m — and NOT the timer's 40m copy again

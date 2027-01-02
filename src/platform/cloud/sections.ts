@@ -1,9 +1,8 @@
 /**
- * The sync contract: exactly which on-device keys travel to the cloud.
+ * The sync contract: exactly which on-device essential study data travels to the cloud.
  *
- * Everything else stays on this device on purpose — AI provider keys, the
- * cached AI chat, install hints, UI filter selections, generated file blobs and
- * the local display profile (which is derived from the account instead).
+ * Device-specific UI, clock style, themes/wallpapers/skins, typography/density, sounds, widget visuals,
+ * onboarding flags, AI provider keys, AI chat history, attachments and filters stay strictly on each device.
  */
 import { STORE, idbGet, idbPut, idbDelete } from '../idb';
 import { stableStringify } from './merge3';
@@ -25,9 +24,8 @@ export const SYNC_SECTIONS: SyncSectionDef[] = [
   { key: 'nursetrack-todos', label: 'To-do lists', group: 'study', type: 'json' },
   { key: 'nursetrack-calendar-notes', label: 'Calendar notes', group: 'study', type: 'json' },
   { key: 'nursing-reminders-v1', label: 'Reminders', group: 'study', type: 'json' },
-  { key: 'nursing-settings-v2', label: 'App settings & targets', group: 'preferences', type: 'json' },
+  { key: 'nursing-settings-v2', label: 'Study targets & syllabus settings', group: 'preferences', type: 'json' },
   { key: 'nursetrack-excluded-subjects', label: 'Excluded subjects', group: 'preferences', type: 'json' },
-  { key: 'nursetrack-ticker-prefs', label: 'Dashboard ticker preferences', group: 'preferences', type: 'json' },
   { key: 'nursing-gamification-v2', label: 'Achievements & XP', group: 'progress', type: 'json' },
   { key: 'nursing-store-v1', label: 'Reward store', group: 'progress', type: 'json' },
   { key: 'nursing-coins-v1', label: 'Coins', group: 'progress', type: 'json' },
@@ -35,33 +33,28 @@ export const SYNC_SECTIONS: SyncSectionDef[] = [
   { key: 'nursing-trash-v1', label: 'Trash', group: 'content', type: 'json' },
   { key: 'nursetrack-avatar', label: 'Profile photo', group: 'preferences', type: 'string' },
   { key: 'nursetrack-cover-gradient', label: 'Profile cover', group: 'preferences', type: 'string' },
-  // Smaller preferences that used to stay on one device — now every setting follows the account.
-  { key: 'nursetrack-clock-mode', label: 'Dashboard clock style', group: 'preferences', type: 'string' },
   { key: 'nursetrack-calendar-sync', label: 'Calendar ↔ syllabus link', group: 'preferences', type: 'string' },
   { key: 'nursetrack-complete-week', label: 'Calendar: show complete weeks', group: 'preferences', type: 'string' },
   { key: 'nursetrack-calendar-linked', label: 'Dashboard calendar link', group: 'preferences', type: 'json' },
-  { key: 'rj-notify-v1', label: 'Notification & daily reminder times', group: 'preferences', type: 'json' },
-  { key: 'rj_antigem_theme_v1', label: 'AntiGem Theme & Wallpaper settings', group: 'preferences', type: 'json' },
-  { key: 'rj_app_skin_v1', label: 'App skin', group: 'preferences', type: 'string' },
-  { key: 'rj_skin_auto_rotate_v1', label: 'Auto-change skin on open', group: 'preferences', type: 'string' },
-  { key: 'nursetrack-widget-config-v1', label: 'Home widget customization', group: 'preferences', type: 'json' },
   { key: 'rj-ai-portal-settings-v1', label: 'AI Tutor context & privacy preferences', group: 'preferences', type: 'json' },
-  { key: 'nursetrack-onboarded-v7', label: 'Onboarding completed', group: 'preferences', type: 'string' },
 ];
 
 export const SYNC_SECTION_MAP: Record<string, SyncSectionDef> = Object.fromEntries(
   SYNC_SECTIONS.map(def => [def.key, def]),
 );
 
-/** Keys that must never leave the device — used by the privacy copy and audits. */
+/** Keys & visual preferences that must never leave the device — used by the privacy copy and audits. */
 export const DEVICE_ONLY_KEYS = [
+  'Themes, wallpapers, skins & auto-rotate',
+  'Dashboard clock style & display layout (font scale, density, text sizes, contrast)',
+  'Home-screen widget appearance & timer sounds',
+  'Notification schedules, ticker visibility & onboarding flags on this device',
   'AI provider keys',
   'AI chat history',
   'Your display profile on this device',
   'Uploaded attachments & generated files',
   'Custom wallpaper picture',
-  'UI filters, tab state and onboarding flags',
-  'Automatic-backup settings for this device',
+  'UI filters, tab state and automatic-backup settings for this device',
 ];
 
 const META_KEY = 'rj-cloud-syncmeta-v1';

@@ -58,8 +58,8 @@ vi.mock('../../src/platform/cloud/migrate', async (orig) => ({
   saveSafetyCopy: async (_u: string, reason: string, sections: Record<string, unknown>) => { cloud.safety.push({ reason, sections }); },
 }));
 
-import { syncNow } from '../../src/platform/cloud/syncEngine';
-import { clearBase, clearMeta } from '../../src/platform/cloud/sections';
+import { syncNow, getLocalPendingKeys } from '../../src/platform/cloud/syncEngine';
+import { SYNC_SECTIONS, clearBase, clearMeta } from '../../src/platform/cloud/sections';
 import { registerFlusher } from '../../src/platform/cloud/changeBus';
 
 const TRACKER = 'nursing-tracker-v6', SESS = 'nursing-dbsessions-v1', SETTINGS = 'nursing-settings-v2';
@@ -162,5 +162,75 @@ describe('real sync engine', () => {
     expect(flush).toHaveBeenCalled();
     expect(cloudTopic().timeEntries.map((e: any) => e.time).sort()).toEqual(['09:00', '20:00']);
     expect(read(TRACKER).subjects[0].units[0].subTopics[0].timeEntries.map((e: any) => e.time).sort()).toEqual(['09:00', '20:00']);
+  });
+
+  it('keeps clock style, themes, widget customization, density & sound strictly on this device while syncing goals & subjects', async () => {
+    const syncKeys = new Set(SYNC_SECTIONS.map(s => s.key));
+    for (const localOnlyKey of [
+      'nursetrack-clock-mode',
+      'rj_antigem_theme_v1',
+      'rj_app_skin_v1',
+      'rj_skin_auto_rotate_v1',
+      'nursetrack-widget-config-v1',
+      'nursetrack-ticker-prefs',
+      'rj-notify-v1',
+      'nursetrack-onboarded-v7',
+    ]) {
+      expect(syncKeys.has(localOnlyKey)).toBe(false);
+    }
+
+    localStorage.setItem('nursetrack-clock-mode', 'flip');
+    localStorage.setItem('rj_antigem_theme_v1', JSON.stringify({ mode: 'dark', darkId: 'nebula' }));
+    localStorage.setItem('nursetrack-widget-config-v1', JSON.stringify({ theme: 'dark', fontScale: 120 }));
+    write(TRACKER, tracker0());
+    write(SETTINGS, {
+      theme: 'rose',
+      themeMode: 'dark',
+      fontScale: 'large',
+      density: 'compact',
+      pomodoroSettings: { focusMin: 25, shortBreakMin: 5, longBreakMin: 15, autoStartBreaks: false, soundEnabled: false },
+      studyGoals: { dailyHours: 4, dailyTopics: 6, weeklyHours: 28, weeklyTopics: 40, monthlyHours: 100, monthlyTopics: 150 },
+    });
+    ok(await syncNow('boot'));
+
+    // Cloud never stores device-only keys or local appearance settings
+    expect(cloud.sections['nursetrack-clock-mode']).toBeUndefined();
+    expect(cloud.sections['rj_antigem_theme_v1']).toBeUndefined();
+    expect(cloud.sections['nursetrack-widget-config-v1']).toBeUndefined();
+    expect(cloud.sections[SETTINGS].value.theme).toBeUndefined();
+    expect(cloud.sections[SETTINGS].value.density).toBeUndefined();
+    expect(cloud.sections[SETTINGS].value.pomodoroSettings?.soundEnabled).toBeUndefined();
+    expect(cloud.sections[SETTINGS].value.studyGoals.dailyTopics).toBe(6);
+
+    // Changing only device appearance / sound creates zero pending sync uploads
+    write(SETTINGS, {
+      ...read(SETTINGS),
+      theme: 'ocean',
+      fontScale: 'small',
+      density: 'spacious',
+    });
+    expect(getLocalPendingKeys()).toEqual([]);
+
+    // Another device updates essential studyGoals (and even sends legacy theme/density fields) — local look & sound stay intact
+    cloud.sections[SETTINGS] = {
+      value: {
+        theme: 'emerald',
+        density: 'comfortable',
+        pomodoroSettings: { focusMin: 50, soundEnabled: true },
+        studyGoals: { dailyHours: 7, dailyTopics: 11, weeklyHours: 40, weeklyTopics: 60, monthlyHours: 160, monthlyTopics: 220 },
+      },
+      hash: 'tablet-goals',
+      updatedAt: new Date().toISOString(),
+    };
+    cloud.version++;
+    ok(await syncNow('poll'));
+
+    expect(localStorage.getItem('nursetrack-clock-mode')).toBe('flip');
+    expect(JSON.parse(localStorage.getItem('rj_antigem_theme_v1')!).darkId).toBe('nebula');
+    expect(read(SETTINGS).theme).toBe('ocean');
+    expect(read(SETTINGS).density).toBe('spacious');
+    expect(read(SETTINGS).pomodoroSettings.soundEnabled).toBe(false);
+    expect(read(SETTINGS).studyGoals.dailyTopics).toBe(11);
+    expect(read(SETTINGS).pomodoroSettings.focusMin).toBe(50);
   });
 });

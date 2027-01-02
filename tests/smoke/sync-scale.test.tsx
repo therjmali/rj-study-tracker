@@ -361,13 +361,14 @@ describe('sync scale & section_too_large immunity', () => {
     // Set tiny account quota so chunked tracker cannot fit, while tiny settings can.
     cloud.limits = { maxSectionBytes: 4 * 1024 * 1024, maxAccountBytes: 500_000, maxSections: 40, supportsChunks: true };
     write(TRACKER, { subjects: [{ id: 's1', name: 'Big', image: `data:image/jpeg;base64,${noise}`, units: [] }], dailyLogs: [] });
-    write(SETTINGS, { theme: 'ocean' });
+    write(SETTINGS, { theme: 'ocean', studentMode: 'agriculture', studyGoals: { dailyTopics: 9 } });
 
     const res = await syncNow('boot');
     expect(res.ok).toBe(false);
     expect(getSyncState().rejectedSections[0]?.key).toBe(TRACKER);
-    // Healthy settings section was STILL saved!
-    expect(cloud.sections[SETTINGS]?.value.theme).toBe('ocean');
+    // Healthy essential settings section was STILL saved cleanly, while local theme stayed off-cloud!
+    expect(cloud.sections[SETTINGS]?.value.studentMode).toBe('agriculture');
+    expect(cloud.sections[SETTINGS]?.value.theme).toBeUndefined();
 
     const callsAfterFirst = cloud.pushCalls;
     // Next background poll must NOT spam pushing the unchanged oversized tracker!

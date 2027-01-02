@@ -13,6 +13,21 @@ import { gzipSync, gunzipSync, strFromU8, strToU8 } from 'fflate';
 export const CODEC_TAG = 'gzip-b64-v1';
 export const CHUNK_MARKER = '.__c.';
 export const TRACKER_KEY = 'nursing-tracker-v6';
+export const SETTINGS_KEY = 'nursing-settings-v2';
+
+/** Visual / device-only fields inside `nursing-settings-v2` that stay on each device. */
+export const DEVICE_ONLY_SETTINGS_FIELDS = new Set([
+  'theme',
+  'themeMode',
+  'glassTone',
+  'fontScale',
+  'highContrast',
+  'pomodoroAmbient',
+  'textSizes',
+  'density',
+  'universalFontSizes',
+  'lastBackupDate',
+]);
 export const KEY_REGEX = /^[A-Za-z0-9._:-]{1,80}$/;
 
 /** Conservative defaults matching the pre-migration supabase/schema.sql. */
@@ -357,12 +372,79 @@ export function extractLocalAttachmentUrls(tracker) {
   return map;
 }
 
+function stripSettingsDeviceFields(settings) {
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return settings;
+  let changed = false;
+  const out = {};
+  for (const [k, v] of Object.entries(settings)) {
+    if (DEVICE_ONLY_SETTINGS_FIELDS.has(k)) {
+      changed = true;
+      continue;
+    }
+    if (k === 'pomodoroSettings' && v && typeof v === 'object' && !Array.isArray(v) && 'soundEnabled' in v) {
+      const { soundEnabled: _sound, ...restPomo } = v;
+      out[k] = restPomo;
+      changed = true;
+      continue;
+    }
+    out[k] = v;
+  }
+  return changed ? out : settings;
+}
+
+/** Captures local device-only appearance/sound prefs from `nursing-settings-v2` before applying cloud changes. */
+export function extractLocalDeviceSettings(settings) {
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return null;
+  const captured = {};
+  let hasAny = false;
+  for (const key of DEVICE_ONLY_SETTINGS_FIELDS) {
+    if (key in settings && settings[key] !== undefined) {
+      captured[key] = settings[key];
+      hasAny = true;
+    }
+  }
+  if (
+    settings.pomodoroSettings &&
+    typeof settings.pomodoroSettings === 'object' &&
+    !Array.isArray(settings.pomodoroSettings) &&
+    'soundEnabled' in settings.pomodoroSettings
+  ) {
+    captured.__pomodoroSoundEnabled = settings.pomodoroSettings.soundEnabled;
+    hasAny = true;
+  }
+  return hasAny ? captured : null;
+}
+
+/** Applies cloud/merged essential settings while preserving only this device's local appearance/sound prefs. */
+export function restoreLocalDeviceSettings(settings, localPrefs) {
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return settings;
+  const cleaned = stripSettingsDeviceFields(settings);
+  if (!localPrefs || typeof localPrefs !== 'object') return cleaned;
+  const out = { ...cleaned };
+  for (const key of DEVICE_ONLY_SETTINGS_FIELDS) {
+    if (key in localPrefs && localPrefs[key] !== undefined) {
+      out[key] = localPrefs[key];
+    }
+  }
+  if ('__pomodoroSoundEnabled' in localPrefs) {
+    const basePomo = out.pomodoroSettings && typeof out.pomodoroSettings === 'object' && !Array.isArray(out.pomodoroSettings)
+      ? out.pomodoroSettings
+      : {};
+    out.pomodoroSettings = { ...basePomo, soundEnabled: localPrefs.__pomodoroSoundEnabled };
+  }
+  return out;
+}
+
 /**
  * Returns a wire-safe copy of a section where device-only `data:` URLs inside
- * `topic.attachments` are blanked (metadata stays synced). Returns the original
+ * `topic.attachments` and device-only UI/appearance prefs inside `nursing-settings-v2`
+ * are stripped (essential study settings/metadata stay synced). Returns the original
  * reference unchanged when nothing needed stripping.
  */
 export function toWireSection(key, value) {
+  if (key === SETTINGS_KEY) {
+    return stripSettingsDeviceFields(value);
+  }
   if (key !== TRACKER_KEY || !value || typeof value !== 'object' || !Array.isArray(value.subjects)) {
     return value;
   }
